@@ -1,10 +1,11 @@
 import hmac
 import json
+import math
 import os
 import re
 import secrets
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 from functools import wraps
 
 from flask import Flask, jsonify, redirect, render_template, request, session
@@ -51,6 +52,8 @@ class Establishment(db.Model):
     default_delivery_fee = db.Column(db.Float, default=8.0)
     estimated_time = db.Column(db.String(40), default="25-35 min")
     email = db.Column(db.String(120), nullable=True)
+    lat = db.Column(db.Float, nullable=True)
+    lng = db.Column(db.Float, nullable=True)
     password_hash = db.Column(db.String(255), nullable=True)
     active = db.Column(db.Boolean, default=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
@@ -96,6 +99,7 @@ class Courier(db.Model):
     status = db.Column(db.String(40), default="Offline")
     lat = db.Column(db.Float, nullable=True)
     lng = db.Column(db.Float, nullable=True)
+    last_seen = db.Column(db.DateTime, nullable=True)
     password_hash = db.Column(db.String(255), nullable=True)
     active = db.Column(db.Boolean, default=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
@@ -109,7 +113,7 @@ class Courier(db.Model):
             "cpf": f"***{cpf[-2:]}" if cpf else None,  # CPF nunca sai completo
             "vehicle": self.vehicle,
             "plate": self.plate,
-            "status": self.status,
+            "status": "Online" if _is_online(self) else "Offline",
             "lat": self.lat,
             "lng": self.lng,
             "active": self.active is not False,
@@ -138,6 +142,9 @@ class Order(db.Model):
     delivery_code = db.Column(db.String(4), nullable=True)
     delivery_attempts = db.Column(db.Integer, default=0)
     delivered_at = db.Column(db.DateTime, nullable=True)
+    offered_to = db.Column(db.Integer, nullable=True)  # id do motoboy chamado (0 = todos)
+    offer_expires_at = db.Column(db.DateTime, nullable=True)
+    offer_note = db.Column(db.String(80), nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
 
@@ -157,6 +164,9 @@ def order_dict(o, view):
         d["delivery_code"] = o.delivery_code  # o entregador NUNCA recebe o código
     if view == "admin":
         d["payment_status"] = o.payment_status
+    if view == "courier_open" and o.offer_expires_at:
+        d["offer_seconds_left"] = max(0, int((o.offer_expires_at - datetime.utcnow()).total_seconds()))
+        d["offer_key"] = o.offer_expires_at.isoformat()
     return d
 
 
@@ -224,6 +234,39 @@ def current_courier():
         return None
     c = db.session.get(Courier, session.get("uid"))
     return c if c and c.active is not False else None
+
+
+OFFER_SECONDS = 60
+BROADCAST_SECONDS = 180
+
+
+def _is_online(c):
+    return bool(c.status == "Online" and c.last_seen
+                and (datetime.utcnow() - c.last_seen).total_seconds() < 90)
+
+
+def _km(lat1, lng1, lat2, lng2):
+    if None in (lat1, lng1, lat2, lng2):
+        return None
+    p = math.pi / 180
+    a = (math.sin((lat2 - lat1) * p / 2) ** 2
+         + math.cos(lat1 * p) * math.cos(lat2 * p) * math.sin((lng2 - lng1) * p / 2) ** 2)
+    return round(12742 * math.asin(math.sqrt(a)), 1)
+
+
+def _coords(d):
+    try:
+        lat, lng = float(d.get("lat")), float(d.get("lng"))
+    except (TypeError, ValueError):
+        return None
+    return (lat, lng) if -90 <= lat <= 90 and -180 <= lng <= 180 else None
+
+
+def _offer(o, to_id, seconds):
+    o.offered_to = to_id
+    o.offer_expires_at = datetime.utcnow() + timedelta(seconds=seconds)
+    o.offer_note = None
+    o.status = "Aguardando entregador"
 
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -544,7 +587,9 @@ def list_orders():
         return jsonify({"error": "Acesso não autorizado."}), 401
     mine = (Order.query.filter(Order.courier_id == c.id, Order.status != "Cancelado")
             .order_by(Order.id.desc()).limit(200).all())
-    open_ = (Order.query.filter(Order.courier_id.is_(None), Order.status == "Aguardando entregador")
+    open_ = (Order.query.filter(Order.courier_id.is_(None), Order.status == "Aguardando entregador",
+                                Order.offer_expires_at > datetime.utcnow(),
+                                db.or_(Order.offered_to == c.id, Order.offered_to == 0))
              .order_by(Order.id.desc()).limit(50).all())
     return jsonify([order_dict(o, "courier_mine") for o in mine] + [order_dict(o, "courier_open") for o in open_])
 
@@ -631,15 +676,26 @@ def update_order(order_id):
     if not c:
         return jsonify({"error": "Acesso não autorizado."}), 401
 
+    if d.get("decline") is True:  # motoboy recusa a oferta feita a ele
+        if order.courier_id is None and order.offered_to == c.id:
+            order.offered_to = None
+            order.offer_expires_at = None
+            order.offer_note = f"{c.full_name} recusou"
+            db.session.commit()
+        return jsonify({"ok": True})
+
     if d.get("courier_accepted") is True:  # aceite atômico: só um entregador leva o pedido
         if order.courier_id == c.id:
             return jsonify(order_dict(order, "courier_mine"))
         n = (Order.query.filter(Order.id == order_id, Order.courier_id.is_(None),
-                                Order.status == "Aguardando entregador")
-             .update({"courier_id": c.id, "courier_accepted": True, "status": "Aceito pelo entregador"}))
+                                Order.status == "Aguardando entregador",
+                                Order.offer_expires_at > datetime.utcnow(),
+                                db.or_(Order.offered_to == c.id, Order.offered_to == 0))
+             .update({"courier_id": c.id, "courier_accepted": True, "status": "Aceito pelo entregador",
+                      "offered_to": None, "offer_expires_at": None, "offer_note": None}))
         db.session.commit()
         if not n:
-            return jsonify({"error": "Este pedido já foi aceito por outro entregador."}), 409
+            return jsonify({"error": "Esta corrida não está mais disponível para você."}), 409
         db.session.refresh(order)
         return jsonify(order_dict(order, "courier_mine"))
 
@@ -673,12 +729,17 @@ def store_orders():
         return jsonify({"error": "Acesso não autorizado."}), 401
     rows = (Order.query.filter(Order.store_id == e.id, Order.status != "Cancelado")
             .order_by(Order.id.desc()).limit(100).all())
-    ids = {o.courier_id for o in rows if o.courier_id}
+    ids = {i for o in rows for i in (o.courier_id, o.offered_to) if i}
     names = {c.id: c.full_name for c in Courier.query.filter(Courier.id.in_(ids)).all()} if ids else {}
     out = []
     for o in rows:
         d = order_dict(o, "store")
         d["courier_name"] = names.get(o.courier_id)
+        d["offer_note"] = o.offer_note
+        if o.offered_to is not None and o.status == "Aguardando entregador" and o.courier_id is None:
+            left = int((o.offer_expires_at - datetime.utcnow()).total_seconds()) if o.offer_expires_at else 0
+            d["offer"] = {"to": "todos os motoboys" if o.offered_to == 0 else names.get(o.offered_to, "motoboy"),
+                          "seconds_left": max(0, left)}
         out.append(d)
     return jsonify({"store": e.store_name, "orders": out})
 
@@ -692,12 +753,19 @@ def store_update_order(order_id):
     o = db.get_or_404(Order, order_id)
     if o.store_id != e.id:
         return jsonify({"error": "Este pedido não é da sua loja."}), 403
-    action = clean((request.get_json(silent=True) or {}).get("action"), 20)
+    d = request.get_json(silent=True) or {}
+    action = clean(d.get("action"), 20)
+    waiting = o.status in ("Aguardando loja", "Em preparo", "Aguardando entregador") and o.courier_id is None
     if action == "preparing" and o.status == "Aguardando loja":
         o.status = "Em preparo"
-    elif action == "ready" and o.status in ("Aguardando loja", "Em preparo"):
-        o.status = "Aguardando entregador"  # a partir daqui os motoboys veem a corrida
-    elif action == "cancel" and o.status in ("Aguardando loja", "Em preparo") and o.courier_id is None:
+    elif action == "dispatch" and waiting:  # chama UM motoboy escolhido pela loja
+        c = db.session.get(Courier, _int(d.get("courier_id")))
+        if not c or c.active is False or not _is_online(c):
+            return jsonify({"error": "Este motoboy não está online agora."}), 400
+        _offer(o, c.id, OFFER_SECONDS)
+    elif action == "broadcast" and waiting:  # chama todos os motoboys online
+        _offer(o, 0, BROADCAST_SECONDS)
+    elif action == "cancel" and waiting:
         o.status = "Cancelado"
     else:
         return jsonify({"error": "Ação não permitida para este pedido."}), 400
@@ -737,6 +805,55 @@ def store_delete_product(pid):
     if p.establishment_id != e.id:
         return jsonify({"error": "Este produto não é da sua loja."}), 403
     db.session.delete(p)
+    db.session.commit()
+    return jsonify({"ok": True})
+
+
+@app.get("/api/store/couriers")
+@role_required("store")
+def store_couriers():
+    e = current_store()
+    if not e:
+        return jsonify({"error": "Acesso não autorizado."}), 401
+    busy = dict(db.session.query(Order.courier_id, db.func.count(Order.id))
+                .filter(Order.status.in_(("Aceito pelo entregador", "Em rota"))).group_by(Order.courier_id).all())
+    out = []
+    for c in Courier.query.filter(Courier.status == "Online").all():
+        if c.active is False or not _is_online(c):
+            continue
+        out.append({"id": c.id, "name": c.full_name, "vehicle": c.vehicle,
+                    "lat": round(c.lat, 3) if c.lat is not None else None,
+                    "lng": round(c.lng, 3) if c.lng is not None else None,
+                    "distance_km": _km(e.lat, e.lng, c.lat, c.lng), "busy": busy.get(c.id, 0)})
+    out.sort(key=lambda x: (x["distance_km"] is None, x["distance_km"] or 0))
+    return jsonify({"store": {"name": e.store_name, "lat": e.lat, "lng": e.lng}, "couriers": out})
+
+
+@app.post("/api/store/location")
+@role_required("store")
+def store_location():
+    e = current_store()
+    pos = _coords(request.get_json(silent=True) or {})
+    if not e or not pos:
+        return jsonify({"error": "Localização inválida."}), 400
+    e.lat, e.lng = pos
+    db.session.commit()
+    return jsonify({"ok": True})
+
+
+@app.post("/api/couriers/me/location")
+@role_required("courier")
+def courier_presence():
+    c = current_courier()
+    if not c:
+        return jsonify({"error": "Acesso não autorizado."}), 401
+    d = request.get_json(silent=True) or {}
+    if d.get("status") in ("Online", "Offline"):
+        c.status = d["status"]
+    pos = _coords(d)
+    if pos:
+        c.lat, c.lng = pos
+    c.last_seen = datetime.utcnow()
     db.session.commit()
     return jsonify({"ok": True})
 
