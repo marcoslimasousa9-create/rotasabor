@@ -14,6 +14,8 @@ from jinja2 import TemplateNotFound
 from sqlalchemy import inspect, text
 from werkzeug.security import check_password_hash, generate_password_hash
 
+from payment_split import ensure_split_columns, register_split_routes
+
 app = Flask(__name__)
 
 # ---------------------------------------------------------------- configuração
@@ -189,6 +191,11 @@ class Order(db.Model):
     offered_to = db.Column(db.Integer, nullable=True)  # id do motoboy chamado (0 = todos)
     offer_expires_at = db.Column(db.DateTime, nullable=True)
     offer_note = db.Column(db.String(80), nullable=True)
+    payment_provider = db.Column(db.String(40), nullable=True)
+    external_payment_id = db.Column(db.String(120), nullable=True)
+    split_status = db.Column(db.String(40), nullable=True)
+    split_raw_json = db.Column(db.Text, nullable=True)
+    split_updated_at = db.Column(db.DateTime, nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
 
@@ -225,6 +232,8 @@ def order_dict(o, view):
         d["payment_status"] = o.payment_status
         d["platform_fee"] = o.platform_fee
         d["store_net_earning"] = o.store_net_earning
+        d["split_status"] = o.split_status
+        d["external_payment_id"] = o.external_payment_id
     if view == "courier_open" and o.offer_expires_at:
         d["offer_seconds_left"] = max(0, int((o.offer_expires_at - datetime.utcnow()).total_seconds()))
         d["offer_key"] = o.offer_expires_at.isoformat()
@@ -477,6 +486,9 @@ def _render_safe(template_name):
 with app.app_context():
     _ensure_schema()
     get_platform_config()
+
+ensure_split_columns(app, db)
+register_split_routes(app, db, Order, Establishment, Courier, get_platform_config)
 
 if not ADMIN_PASSWORD:
     print("[AVISO] ADMIN_PASSWORD não definida: o painel de administração fica bloqueado.")
@@ -1115,7 +1127,10 @@ def store_update_profile():
     if "estimated_time" in d:
         e.estimated_time = clean(d.get("estimated_time"), 40) or "25-35 min"
     if "default_delivery_fee" in d or "delivery_fee" in d:
-        fee = _num(d.get("default_delivery_fee") if "default_delivery_fee" in d else d.get("delivery_fee"), -1)
+        fee = _num(
+            d.get("default_delivery_fee") if "default_delivery_fee" in d else d.get("delivery_fee"),
+            -1,
+        )
         if not 0 <= fee <= 100:
             return jsonify({"error": "Taxa de entrega inválida."}), 400
         e.default_delivery_fee = fee
