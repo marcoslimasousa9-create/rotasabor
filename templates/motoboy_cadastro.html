@@ -1,1 +1,168 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RotaSabor — Cadastro de Entregador</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: #0b1120;
+      color: #f8fafc;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .card {
+      width: 100%;
+      max-width: 520px;
+      background: #111827;
+      border: 1px solid #1f2937;
+      border-radius: 14px;
+      padding: 24px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+    h1 { margin: 0 0 6px; font-size: 22px; }
+    p.sub { margin: 0 0 20px; color: #94a3b8; font-size: 14px; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    @media (max-width: 520px) { .grid2 { grid-template-columns: 1fr; } }
+    .field { margin-bottom: 14px; }
+    label { display: block; font-size: 13px; color: #cbd5e1; margin-bottom: 6px; }
+    input {
+      width: 100%;
+      padding: 11px 12px;
+      border-radius: 8px;
+      border: 1px solid #334155;
+      background: #0f172a;
+      color: #f8fafc;
+      font-size: 14px;
+    }
+    input:focus { outline: none; border-color: #22c55e; }
+    button {
+      width: 100%;
+      padding: 12px;
+      border: 0;
+      border-radius: 8px;
+      background: #16a34a;
+      color: #ffffff;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { background: #15803d; }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    .msg { margin-top: 12px; font-size: 13px; color: #f87171; min-height: 18px; }
+    .links {
+      margin-top: 18px;
+      padding-top: 14px;
+      border-top: 1px solid #1f2937;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 13px;
+    }
+    a { color: #38bdf8; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1>RotaSabor — Cadastro de Motoboy</h1>
+    <p class="sub">Cadastre-se para receber chamadas de entrega, acompanhar rotas no mapa e registrar sua conta de recebimento.</p>
+
+    <form id="courierRegForm" autocomplete="on">
+      <div class="field">
+        <label for="full_name">Nome completo</label>
+        <input id="full_name" name="full_name" type="text" required autocomplete="name" placeholder="Seu nome completo" />
+      </div>
+
+      <div class="grid2">
+        <div class="field">
+          <label for="phone">Telefone / WhatsApp com DDD</label>
+          <input id="phone" name="phone" type="tel" required autocomplete="tel" placeholder="Ex.: 17999999999" />
+        </div>
+        <div class="field">
+          <label for="cpf">CPF (opcional)</label>
+          <input id="cpf" name="cpf" type="text" inputmode="numeric" placeholder="000.000.000-00" />
+        </div>
+      </div>
+
+      <div class="grid2">
+        <div class="field">
+          <label for="vehicle">Veículo</label>
+          <input id="vehicle" name="vehicle" type="text" value="Moto 125cc" placeholder="Ex.: Moto 125cc" />
+        </div>
+        <div class="field">
+          <label for="plate">Placa</label>
+          <input id="plate" name="plate" type="text" placeholder="Ex.: ABC1D23" />
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="payout_info">Chave Pix / Conta para receber taxas de entrega</label>
+        <input id="payout_info" name="payout_info" type="text" required placeholder="Chave Pix, conta bancária ou recebedor" />
+      </div>
+
+      <div class="field">
+        <label for="password">Senha (mínimo 6 caracteres)</label>
+        <input id="password" name="password" type="password" required minlength="6" autocomplete="new-password" placeholder="Crie uma senha" />
+      </div>
+
+      <button id="submitBtn" type="submit">Cadastrar e abrir App Motoboy</button>
+      <div id="msg" class="msg"></div>
+    </form>
+
+    <div class="links">
+      <a href="/login">Já tenho conta — Entrar</a>
+      <a href="/loja/cadastro">Tenho loja — Cadastrar</a>
+      <a href="/cliente">Ver App Cliente</a>
+    </div>
+  </main>
+
+  <script>
+    const form = document.getElementById("courierRegForm");
+    const btn = document.getElementById("submitBtn");
+    const msg = document.getElementById("msg");
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      msg.textContent = "";
+      btn.disabled = true;
+
+      const payload = {
+        full_name: document.getElementById("full_name").value.trim(),
+        phone: document.getElementById("phone").value.trim(),
+        cpf: document.getElementById("cpf").value.trim(),
+        vehicle: document.getElementById("vehicle").value.trim(),
+        plate: document.getElementById("plate").value.trim(),
+        payout_info: document.getElementById("payout_info").value.trim(),
+        password: document.getElementById("password").value,
+      };
+
+      try {
+        const res = await fetch("/api/register/courier", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          msg.textContent = data.error || "Não foi possível concluir o cadastro.";
+          btn.disabled = false;
+          return;
+        }
+        window.location.href = data.redirect || "/motoboy";
+      } catch (_) {
+        msg.textContent = "Erro de conexão ao cadastrar o entregador.";
+        btn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
 
