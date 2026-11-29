@@ -6,49 +6,212 @@
   <title>RotaSabor — Entrar</title>
   <style>
     * { box-sizing: border-box; }
-    body { margin: 0; min-height: 100dvh; display: grid; place-items: center; background: #0b1120; color: #f8fafc; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-    .box { width: min(92vw, 380px); background: #111827; border: 1px solid #1f2937; border-radius: 14px; padding: 22px; }
-    h1 { margin: 0 0 4px; font-size: 24px; }
-    p { margin: 0 0 8px; color: #94a3b8; font-size: 14px; }
-    label { display: block; font-size: 14px; font-weight: 600; color: #cbd5e1; margin: 14px 0 5px; }
-    input { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #334155; background: #1e293b; color: #f8fafc; font-size: 16px; }
-    button { width: 100%; margin-top: 18px; padding: 13px; border: 0; border-radius: 10px; background: #16a34a; color: #fff; font-size: 16px; font-weight: 800; cursor: pointer; }
-    #msg { min-height: 18px; margin-top: 10px; color: #fca5a5; font-size: 14px; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: #0b1120;
+      color: #f8fafc;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .card {
+      width: 100%;
+      max-width: 440px;
+      background: #111827;
+      border: 1px solid #1f2937;
+      border-radius: 14px;
+      padding: 24px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+    h1 { margin: 0 0 6px; font-size: 22px; }
+    p.sub { margin: 0 0 16px; color: #94a3b8; font-size: 14px; }
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      background: #0f172a;
+      padding: 6px;
+      border-radius: 10px;
+      border: 1px solid #1f2937;
+      margin-bottom: 18px;
+    }
+    .tab-btn {
+      padding: 9px 8px;
+      border: 0;
+      border-radius: 7px;
+      background: transparent;
+      color: #94a3b8;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: #16a34a;
+      color: #ffffff;
+    }
+    .field { margin-bottom: 14px; }
+    label { display: block; font-size: 13px; color: #cbd5e1; margin-bottom: 6px; }
+    input {
+      width: 100%;
+      padding: 11px 12px;
+      border-radius: 8px;
+      border: 1px solid #334155;
+      background: #0f172a;
+      color: #f8fafc;
+      font-size: 14px;
+    }
+    input:focus { outline: none; border-color: #22c55e; }
+    .submit-btn {
+      width: 100%;
+      padding: 12px;
+      border: 0;
+      border-radius: 8px;
+      background: #16a34a;
+      color: #ffffff;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .submit-btn:hover { background: #15803d; }
+    .submit-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .msg { margin-top: 12px; font-size: 13px; color: #f87171; min-height: 18px; }
+    .register-box {
+      margin-top: 18px;
+      padding-top: 14px;
+      border-top: 1px solid #1f2937;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .reg-link {
+      display: block;
+      text-align: center;
+      padding: 10px;
+      border-radius: 8px;
+      background: #0f172a;
+      border: 1px solid #334155;
+      color: #38bdf8;
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .reg-link:hover { border-color: #38bdf8; }
+    .footer-link {
+      margin-top: 12px;
+      text-align: center;
+      font-size: 13px;
+    }
+    .footer-link a { color: #94a3b8; text-decoration: none; }
+    .footer-link a:hover { color: #f8fafc; text-decoration: underline; }
   </style>
 </head>
 <body>
-  <form class="box" id="loginForm">
+  <main class="card">
     <h1>RotaSabor</h1>
-    <p>Acesso do painel e dos entregadores</p>
-    <label for="user">Telefone (entregador), e-mail (loja) ou usuário (admin)</label>
-    <input id="user" autocomplete="username" required />
-    <label for="password">Senha</label>
-    <input id="password" type="password" autocomplete="current-password" required />
-    <button type="submit">Entrar</button>
-    <div id="msg"></div>
-  </form>
+    <p id="roleDesc" class="sub">Acesso administrativo do painel e divisão financeira.</p>
+
+    <div class="tabs" role="tablist">
+      <button type="button" class="tab-btn active" data-mode="admin">Admin</button>
+      <button type="button" class="tab-btn" data-mode="store">Loja</button>
+      <button type="button" class="tab-btn" data-mode="courier">Motoboy</button>
+    </div>
+
+    <form id="loginForm" autocomplete="off">
+      <div class="field">
+        <label id="userLabel" for="userInput">Usuário administrador</label>
+        <input id="userInput" name="user" type="text" required autocomplete="off" placeholder="admin" />
+      </div>
+
+      <div class="field">
+        <label for="pwdInput">Senha</label>
+        <input id="pwdInput" name="password" type="password" required autocomplete="new-password" placeholder="Digite sua senha" />
+      </div>
+
+      <button id="submitBtn" class="submit-btn" type="submit">Entrar</button>
+      <div id="msg" class="msg"></div>
+    </form>
+
+    <div class="register-box">
+      <a class="reg-link" href="/loja/cadastro">Cadastrar Loja</a>
+      <a class="reg-link" href="/motoboy/cadastro">Cadastrar Motoboy</a>
+    </div>
+
+    <div class="footer-link">
+      <a href="/cliente">Abrir App Cliente (sem login)</a>
+    </div>
+  </main>
+
   <script>
-    document.getElementById("loginForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const msg = document.getElementById("msg");
+    const modes = {
+      admin: {
+        desc: "Acesso administrativo do painel e divisão financeira.",
+        label: "Usuário administrador",
+        placeholder: "admin",
+      },
+      store: {
+        desc: "Acesso do estabelecimento para produtos, pedidos e recebimentos.",
+        label: "E-mail cadastrado da loja",
+        placeholder: "loja@exemplo.com",
+      },
+      courier: {
+        desc: "Acesso do entregador para mapa, corridas e recebimentos.",
+        label: "Telefone com DDD do motoboy",
+        placeholder: "17999999999",
+      },
+    };
+
+    const tabBtns = Array.from(document.querySelectorAll(".tab-btn"));
+    const roleDesc = document.getElementById("roleDesc");
+    const userLabel = document.getElementById("userLabel");
+    const userInput = document.getElementById("userInput");
+    const pwdInput = document.getElementById("pwdInput");
+    const form = document.getElementById("loginForm");
+    const btn = document.getElementById("submitBtn");
+    const msg = document.getElementById("msg");
+
+    function setMode(mode) {
+      const cfg = modes[mode] || modes.admin;
+      tabBtns.forEach((b) => b.classList.toggle("active", b.dataset.mode === mode));
+      roleDesc.textContent = cfg.desc;
+      userLabel.textContent = cfg.label;
+      userInput.placeholder = cfg.placeholder;
+      userInput.value = "";
+      pwdInput.value = "";
       msg.textContent = "";
+      userInput.focus();
+    }
+
+    tabBtns.forEach((b) => b.addEventListener("click", () => setMode(b.dataset.mode)));
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      msg.textContent = "";
+      btn.disabled = true;
+
       try {
         const res = await fetch("/api/login", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            user: document.getElementById("user").value,
-            password: document.getElementById("password").value
-          })
+            user: userInput.value.trim(),
+            password: pwdInput.value,
+          }),
         });
         const data = await res.json().catch(() => ({}));
-        if (!res.ok) { msg.textContent = data.error || "Não foi possível entrar."; return; }
-        location.href = data.redirect;
+        if (!res.ok) {
+          msg.textContent = data.error || "Falha ao entrar.";
+          btn.disabled = false;
+          return;
+        }
+        window.location.href = data.redirect || "/";
       } catch (_) {
-        msg.textContent = "Erro de conexão.";
+        msg.textContent = "Erro de conexão com o servidor.";
+        btn.disabled = false;
       }
     });
   </script>
 </body>
 </html>
-
