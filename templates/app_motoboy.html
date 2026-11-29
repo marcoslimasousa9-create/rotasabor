@@ -187,7 +187,7 @@
   <div id="map"></div>
 
   <div class="topbar">
-    <button id="menuBtn" class="menu-btn" type="button" aria-label="Menu">&#9776;</button>
+    <button id="menuBtn" class="menu-btn" type="button" aria-label="Menu">☰</button>
     <div id="statusBadge" class="badge">RS • Offline</div>
     <div id="balanceBadge" class="badge">R$ 0,00</div>
   </div>
@@ -220,7 +220,7 @@
       </div>
     </div>
     <div class="promo">
-      <span>Promoção &amp; extras por entrega</span>
+      <span>Promoção & extras por entrega</span>
       <strong id="promoVal" style="color:#22c55e;">+R$ 0,00</strong>
     </div>
     <button id="toggleOnlineBtn" class="online-btn go-online" type="button">Ficar online</button>
@@ -241,9 +241,8 @@
         return;
       }
       map = L.map("map", { zoomControl: false }).setView([lat, lng], 15);
-      L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
-        attribution: "&copy; OpenStreetMap &copy; CARTO",
-        subdomains: "abcd",
+      L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", {
+        attribution: "Tiles © Esri — Source: Esri, USGS, NOAA",
         maxZoom: 19,
       }).addTo(map);
       marker = L.circleMarker([lat, lng], {
