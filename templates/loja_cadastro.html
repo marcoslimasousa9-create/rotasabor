@@ -1,1 +1,188 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RotaSabor — Cadastro de Estabelecimento</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: #0b1120;
+      color: #f8fafc;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .card {
+      width: 100%;
+      max-width: 520px;
+      background: #111827;
+      border: 1px solid #1f2937;
+      border-radius: 14px;
+      padding: 24px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+    h1 { margin: 0 0 6px; font-size: 22px; }
+    p.sub { margin: 0 0 20px; color: #94a3b8; font-size: 14px; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    @media (max-width: 520px) { .grid2 { grid-template-columns: 1fr; } }
+    .field { margin-bottom: 14px; }
+    label { display: block; font-size: 13px; color: #cbd5e1; margin-bottom: 6px; }
+    input, select {
+      width: 100%;
+      padding: 11px 12px;
+      border-radius: 8px;
+      border: 1px solid #334155;
+      background: #0f172a;
+      color: #f8fafc;
+      font-size: 14px;
+    }
+    input:focus, select:focus { outline: none; border-color: #22c55e; }
+    button {
+      width: 100%;
+      padding: 12px;
+      border: 0;
+      border-radius: 8px;
+      background: #16a34a;
+      color: #ffffff;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { background: #15803d; }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    .msg { margin-top: 12px; font-size: 13px; color: #f87171; min-height: 18px; }
+    .links {
+      margin-top: 18px;
+      padding-top: 14px;
+      border-top: 1px solid #1f2937;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 13px;
+    }
+    a { color: #38bdf8; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .hint { font-size: 12px; color: #64748b; margin-top: 4px; }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1>RotaSabor — Cadastro da Loja</h1>
+    <p class="sub">Crie sua conta de estabelecimento para cadastrar produtos, gerenciar pedidos, chamar motoboys e receber suas vendas.</p>
+
+    <form id="storeRegForm" autocomplete="on">
+      <div class="field">
+        <label for="store_name">Nome do estabelecimento</label>
+        <input id="store_name" name="store_name" type="text" required placeholder="Ex.: Sabor da Praça" />
+      </div>
+
+      <div class="grid2">
+        <div class="field">
+          <label for="category">Categoria</label>
+          <input id="category" name="category" type="text" value="Lanches & Refeições" placeholder="Ex.: Pizzaria, Lanches" />
+        </div>
+        <div class="field">
+          <label for="estimated_time">Tempo médio de preparo</label>
+          <input id="estimated_time" name="estimated_time" type="text" value="25-35 min" placeholder="Ex.: 25-35 min" />
+        </div>
+      </div>
+
+      <div class="grid2">
+        <div class="field">
+          <label for="default_delivery_fee">Taxa de entrega padrão (R$)</label>
+          <input id="default_delivery_fee" name="default_delivery_fee" type="number" step="0.5" min="0" max="100" value="8.00" required />
+        </div>
+        <div class="field">
+          <label for="payout_info">Chave Pix / Conta para receber vendas</label>
+          <input id="payout_info" name="payout_info" type="text" required placeholder="CPF/CNPJ, e-mail, Pix ou recebedor" />
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="email">E-mail de acesso da loja</label>
+        <input id="email" name="email" type="email" required autocomplete="email" placeholder="loja@exemplo.com" />
+      </div>
+
+      <div class="field">
+        <label for="password">Senha (mínimo 6 caracteres)</label>
+        <input id="password" name="password" type="password" required minlength="6" autocomplete="new-password" placeholder="Crie uma senha" />
+      </div>
+
+      <div class="grid2">
+        <div class="field">
+          <label for="lat">Latitude da loja (opcional)</label>
+          <input id="lat" name="lat" type="text" inputmode="decimal" placeholder="Ex.: -21.137" />
+        </div>
+        <div class="field">
+          <label for="lng">Longitude da loja (opcional)</label>
+          <input id="lng" name="lng" type="text" inputmode="decimal" placeholder="Ex.: -48.972" />
+          <div class="hint">Ajuda a calcular distância dos motoboys.</div>
+        </div>
+      </div>
+
+      <button id="submitBtn" type="submit">Cadastrar e abrir minha loja</button>
+      <div id="msg" class="msg"></div>
+    </form>
+
+    <div class="links">
+      <a href="/login">Já tenho conta — Entrar</a>
+      <a href="/motoboy/cadastro">Sou motoboy — Cadastrar</a>
+      <a href="/cliente">Ver App Cliente</a>
+    </div>
+  </main>
+
+  <script>
+    const form = document.getElementById("storeRegForm");
+    const btn = document.getElementById("submitBtn");
+    const msg = document.getElementById("msg");
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      msg.textContent = "";
+      btn.disabled = true;
+
+      const payload = {
+        store_name: document.getElementById("store_name").value.trim(),
+        category: document.getElementById("category").value.trim(),
+        estimated_time: document.getElementById("estimated_time").value.trim(),
+        default_delivery_fee: document.getElementById("default_delivery_fee").value,
+        payout_info: document.getElementById("payout_info").value.trim(),
+        email: document.getElementById("email").value.trim(),
+        password: document.getElementById("password").value,
+      };
+
+      const latVal = document.getElementById("lat").value.trim().replace(",", ".");
+      const lngVal = document.getElementById("lng").value.trim().replace(",", ".");
+      if (latVal && lngVal) {
+        payload.lat = Number(latVal);
+        payload.lng = Number(lngVal);
+      }
+
+      try {
+        const res = await fetch("/api/register/store", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          msg.textContent = data.error || "Não foi possível concluir o cadastro.";
+          btn.disabled = false;
+          return;
+        }
+        window.location.href = data.redirect || "/loja";
+      } catch (_) {
+        msg.textContent = "Erro de conexão ao cadastrar a loja.";
+        btn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
 
