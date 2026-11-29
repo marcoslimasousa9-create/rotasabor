@@ -416,8 +416,7 @@ def app_motoboy():
 # -------------------------------------------------------------------------- auth
 @app.post("/api/login")
 def login():
-    if too_many(f"login:{client_ip()}", 10, 900):
-        return jsonify({"error": "Muitas tentativas. Aguarde alguns minutos."}), 429
+    
     d = request.get_json(silent=True) or {}
     ident = str(d.get("user") or "").strip()
     pwd = str(d.get("password") or "")
@@ -860,4 +859,3 @@ def courier_presence():
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)))
-
