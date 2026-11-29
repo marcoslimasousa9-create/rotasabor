@@ -26,6 +26,11 @@ for _prefix in ("postgres://", "postgresql://"):
 ADMIN_USER = os.environ.get("ADMIN_USER", "admin")
 ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "")
 
+# Regras de comissão/taxa da plataforma e destino automático do recebedor admin
+PLATFORM_STORE_FEE_PCT = float(os.environ.get("PLATFORM_STORE_FEE_PCT", "10.0"))
+PLATFORM_COURIER_FEE_PCT = float(os.environ.get("PLATFORM_COURIER_FEE_PCT", "15.0"))
+PLATFORM_PAYOUT_DEST = os.environ.get("PLATFORM_PAYOUT_DEST", "")
+
 app.config.update(
     SQLALCHEMY_DATABASE_URI=database_url,
     SQLALCHEMY_TRACK_MODIFICATIONS=False,
@@ -40,10 +45,35 @@ app.config.update(
 db = SQLAlchemy(app)
 
 PAYMENTS = {"Dinheiro", "Cartão na entrega"}
-STATUSES = {"Aguardando loja", "Em preparo", "Aguardando entregador", "Aceito pelo entregador", "Em rota", "Entregue", "Cancelado"}
+STATUSES = {
+    "Aguardando loja",
+    "Em preparo",
+    "Aguardando entregador",
+    "Aceito pelo entregador",
+    "Em rota",
+    "Entregue",
+    "Cancelado",
+}
 
 
 # --------------------------------------------------------------------- modelos
+class PlatformConfig(db.Model):
+    __tablename__ = "platform_config"
+    id = db.Column(db.Integer, primary_key=True)
+    store_fee_pct = db.Column(db.Float, default=PLATFORM_STORE_FEE_PCT)
+    courier_fee_pct = db.Column(db.Float, default=PLATFORM_COURIER_FEE_PCT)
+    payout_dest = db.Column(db.String(255), default=PLATFORM_PAYOUT_DEST)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    def to_dict(self):
+        return {
+            "store_fee_pct": round(float(self.store_fee_pct or 0.0), 2),
+            "courier_fee_pct": round(float(self.courier_fee_pct or 0.0), 2),
+            "payout_dest": self.payout_dest or "",
+            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+        }
+
+
 class Establishment(db.Model):
     __tablename__ = "establishments"
     id = db.Column(db.Integer, primary_key=True)
@@ -52,20 +82,28 @@ class Establishment(db.Model):
     default_delivery_fee = db.Column(db.Float, default=8.0)
     estimated_time = db.Column(db.String(40), default="25-35 min")
     email = db.Column(db.String(120), nullable=True)
+    payout_info = db.Column(db.String(255), nullable=True)
     lat = db.Column(db.Float, nullable=True)
     lng = db.Column(db.Float, nullable=True)
     password_hash = db.Column(db.String(255), nullable=True)
     active = db.Column(db.Boolean, default=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
-    def to_dict(self):
-        return {
+    def to_dict(self, include_private=False):
+        data = {
             "id": self.id,
             "store_name": self.store_name,
             "category": self.category,
             "default_delivery_fee": self.default_delivery_fee,
             "estimated_time": self.estimated_time,
         }
+        if include_private:
+            data["email"] = self.email
+            data["payout_info"] = self.payout_info or ""
+            data["lat"] = self.lat
+            data["lng"] = self.lng
+            data["active"] = self.active is not False
+        return data
 
 
 class Product(db.Model):
@@ -96,6 +134,7 @@ class Courier(db.Model):
     cpf = db.Column(db.String(20), nullable=True)
     vehicle = db.Column(db.String(80), default="Moto")
     plate = db.Column(db.String(20), default="")
+    payout_info = db.Column(db.String(255), nullable=True)
     status = db.Column(db.String(40), default="Offline")
     lat = db.Column(db.Float, nullable=True)
     lng = db.Column(db.Float, nullable=True)
@@ -104,9 +143,9 @@ class Courier(db.Model):
     active = db.Column(db.Boolean, default=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
-    def to_dict(self):
+    def to_dict(self, include_private=False):
         cpf = self.cpf or ""
-        return {
+        data = {
             "id": self.id,
             "full_name": self.full_name,
             "phone": self.phone,
@@ -118,6 +157,9 @@ class Courier(db.Model):
             "lng": self.lng,
             "active": self.active is not False,
         }
+        if include_private:
+            data["payout_info"] = self.payout_info or ""
+        return data
 
 
 class Order(db.Model):
@@ -131,6 +173,8 @@ class Order(db.Model):
     client_address = db.Column(db.String(255), nullable=False)
     items_total = db.Column(db.Float, default=0.0)
     delivery_fee = db.Column(db.Float, default=0.0)
+    platform_fee = db.Column(db.Float, default=0.0)
+    store_net_earning = db.Column(db.Float, default=0.0)
     courier_net_earning = db.Column(db.Float, default=0.0)
     courier_id = db.Column(db.Integer, db.ForeignKey("couriers.id"), nullable=True)
     courier_accepted = db.Column(db.Boolean, default=False)
@@ -149,21 +193,38 @@ class Order(db.Model):
 
 
 def order_dict(o, view):
-    """Cada perfil enxerga só o que precisa (view: admin | courier_open | courier_mine | customer)."""
-    d = {k: getattr(o, k) for k in (
-        "id", "order_code", "store_id", "store_name", "client_address", "items_total",
-        "delivery_fee", "courier_net_earning", "courier_id", "courier_accepted", "status")}
+    """Cada perfil enxerga só o que precisa (view: admin | courier_open | courier_mine | customer | store)."""
+    d = {
+        k: getattr(o, k)
+        for k in (
+            "id",
+            "order_code",
+            "store_id",
+            "store_name",
+            "client_address",
+            "items_total",
+            "delivery_fee",
+            "courier_net_earning",
+            "courier_id",
+            "courier_accepted",
+            "status",
+        )
+    }
     d["created_at"] = o.created_at.isoformat() if o.created_at else None
     if view in ("admin", "courier_mine", "customer", "store"):
         d["client_name"] = o.client_name
         d["payment_method"] = o.payment_method
         d["items"] = json.loads(o.items_json or "[]")
+    if view == "store":
+        d["store_net_earning"] = o.store_net_earning
     if view in ("admin", "courier_mine"):
         d["client_phone"] = o.client_phone
     if view in ("admin", "customer"):
         d["delivery_code"] = o.delivery_code  # o entregador NUNCA recebe o código
     if view == "admin":
         d["payment_status"] = o.payment_status
+        d["platform_fee"] = o.platform_fee
+        d["store_net_earning"] = o.store_net_earning
     if view == "courier_open" and o.offer_expires_at:
         d["offer_seconds_left"] = max(0, int((o.offer_expires_at - datetime.utcnow()).total_seconds()))
         d["offer_key"] = o.offer_expires_at.isoformat()
@@ -218,6 +279,38 @@ def client_ip():
     return (request.headers.get("X-Forwarded-For") or request.remote_addr or "").split(",")[0].strip()
 
 
+def get_platform_config():
+    cfg = PlatformConfig.query.first()
+    if not cfg:
+        cfg = PlatformConfig(
+            store_fee_pct=PLATFORM_STORE_FEE_PCT,
+            courier_fee_pct=PLATFORM_COURIER_FEE_PCT,
+            payout_dest=PLATFORM_PAYOUT_DEST,
+        )
+        db.session.add(cfg)
+        db.session.commit()
+    return cfg
+
+
+def calculate_split_amounts(items_total, delivery_fee, cfg=None):
+    cfg = cfg or get_platform_config()
+    items_val = round(max(0.0, float(items_total or 0.0)), 2)
+    fee_val = round(max(0.0, float(delivery_fee or 0.0)), 2)
+    store_pct = max(0.0, min(100.0, float(cfg.store_fee_pct or 0.0)))
+    courier_pct = max(0.0, min(100.0, float(cfg.courier_fee_pct or 0.0)))
+
+    store_cut = round(items_val * (store_pct / 100.0), 2)
+    courier_cut = round(fee_val * (courier_pct / 100.0), 2)
+    platform_fee = round(store_cut + courier_cut, 2)
+    store_net = round(max(0.0, items_val - store_cut), 2)
+    courier_net = round(max(0.0, fee_val - courier_cut), 2)
+    return {
+        "platform_fee": platform_fee,
+        "store_net_earning": store_net,
+        "courier_net_earning": courier_net,
+    }
+
+
 def role_required(*roles):
     def deco(f):
         @wraps(f)
@@ -241,16 +334,21 @@ BROADCAST_SECONDS = 180
 
 
 def _is_online(c):
-    return bool(c.status == "Online" and c.last_seen
-                and (datetime.utcnow() - c.last_seen).total_seconds() < 90)
+    return bool(
+        c.status == "Online"
+        and c.last_seen
+        and (datetime.utcnow() - c.last_seen).total_seconds() < 90
+    )
 
 
 def _km(lat1, lng1, lat2, lng2):
     if None in (lat1, lng1, lat2, lng2):
         return None
     p = math.pi / 180
-    a = (math.sin((lat2 - lat1) * p / 2) ** 2
-         + math.cos(lat1 * p) * math.cos(lat2 * p) * math.sin((lng2 - lng1) * p / 2) ** 2)
+    a = (
+        math.sin((lat2 - lat1) * p / 2) ** 2
+        + math.cos(lat1 * p) * math.cos(lat2 * p) * math.sin((lng2 - lng1) * p / 2) ** 2
+    )
     return round(12742 * math.asin(math.sqrt(a)), 1)
 
 
@@ -286,8 +384,10 @@ def _set_store_access(est, email, pwd):
         return None, "Informe um e-mail válido."
     if len(pwd) < 6:
         return None, "A senha precisa ter ao menos 6 caracteres."
-    if Establishment.query.filter(db.func.lower(Establishment.email) == email,
-                                  Establishment.id != (est.id or 0)).first():
+    if Establishment.query.filter(
+        db.func.lower(Establishment.email) == email,
+        Establishment.id != (est.id or 0),
+    ).first():
         return None, "Este e-mail já está em uso."
     est.email = email
     est.password_hash = generate_password_hash(pwd)
@@ -301,8 +401,13 @@ def _new_product(est, d):
         return None, "Informe o nome do produto."
     if not 0.5 <= price <= 5000:
         return None, "Preço inválido."
-    prod = Product(establishment_id=est.id, name=name, description=clean(d.get("description"), 255),
-                   price=price, featured=False)
+    prod = Product(
+        establishment_id=est.id,
+        name=name,
+        description=clean(d.get("description"), 255),
+        price=price,
+        featured=False,
+    )
     db.session.add(prod)
     db.session.commit()
     return prod, None
@@ -311,8 +416,12 @@ def _new_product(est, d):
 @app.before_request
 def _csrf_guard():
     # Só JSON é aceito em escritas: formulários de outros sites não conseguem enviar JSON.
-    if (request.method in ("POST", "PATCH", "PUT", "DELETE") and request.path.startswith("/api/")
-            and request.path != "/api/logout" and not request.is_json):
+    if (
+        request.method in ("POST", "PATCH", "PUT", "DELETE")
+        and request.path.startswith("/api/")
+        and request.path != "/api/logout"
+        and not request.is_json
+    ):
         return jsonify({"error": "Requisição inválida."}), 415
 
 
@@ -328,7 +437,7 @@ def _headers(resp):
 
 # ---------------------------------------------------------------------- schema
 def _ensure_schema():
-    """Cria tabelas e adiciona colunas que faltam em tabelas antigas (causa do erro de estabelecimentos)."""
+    """Cria tabelas e adiciona colunas que faltam em tabelas antigas."""
     db.create_all()
     insp = inspect(db.engine)
     pg = db.engine.dialect.name == "postgresql"
@@ -342,10 +451,16 @@ def _ensure_schema():
                 if col.name in have:
                     continue
                 ddl = col.type.compile(dialect=db.engine.dialect)
-                conn.execute(text(f"ALTER TABLE {table.name} ADD COLUMN {'IF NOT EXISTS ' if pg else ''}{col.name} {ddl}"))
+                conn.execute(
+                    text(
+                        f"ALTER TABLE {table.name} ADD COLUMN {'IF NOT EXISTS ' if pg else ''}{col.name} {ddl}"
+                    )
+                )
                 old = legacy.get((table.name, col.name))
                 if old and old in have:
-                    conn.execute(text(f"UPDATE {table.name} SET {col.name} = {old} WHERE {col.name} IS NULL"))
+                    conn.execute(
+                        text(f"UPDATE {table.name} SET {col.name} = {old} WHERE {col.name} IS NULL")
+                    )
             if pg:  # colunas antigas obrigatórias que o modelo atual não preenche
                 for name, info in have.items():
                     if name not in table.columns and not info["nullable"] and info.get("default") is None:
@@ -361,6 +476,7 @@ def _render_safe(template_name):
 
 with app.app_context():
     _ensure_schema()
+    get_platform_config()
 
 if not ADMIN_PASSWORD:
     print("[AVISO] ADMIN_PASSWORD não definida: o painel de administração fica bloqueado.")
@@ -377,6 +493,18 @@ def home():
 @app.get("/login")
 def login_page():
     return _render_safe("login.html")
+
+
+@app.get("/loja/cadastro")
+@app.get("/cadastro-loja")
+def loja_cadastro_page():
+    return _render_safe("loja_cadastro.html")
+
+
+@app.get("/motoboy/cadastro")
+@app.get("/cadastro-motoboy")
+def motoboy_cadastro_page():
+    return _render_safe("motoboy_cadastro.html")
 
 
 @app.get("/painel")
@@ -416,7 +544,9 @@ def app_motoboy():
 # -------------------------------------------------------------------------- auth
 @app.post("/api/login")
 def login():
-    
+    if too_many(f"login:{client_ip()}", 10, 900):
+        return jsonify({"error": "Muitas tentativas. Aguarde alguns minutos."}), 429
+
     d = request.get_json(silent=True) or {}
     ident = str(d.get("user") or "").strip()
     pwd = str(d.get("password") or "")
@@ -430,12 +560,17 @@ def login():
     phone = _digits(ident)
     if len(phone) >= 8:
         for c in Courier.query.all():
-            if (_digits(c.phone) == phone and c.password_hash and c.active is not False
-                    and check_password_hash(c.password_hash, pwd)):
+            if (
+                _digits(c.phone) == phone
+                and c.password_hash
+                and c.active is not False
+                and check_password_hash(c.password_hash, pwd)
+            ):
                 session.clear()
                 session.update(role="courier", uid=c.id, name=c.full_name)
                 session.permanent = True
                 return jsonify({"role": "courier", "redirect": "/motoboy"})
+
     if "@" in ident:
         e = Establishment.query.filter(db.func.lower(Establishment.email) == ident.lower()).first()
         if e and e.password_hash and e.active is not False and check_password_hash(e.password_hash, pwd):
@@ -443,7 +578,88 @@ def login():
             session.update(role="store", uid=e.id, name=e.store_name)
             session.permanent = True
             return jsonify({"role": "store", "redirect": "/loja"})
+
     return jsonify({"error": "Usuário ou senha incorretos."}), 401
+
+
+@app.post("/api/register/store")
+def register_store():
+    if too_many(f"reg_store:{client_ip()}", 10, 900):
+        return jsonify({"error": "Muitas tentativas. Aguarde alguns minutos."}), 429
+    d = request.get_json(silent=True) or {}
+    store_name = clean(d.get("store_name") or d.get("name"))
+    fee = _num(d.get("default_delivery_fee") or d.get("delivery_fee"), 8.0)
+    payout = clean(d.get("payout_info") or d.get("pix_key"), 255)
+    coords = _coords(d)
+
+    if not store_name:
+        return jsonify({"error": "Informe o nome da loja."}), 400
+    if not 0 <= fee <= 100:
+        return jsonify({"error": "Taxa de entrega inválida."}), 400
+
+    est = Establishment(
+        store_name=store_name,
+        category=clean(d.get("category"), 80) or "Lanches & Refeições",
+        default_delivery_fee=fee,
+        estimated_time=clean(d.get("estimated_time"), 40) or "25-35 min",
+        payout_info=payout or None,
+        lat=coords[0] if coords else None,
+        lng=coords[1] if coords else None,
+        active=True,
+    )
+    _, err = _set_store_access(est, d.get("email"), d.get("password"))
+    if err:
+        return jsonify({"error": err}), 400
+
+    db.session.add(est)
+    db.session.commit()
+
+    session.clear()
+    session.update(role="store", uid=est.id, name=est.store_name)
+    session.permanent = True
+    return jsonify({"role": "store", "redirect": "/loja", "store": est.to_dict(include_private=True)}), 201
+
+
+@app.post("/api/register/courier")
+def register_courier():
+    if too_many(f"reg_courier:{client_ip()}", 10, 900):
+        return jsonify({"error": "Muitas tentativas. Aguarde alguns minutos."}), 429
+    d = request.get_json(silent=True) or {}
+    full_name = clean(d.get("full_name") or d.get("name"))
+    phone = _digits(d.get("phone") or d.get("whatsapp"))
+    cpf = _digits(d.get("cpf"))
+    pwd = str(d.get("password") or "")
+    payout = clean(d.get("payout_info") or d.get("pix_key"), 255)
+
+    if not full_name:
+        return jsonify({"error": "Informe seu nome completo."}), 400
+    if not 10 <= len(phone) <= 13:
+        return jsonify({"error": "Informe seu telefone com DDD."}), 400
+    if cpf and len(cpf) != 11:
+        return jsonify({"error": "CPF inválido."}), 400
+    if len(pwd) < 6:
+        return jsonify({"error": "A senha precisa ter ao menos 6 caracteres."}), 400
+    if any(_digits(c.phone) == phone for c in Courier.query.all()):
+        return jsonify({"error": "Já existe entregador com este telefone."}), 409
+
+    c = Courier(
+        full_name=full_name,
+        phone=phone,
+        cpf=cpf or None,
+        vehicle=clean(d.get("vehicle"), 80) or "Moto",
+        plate=clean(d.get("plate"), 20).upper(),
+        payout_info=payout or None,
+        status="Offline",
+        password_hash=generate_password_hash(pwd),
+        active=True,
+    )
+    db.session.add(c)
+    db.session.commit()
+
+    session.clear()
+    session.update(role="courier", uid=c.id, name=c.full_name)
+    session.permanent = True
+    return jsonify({"role": "courier", "redirect": "/motoboy", "courier": c.to_dict(include_private=True)}), 201
 
 
 @app.post("/api/logout")
@@ -457,12 +673,91 @@ def me():
     return jsonify({"role": session.get("role"), "name": session.get("name")})
 
 
+# --------------------------------------------------- configuração / financeiro admin
+@app.get("/api/admin/config")
+@role_required("admin")
+def admin_get_config():
+    cfg = get_platform_config()
+    return jsonify(cfg.to_dict())
+
+
+@app.patch("/api/admin/config")
+@role_required("admin")
+def admin_update_config():
+    cfg = get_platform_config()
+    d = request.get_json(silent=True) or {}
+    if "store_fee_pct" in d:
+        pct = _num(d.get("store_fee_pct"), -1)
+        if not 0 <= pct <= 100:
+            return jsonify({"error": "Percentual da loja inválido (0 a 100)."}), 400
+        cfg.store_fee_pct = pct
+    if "courier_fee_pct" in d:
+        pct = _num(d.get("courier_fee_pct"), -1)
+        if not 0 <= pct <= 100:
+            return jsonify({"error": "Percentual do entregador inválido (0 a 100)."}), 400
+        cfg.courier_fee_pct = pct
+    if "payout_dest" in d:
+        cfg.payout_dest = clean(d.get("payout_dest"), 255)
+    cfg.updated_at = datetime.utcnow()
+    db.session.commit()
+    return jsonify(cfg.to_dict())
+
+
+@app.get("/api/admin/finance")
+@role_required("admin")
+def admin_finance():
+    cfg = get_platform_config()
+    valid_orders = Order.query.filter(Order.status != "Cancelado").all()
+    gross_sales = round(sum(float(o.items_total or 0.0) for o in valid_orders), 2)
+    gross_delivery_fees = round(sum(float(o.delivery_fee or 0.0) for o in valid_orders), 2)
+    platform_total = round(sum(float(o.platform_fee or 0.0) for o in valid_orders), 2)
+    stores_total = round(sum(float(o.store_net_earning or 0.0) for o in valid_orders), 2)
+    couriers_total = round(sum(float(o.courier_net_earning or 0.0) for o in valid_orders), 2)
+
+    stores_info = [
+        {
+            "id": e.id,
+            "store_name": e.store_name,
+            "email": e.email,
+            "payout_info": e.payout_info or "",
+        }
+        for e in Establishment.query.order_by(Establishment.id.desc()).all()
+    ]
+    couriers_info = [
+        {
+            "id": c.id,
+            "full_name": c.full_name,
+            "phone": c.phone,
+            "payout_info": c.payout_info or "",
+        }
+        for c in Courier.query.order_by(Courier.id.desc()).all()
+    ]
+
+    return jsonify({
+        "config": cfg.to_dict(),
+        "totals": {
+            "orders_count": len(valid_orders),
+            "gross_sales": gross_sales,
+            "gross_delivery_fees": gross_delivery_fees,
+            "platform_earnings": platform_total,
+            "stores_net_earnings": stores_total,
+            "couriers_net_earnings": couriers_total,
+        },
+        "stores": stores_info,
+        "couriers": couriers_info,
+    })
+
+
 # ---------------------------------------------------------- estabelecimentos/produtos
 @app.get("/api/establishments")
 def list_establishments():
-    rows = (Establishment.query.filter(Establishment.active.is_not(False))
-            .order_by(Establishment.id.desc()).all())
-    return jsonify([r.to_dict() for r in rows])
+    rows = (
+        Establishment.query.filter(Establishment.active.is_not(False))
+        .order_by(Establishment.id.desc())
+        .all()
+    )
+    include_priv = session.get("role") == "admin"
+    return jsonify([r.to_dict(include_private=include_priv) for r in rows])
 
 
 @app.post("/api/establishments")
@@ -471,15 +766,17 @@ def create_establishment():
     d = request.get_json(silent=True) or {}
     store_name = clean(d.get("store_name") or d.get("name"))
     fee = _num(d.get("default_delivery_fee") or d.get("delivery_fee"), 8.0)
+    payout = clean(d.get("payout_info") or d.get("pix_key"), 255)
     if not store_name:
         return jsonify({"error": "Informe o nome do estabelecimento."}), 400
-    if not 0 <= fee <= 50:
+    if not 0 <= fee <= 100:
         return jsonify({"error": "Taxa de entrega inválida."}), 400
     est = Establishment(
         store_name=store_name,
         category=clean(d.get("category"), 80) or "Lanches & Refeições",
         default_delivery_fee=fee,
         estimated_time=clean(d.get("estimated_time"), 40) or "25-35 min",
+        payout_info=payout or None,
         active=True,
     )
     pwd = None
@@ -489,7 +786,7 @@ def create_establishment():
             return jsonify({"error": err}), 400
     db.session.add(est)
     db.session.commit()
-    out = est.to_dict()
+    out = est.to_dict(include_private=True)
     out["initial_password"] = pwd
     return jsonify(out), 201
 
@@ -499,11 +796,13 @@ def create_establishment():
 def store_access(eid):
     est = db.get_or_404(Establishment, eid)
     d = request.get_json(silent=True) or {}
+    if "payout_info" in d or "pix_key" in d:
+        est.payout_info = clean(d.get("payout_info") or d.get("pix_key"), 255) or None
     pwd, err = _set_store_access(est, d.get("email") or est.email, d.get("password"))
     if err:
         return jsonify({"error": err}), 400
     db.session.commit()
-    return jsonify({"initial_password": pwd, "email": est.email})
+    return jsonify({"initial_password": pwd, "email": est.email, "payout_info": est.payout_info or ""})
 
 
 @app.get("/api/products")
@@ -531,8 +830,8 @@ def create_product():
 def list_couriers():
     if session["role"] == "courier":
         c = current_courier()
-        return jsonify([c.to_dict()] if c else [])
-    return jsonify([c.to_dict() for c in Courier.query.order_by(Courier.id.desc()).all()])
+        return jsonify([c.to_dict(include_private=True)] if c else [])
+    return jsonify([c.to_dict(include_private=True) for c in Courier.query.order_by(Courier.id.desc()).all()])
 
 
 @app.post("/api/couriers")
@@ -542,6 +841,7 @@ def create_courier():
     full_name = clean(d.get("full_name") or d.get("name"))
     phone = _digits(d.get("phone") or d.get("whatsapp"))
     cpf = _digits(d.get("cpf"))
+    payout = clean(d.get("payout_info") or d.get("pix_key"), 255)
     pwd = str(d.get("password") or "") or f"{secrets.randbelow(10**6):06d}"
     if not full_name:
         return jsonify({"error": "Informe o nome do entregador."}), 400
@@ -553,13 +853,20 @@ def create_courier():
         return jsonify({"error": "A senha precisa ter ao menos 6 caracteres."}), 400
     if any(_digits(c.phone) == phone for c in Courier.query.all()):
         return jsonify({"error": "Já existe entregador com este telefone."}), 409
-    c = Courier(full_name=full_name, phone=phone, cpf=cpf or None,
-                vehicle=clean(d.get("vehicle"), 80) or "Moto", plate=clean(d.get("plate"), 20).upper(),
-                status=clean(d.get("status"), 40) or "Offline",
-                password_hash=generate_password_hash(pwd), active=True)
+    c = Courier(
+        full_name=full_name,
+        phone=phone,
+        cpf=cpf or None,
+        vehicle=clean(d.get("vehicle"), 80) or "Moto",
+        plate=clean(d.get("plate"), 20).upper(),
+        payout_info=payout or None,
+        status=clean(d.get("status"), 40) or "Offline",
+        password_hash=generate_password_hash(pwd),
+        active=True,
+    )
     db.session.add(c)
     db.session.commit()
-    out = c.to_dict()
+    out = c.to_dict(include_private=True)
     out["initial_password"] = pwd  # mostrado uma única vez
     return jsonify(out), 201
 
@@ -574,6 +881,21 @@ def reset_courier_password(cid):
     return jsonify({"initial_password": pwd})
 
 
+@app.patch("/api/couriers/me/payout")
+@role_required("courier")
+def courier_update_payout():
+    c = current_courier()
+    if not c:
+        return jsonify({"error": "Acesso não autorizado."}), 401
+    d = request.get_json(silent=True) or {}
+    payout = clean(d.get("payout_info") or d.get("pix_key"), 255)
+    if not payout:
+        return jsonify({"error": "Informe os dados bancários ou chave Pix."}), 400
+    c.payout_info = payout
+    db.session.commit()
+    return jsonify({"ok": True, "payout_info": c.payout_info})
+
+
 # --------------------------------------------------------------------- pedidos
 @app.get("/api/orders")
 @role_required("admin", "courier")
@@ -584,13 +906,26 @@ def list_orders():
     c = current_courier()
     if not c:
         return jsonify({"error": "Acesso não autorizado."}), 401
-    mine = (Order.query.filter(Order.courier_id == c.id, Order.status != "Cancelado")
-            .order_by(Order.id.desc()).limit(200).all())
-    open_ = (Order.query.filter(Order.courier_id.is_(None), Order.status == "Aguardando entregador",
-                                Order.offer_expires_at > datetime.utcnow(),
-                                db.or_(Order.offered_to == c.id, Order.offered_to == 0))
-             .order_by(Order.id.desc()).limit(50).all())
-    return jsonify([order_dict(o, "courier_mine") for o in mine] + [order_dict(o, "courier_open") for o in open_])
+    mine = (
+        Order.query.filter(Order.courier_id == c.id, Order.status != "Cancelado")
+        .order_by(Order.id.desc())
+        .limit(200)
+        .all()
+    )
+    open_ = (
+        Order.query.filter(
+            Order.courier_id.is_(None),
+            Order.status == "Aguardando entregador",
+            Order.offer_expires_at > datetime.utcnow(),
+            db.or_(Order.offered_to == c.id, Order.offered_to == 0),
+        )
+        .order_by(Order.id.desc())
+        .limit(50)
+        .all()
+    )
+    return jsonify(
+        [order_dict(o, "courier_mine") for o in mine] + [order_dict(o, "courier_open") for o in open_]
+    )
 
 
 @app.post("/api/orders")
@@ -618,21 +953,38 @@ def create_order():
                 qty[pid] = qty.get(pid, 0) + q
     prods = Product.query.filter(Product.id.in_(list(qty))).all() if qty else []
     stores = {p.establishment_id for p in prods}
-    est = db.session.get(Establishment, next(iter(stores))) if len(stores) == 1 and None not in stores else None
+    est = (
+        db.session.get(Establishment, next(iter(stores)))
+        if len(stores) == 1 and None not in stores
+        else None
+    )
     if not qty or len(prods) != len(qty) or not est or est.active is False:
         return jsonify({"error": "Itens inválidos. Atualize a página e monte a sacola de novo."}), 400
 
-    # preços e taxa vêm do banco, nunca do navegador
+    # preços, taxa e divisão vêm do banco, nunca do navegador
     lines = [{"id": p.id, "name": p.name, "price": p.price, "qty": qty[p.id]} for p in prods]
+    items_total = round(sum(l["price"] * l["qty"] for l in lines), 2)
+    delivery_fee = round(est.default_delivery_fee or 0, 2)
+    splits = calculate_split_amounts(items_total, delivery_fee)
+
     order = Order(
-        order_code="tmp", store_id=est.id, store_name=est.store_name,
-        client_name=name, client_phone=phone, client_address=addr,
-        items_total=round(sum(l["price"] * l["qty"] for l in lines), 2),
-        delivery_fee=round(est.default_delivery_fee or 0, 2),
-        courier_net_earning=round(est.default_delivery_fee or 0, 2),
-        status="Aguardando loja", payment_method=pay, payment_status="Pendente",
+        order_code="tmp",
+        store_id=est.id,
+        store_name=est.store_name,
+        client_name=name,
+        client_phone=phone,
+        client_address=addr,
+        items_total=items_total,
+        delivery_fee=delivery_fee,
+        platform_fee=splits["platform_fee"],
+        store_net_earning=splits["store_net_earning"],
+        courier_net_earning=splits["courier_net_earning"],
+        status="Aguardando loja",
+        payment_method=pay,
+        payment_status="Pendente",
         items_json=json.dumps(lines, ensure_ascii=False),
-        tracking_token=secrets.token_urlsafe(24), delivery_code=f"{secrets.randbelow(10000):04d}",
+        tracking_token=secrets.token_urlsafe(24),
+        delivery_code=f"{secrets.randbelow(10000):04d}",
     )
     db.session.add(order)
     db.session.flush()
@@ -646,7 +998,11 @@ def create_order():
 @app.get("/api/orders/track")
 def track_orders():
     tokens = [t for t in request.args.get("tokens", "").split(",") if t][:20]
-    rows = Order.query.filter(Order.tracking_token.in_(tokens)).order_by(Order.id.desc()).all() if tokens else []
+    rows = (
+        Order.query.filter(Order.tracking_token.in_(tokens)).order_by(Order.id.desc()).all()
+        if tokens
+        else []
+    )
     return jsonify([order_dict(o, "customer") for o in rows])
 
 
@@ -686,12 +1042,25 @@ def update_order(order_id):
     if d.get("courier_accepted") is True:  # aceite atômico: só um entregador leva o pedido
         if order.courier_id == c.id:
             return jsonify(order_dict(order, "courier_mine"))
-        n = (Order.query.filter(Order.id == order_id, Order.courier_id.is_(None),
-                                Order.status == "Aguardando entregador",
-                                Order.offer_expires_at > datetime.utcnow(),
-                                db.or_(Order.offered_to == c.id, Order.offered_to == 0))
-             .update({"courier_id": c.id, "courier_accepted": True, "status": "Aceito pelo entregador",
-                      "offered_to": None, "offer_expires_at": None, "offer_note": None}))
+        n = (
+            Order.query.filter(
+                Order.id == order_id,
+                Order.courier_id.is_(None),
+                Order.status == "Aguardando entregador",
+                Order.offer_expires_at > datetime.utcnow(),
+                db.or_(Order.offered_to == c.id, Order.offered_to == 0),
+            )
+            .update(
+                {
+                    "courier_id": c.id,
+                    "courier_accepted": True,
+                    "status": "Aceito pelo entregador",
+                    "offered_to": None,
+                    "offer_expires_at": None,
+                    "offer_note": None,
+                }
+            )
+        )
         db.session.commit()
         if not n:
             return jsonify({"error": "Esta corrida não está mais disponível para você."}), 409
@@ -720,14 +1089,72 @@ def update_order(order_id):
 
 
 # ------------------------------------------------------------------------ loja
+@app.get("/api/store/profile")
+@role_required("store")
+def store_profile():
+    e = current_store()
+    if not e:
+        return jsonify({"error": "Acesso não autorizado."}), 401
+    return jsonify(e.to_dict(include_private=True))
+
+
+@app.patch("/api/store/profile")
+@role_required("store")
+def store_update_profile():
+    e = current_store()
+    if not e:
+        return jsonify({"error": "Acesso não autorizado."}), 401
+    d = request.get_json(silent=True) or {}
+    if "store_name" in d or "name" in d:
+        name = clean(d.get("store_name") or d.get("name"))
+        if not name:
+            return jsonify({"error": "Informe o nome da loja."}), 400
+        e.store_name = name
+    if "category" in d:
+        e.category = clean(d.get("category"), 80) or "Lanches & Refeições"
+    if "estimated_time" in d:
+        e.estimated_time = clean(d.get("estimated_time"), 40) or "25-35 min"
+    if "default_delivery_fee" in d or "delivery_fee" in d:
+        fee = _num(d.get("default_delivery_fee") if "default_delivery_fee" in d else d.get("delivery_fee"), -1)
+        if not 0 <= fee <= 100:
+            return jsonify({"error": "Taxa de entrega inválida."}), 400
+        e.default_delivery_fee = fee
+    if "payout_info" in d or "pix_key" in d:
+        e.payout_info = clean(d.get("payout_info") or d.get("pix_key"), 255) or None
+    pos = _coords(d)
+    if pos:
+        e.lat, e.lng = pos
+    db.session.commit()
+    return jsonify(e.to_dict(include_private=True))
+
+
+@app.patch("/api/store/payout")
+@role_required("store")
+def store_update_payout():
+    e = current_store()
+    if not e:
+        return jsonify({"error": "Acesso não autorizado."}), 401
+    d = request.get_json(silent=True) or {}
+    payout = clean(d.get("payout_info") or d.get("pix_key"), 255)
+    if not payout:
+        return jsonify({"error": "Informe os dados bancários ou chave Pix."}), 400
+    e.payout_info = payout
+    db.session.commit()
+    return jsonify({"ok": True, "payout_info": e.payout_info})
+
+
 @app.get("/api/store/orders")
 @role_required("store")
 def store_orders():
     e = current_store()
     if not e:
         return jsonify({"error": "Acesso não autorizado."}), 401
-    rows = (Order.query.filter(Order.store_id == e.id, Order.status != "Cancelado")
-            .order_by(Order.id.desc()).limit(100).all())
+    rows = (
+        Order.query.filter(Order.store_id == e.id, Order.status != "Cancelado")
+        .order_by(Order.id.desc())
+        .limit(100)
+        .all()
+    )
     ids = {i for o in rows for i in (o.courier_id, o.offered_to) if i}
     names = {c.id: c.full_name for c in Courier.query.filter(Courier.id.in_(ids)).all()} if ids else {}
     out = []
@@ -737,10 +1164,18 @@ def store_orders():
         d["offer_note"] = o.offer_note
         if o.offered_to is not None and o.status == "Aguardando entregador" and o.courier_id is None:
             left = int((o.offer_expires_at - datetime.utcnow()).total_seconds()) if o.offer_expires_at else 0
-            d["offer"] = {"to": "todos os motoboys" if o.offered_to == 0 else names.get(o.offered_to, "motoboy"),
-                          "seconds_left": max(0, left)}
+            d["offer"] = {
+                "to": "todos os motoboys" if o.offered_to == 0 else names.get(o.offered_to, "motoboy"),
+                "seconds_left": max(0, left),
+            }
         out.append(d)
-    return jsonify({"store": e.store_name, "orders": out})
+    net_total = round(sum(float(o.store_net_earning or 0.0) for o in rows), 2)
+    return jsonify({
+        "store": e.store_name,
+        "payout_info": e.payout_info or "",
+        "store_net_total": net_total,
+        "orders": out,
+    })
 
 
 @app.patch("/api/store/orders/<int:order_id>")
@@ -814,16 +1249,25 @@ def store_couriers():
     e = current_store()
     if not e:
         return jsonify({"error": "Acesso não autorizado."}), 401
-    busy = dict(db.session.query(Order.courier_id, db.func.count(Order.id))
-                .filter(Order.status.in_(("Aceito pelo entregador", "Em rota"))).group_by(Order.courier_id).all())
+    busy = dict(
+        db.session.query(Order.courier_id, db.func.count(Order.id))
+        .filter(Order.status.in_(("Aceito pelo entregador", "Em rota")))
+        .group_by(Order.courier_id)
+        .all()
+    )
     out = []
     for c in Courier.query.filter(Courier.status == "Online").all():
         if c.active is False or not _is_online(c):
             continue
-        out.append({"id": c.id, "name": c.full_name, "vehicle": c.vehicle,
-                    "lat": round(c.lat, 3) if c.lat is not None else None,
-                    "lng": round(c.lng, 3) if c.lng is not None else None,
-                    "distance_km": _km(e.lat, e.lng, c.lat, c.lng), "busy": busy.get(c.id, 0)})
+        out.append({
+            "id": c.id,
+            "name": c.full_name,
+            "vehicle": c.vehicle,
+            "lat": round(c.lat, 3) if c.lat is not None else None,
+            "lng": round(c.lng, 3) if c.lng is not None else None,
+            "distance_km": _km(e.lat, e.lng, c.lat, c.lng),
+            "busy": busy.get(c.id, 0),
+        })
     out.sort(key=lambda x: (x["distance_km"] is None, x["distance_km"] or 0))
     return jsonify({"store": {"name": e.store_name, "lat": e.lat, "lng": e.lng}, "couriers": out})
 
