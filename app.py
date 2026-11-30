@@ -941,8 +941,8 @@ def list_orders():
 
 @app.post("/api/orders")
 def create_order():
-    if too_many(f"order:{client_ip()}", 6, 900):
-        return jsonify({"error": "Muitos pedidos seguidos. Tente novamente em alguns minutos."}), 429
+    if too_many(f"order:{client_ip()}", 20, 60):
+        return jsonify({"error": "Muitos pedidos seguidos. Tente novamente em 1 minuto."}), 429
     d = request.get_json(silent=True) or {}
     name = clean(d.get("client_name"))
     phone = _digits(d.get("client_phone"))
