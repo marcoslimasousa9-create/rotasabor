@@ -926,22 +926,41 @@
     let activeFilter = "all";
     let openedStore = null;
     let openedTab = "Ofertas do dia";
-    let cart = JSON.parse(localStorage.getItem("rotasabor_cart") || "[]");
-    let pixCache = JSON.parse(localStorage.getItem("rotasabor_pix_map") || "{}");
+    let cart = [];
+    let pixCache = {};
+
+    try {
+      cart = JSON.parse(localStorage.getItem("rotasabor_cart") || "[]");
+      if (!Array.isArray(cart)) cart = [];
+    } catch (_) {
+      cart = [];
+    }
+
+    try {
+      pixCache = JSON.parse(localStorage.getItem("rotasabor_pix_map") || "{}");
+      if (!pixCache || typeof pixCache !== "object") pixCache = {};
+    } catch (_) {
+      pixCache = {};
+    }
 
     const brl = (n) => Number(n || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
     function toast(msg) {
-      const el = document.getElementById("toastBox");
-      el.textContent = msg;
-      el.style.display = "block";
-      clearTimeout(window._t);
-      window._t = setTimeout(() => { el.style.display = "none"; }, 2400);
+      try {
+        const el = document.getElementById("toastBox");
+        if (!el) return;
+        el.textContent = msg;
+        el.style.display = "block";
+        clearTimeout(window._t);
+        window._t = setTimeout(() => { el.style.display = "none"; }, 2400);
+      } catch (_) {}
     }
 
-    function fetchWithTimeout(url, opts = {}, ms = 6000) {
+    function fetchWithTimeout(url, opts = {}, ms = 8000) {
       const ctrl = new AbortController();
-      const id = setTimeout(() => ctrl.abort(), ms);
+      const id = setTimeout(() => {
+        try { ctrl.abort(); } catch (_) {}
+      }, ms);
       return fetch(url, { ...opts, signal: ctrl.signal }).finally(() => clearTimeout(id));
     }
 
@@ -965,9 +984,9 @@
     function fallbackCopy(code) {
       const ta = document.getElementById("pixCopiaColaArea");
       if (ta) {
-        ta.focus();
-        ta.select();
         try {
+          ta.focus();
+          ta.select();
           document.execCommand("copy");
           toast("Código Pix copiado!");
           return;
@@ -977,94 +996,97 @@
     }
 
     function savePixRecord(orderData) {
-      if (!orderData || (!orderData.pix && !orderData.pix_error)) return;
-      const key = String(orderData.tracking_token || orderData.id || orderData.order_code || "");
-      if (!key) return;
-      pixCache[key] = {
-        order_code: orderData.order_code || "",
-        pix: orderData.pix || null,
-        pix_error: orderData.pix_error || null
-      };
       try {
+        if (!orderData || (!orderData.pix && !orderData.pix_error)) return;
+        const key = String(orderData.tracking_token || orderData.id || orderData.order_code || "");
+        if (!key) return;
+        pixCache[key] = {
+          order_code: orderData.order_code || "",
+          pix: orderData.pix || null,
+          pix_error: orderData.pix_error || null
+        };
         localStorage.setItem("rotasabor_pix_map", JSON.stringify(pixCache));
       } catch (_) {}
     }
 
     function renderPixPanel(orderData) {
-      const panel = document.getElementById("pixCheckoutPanel");
-      if (!panel) return;
-      if (!orderData || (!orderData.pix && !orderData.pix_error)) {
-        panel.classList.add("hidden");
-        panel.innerHTML = "";
-        return;
-      }
+      try {
+        const panel = document.getElementById("pixCheckoutPanel");
+        if (!panel) return;
+        if (!orderData || (!orderData.pix && !orderData.pix_error)) {
+          panel.classList.add("hidden");
+          panel.innerHTML = "";
+          return;
+        }
 
-      const codeLabel = orderData.order_code ? `Pedido ${escapeAttr(orderData.order_code)}` : "Pagamento Pix";
+        const codeLabel = orderData.order_code ? `Pedido ${escapeAttr(orderData.order_code)}` : "Pagamento Pix";
 
-      if (orderData.pix_error && !orderData.pix) {
-        panel.className = "pix-warn-card";
+        if (orderData.pix_error && !orderData.pix) {
+          panel.className = "pix-warn-card";
+          panel.innerHTML = `
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+              <strong style="font-size:20px;">⚠️ ${codeLabel} — Pix não gerado</strong>
+              <button class="f-pill" type="button" onclick="hidePixPanel()">Fechar</button>
+            </div>
+            <div style="margin-top:8px;font-size:16px;font-weight:700;">
+              Seu pedido foi registrado, mas houve um aviso ao gerar o Pix: ${escapeAttr(orderData.pix_error)}
+            </div>
+          `;
+          panel.classList.remove("hidden");
+          return;
+        }
+
+        const pix = orderData.pix || {};
+        const qrBase64 = pix.qr_code_base64 || "";
+        const qrCode = pix.qr_code || "";
+        const ticketUrl = pix.ticket_url || "";
+        const amount = pix.amount != null ? brl(pix.amount) : "";
+
+        const qrImgHtml = qrBase64
+          ? `<img class="pix-qr-img" src="data:image/png;base64,${escapeAttr(qrBase64)}" alt="QR Code Pix" />`
+          : "";
+
+        const codeHtml = qrCode
+          ? `
+            <label for="pixCopiaColaArea" style="margin-top:10px;">Pix Copia e Cola</label>
+            <textarea id="pixCopiaColaArea" class="pix-code-area" readonly>${escapeAttr(qrCode)}</textarea>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;">
+              <button class="btn-secondary-dark" type="button" id="copyPixBtn">📋 Copiar código Pix</button>
+              ${ticketUrl ? `<a class="f-pill" style="text-decoration:none;display:inline-flex;align-items:center;" href="${escapeAttr(ticketUrl)}" target="_blank" rel="noopener">Abrir link do Pix ↗</a>` : ""}
+            </div>
+          `
+          : `<div class="muted-txt" style="margin-top:8px;">QR Code / código Pix em processamento no Mercado Pago.</div>`;
+
+        panel.className = "pix-charge-card";
         panel.innerHTML = `
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-            <strong style="font-size:20px;">⚠️ ${codeLabel} — Pix não gerado</strong>
-            <button class="f-pill" type="button" onclick="hidePixPanel()">Fechar</button>
+            <strong style="font-size:21px;color:#15803d;">💠 Pague com Pix — ${codeLabel}</strong>
+            <button class="f-pill" type="button" onclick="hidePixPanel()">Ocultar</button>
           </div>
-          <div style="margin-top:8px;font-size:16px;font-weight:700;">
-            Seu pedido foi registrado, mas houve um aviso ao gerar o Pix: ${escapeAttr(orderData.pix_error)}
+          <div class="muted-txt" style="margin-top:4px;">
+            Status: <strong>${escapeAttr(pix.payment_status || "Aguardando Pix")}</strong>
+            ${amount ? ` • Valor: <strong>${amount}</strong>` : ""}
           </div>
+          ${qrImgHtml}
+          ${codeHtml}
         `;
         panel.classList.remove("hidden");
-        return;
-      }
 
-      const pix = orderData.pix || {};
-      const qrBase64 = pix.qr_code_base64 || "";
-      const qrCode = pix.qr_code || "";
-      const ticketUrl = pix.ticket_url || "";
-      const amount = pix.amount != null ? brl(pix.amount) : "";
-
-      const qrImgHtml = qrBase64
-        ? `<img class="pix-qr-img" src="data:image/png;base64,${qrBase64}" alt="QR Code Pix" />`
-        : "";
-
-      const codeHtml = qrCode
-        ? `
-          <label for="pixCopiaColaArea" style="margin-top:10px;">Pix Copia e Cola</label>
-          <textarea id="pixCopiaColaArea" class="pix-code-area" readonly>${escapeAttr(qrCode)}</textarea>
-          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;">
-            <button class="btn-secondary-dark" type="button" id="copyPixBtn">📋 Copiar código Pix</button>
-            ${ticketUrl ? `<a class="f-pill" style="text-decoration:none;display:inline-flex;align-items:center;" href="${escapeAttr(ticketUrl)}" target="_blank" rel="noopener">Abrir link do Pix ↗</a>` : ""}
-          </div>
-        `
-        : `<div class="muted-txt" style="margin-top:8px;">QR Code / código Pix em processamento no Mercado Pago.</div>`;
-
-      panel.className = "pix-charge-card";
-      panel.innerHTML = `
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-          <strong style="font-size:21px;color:#15803d;">💠 Pague com Pix — ${codeLabel}</strong>
-          <button class="f-pill" type="button" onclick="hidePixPanel()">Ocultar</button>
-        </div>
-        <div class="muted-txt" style="margin-top:4px;">
-          Status: <strong>${escapeAttr(pix.payment_status || "Aguardando Pix")}</strong>
-          ${amount ? ` • Valor: <strong>${amount}</strong>` : ""}
-        </div>
-        ${qrImgHtml}
-        ${codeHtml}
-      `;
-      panel.classList.remove("hidden");
-
-      const copyBtn = document.getElementById("copyPixBtn");
-      if (copyBtn && qrCode) {
-        copyBtn.addEventListener("click", () => copyPixCode(qrCode));
-      }
-      panel.scrollIntoView({ behavior: "smooth", block: "start" });
+        const copyBtn = document.getElementById("copyPixBtn");
+        if (copyBtn && qrCode) {
+          copyBtn.addEventListener("click", () => copyPixCode(qrCode));
+        }
+      } catch (_) {}
     }
 
     function hidePixPanel() {
-      const panel = document.getElementById("pixCheckoutPanel");
-      if (panel) {
-        panel.classList.add("hidden");
-        panel.innerHTML = "";
-      }
+      try {
+        const panel = document.getElementById("pixCheckoutPanel");
+        if (panel) {
+          panel.classList.add("hidden");
+          panel.innerHTML = "";
+        }
+      } catch (_) {}
     }
 
     function openSavedPix(key) {
@@ -1078,28 +1100,34 @@
     }
 
     function togglePixBox() {
-      const sel = document.getElementById("cliPayment");
-      const box = document.getElementById("pixPaymentBox");
-      if (!sel || !box) return;
-      box.classList.toggle("hidden", sel.value !== "Pix");
+      try {
+        const sel = document.getElementById("cliPayment");
+        const box = document.getElementById("pixPaymentBox");
+        if (!sel || !box) return;
+        box.classList.toggle("hidden", sel.value !== "Pix");
+      } catch (_) {}
     }
 
     document.getElementById("cliPayment").addEventListener("change", togglePixBox);
     togglePixBox();
 
     function switchMainTab(tabId) {
-      ["tab-home", "tab-orders", "tab-account"].forEach((id) => {
-        document.getElementById(id).classList.toggle("hidden", id !== tabId);
-      });
-      document.querySelectorAll(".b-nav-btn").forEach((btn) => {
-        btn.classList.toggle("active", btn.dataset.tab === tabId);
-      });
-      document.getElementById("floatingPromoBar").classList.toggle("hidden", tabId !== "tab-home");
-      if (tabId === "tab-orders") {
-        renderCart();
-        togglePixBox();
-        loadMyOrders();
-      }
+      try {
+        ["tab-home", "tab-orders", "tab-account"].forEach((id) => {
+          const el = document.getElementById(id);
+          if (el) el.classList.toggle("hidden", id !== tabId);
+        });
+        document.querySelectorAll(".b-nav-btn").forEach((btn) => {
+          btn.classList.toggle("active", btn.dataset.tab === tabId);
+        });
+        const promo = document.getElementById("floatingPromoBar");
+        if (promo) promo.classList.toggle("hidden", tabId !== "tab-home");
+        if (tabId === "tab-orders") {
+          renderCart();
+          togglePixBox();
+          loadMyOrders();
+        }
+      } catch (_) {}
     }
 
     document.querySelectorAll(".b-nav-btn").forEach((b) => {
@@ -1108,16 +1136,18 @@
     document.getElementById("topCartBtn").addEventListener("click", () => switchMainTab("tab-orders"));
 
     function syncClientProfile() {
-      const addr = localStorage.getItem("rotasabor_client_addr") || "235 Rua Camanducaia, Catanduva - SP";
-      const name = localStorage.getItem("rotasabor_client_name") || "";
-      const phone = localStorage.getItem("rotasabor_client_phone") || "";
-      document.getElementById("topAddressLabel").textContent = addr;
-      if (!document.getElementById("cliAddress").value) document.getElementById("cliAddress").value = addr;
-      if (!document.getElementById("accAddress").value) document.getElementById("accAddress").value = addr;
-      if (!document.getElementById("cliName").value && name) document.getElementById("cliName").value = name;
-      if (!document.getElementById("accName").value && name) document.getElementById("accName").value = name;
-      if (!document.getElementById("cliPhone").value && phone) document.getElementById("cliPhone").value = phone;
-      if (!document.getElementById("accPhone").value && phone) document.getElementById("accPhone").value = phone;
+      try {
+        const addr = localStorage.getItem("rotasabor_client_addr") || "235 Rua Camanducaia, Catanduva - SP";
+        const name = localStorage.getItem("rotasabor_client_name") || "";
+        const phone = localStorage.getItem("rotasabor_client_phone") || "";
+        document.getElementById("topAddressLabel").textContent = addr;
+        if (!document.getElementById("cliAddress").value) document.getElementById("cliAddress").value = addr;
+        if (!document.getElementById("accAddress").value) document.getElementById("accAddress").value = addr;
+        if (!document.getElementById("cliName").value && name) document.getElementById("cliName").value = name;
+        if (!document.getElementById("accName").value && name) document.getElementById("accName").value = name;
+        if (!document.getElementById("cliPhone").value && phone) document.getElementById("cliPhone").value = phone;
+        if (!document.getElementById("accPhone").value && phone) document.getElementById("accPhone").value = phone;
+      } catch (_) {}
     }
 
     document.getElementById("topAddressBtn").addEventListener("click", () => {
@@ -1143,46 +1173,54 @@
     });
 
     function saveCart() {
-      localStorage.setItem("rotasabor_cart", JSON.stringify(cart));
-      const qty = cart.reduce((s, x) => s + Number(x.qty || 1), 0);
-      document.getElementById("topCartBadge").textContent = String(qty);
-      document.getElementById("bottomCartCount").textContent = String(qty);
+      try {
+        localStorage.setItem("rotasabor_cart", JSON.stringify(cart));
+        const qty = cart.reduce((s, x) => s + Number(x.qty || 1), 0);
+        document.getElementById("topCartBadge").textContent = String(qty);
+        document.getElementById("bottomCartCount").textContent = String(qty);
+      } catch (_) {}
     }
 
     function addItem(ev, item, storeObj) {
-      if (ev) ev.stopPropagation();
-      const st = storeObj || openedStore || storesData[0];
-      if (cart.length && String(cart[0].store_id) !== String(st.id)) {
-        const ok = confirm(`A sacola tem itens de "${cart[0].store_name}". Trocar para "${st.name}"?`);
-        if (!ok) return;
-        cart = [];
-      }
-      const found = cart.find((x) => String(x.id) === String(item.id));
-      if (found) {
-        found.qty += 1;
-      } else {
-        cart.push({
-          id: item.id,
-          name: item.name,
-          price: Number(item.price || 0),
-          qty: 1,
-          store_id: st.id,
-          store_name: st.name,
-          delivery_fee: Number(st.delivery_fee || 0)
-        });
-      }
-      saveCart();
-      toast(`${item.name} adicionado (+)`);
+      try {
+        if (ev) ev.stopPropagation();
+        const st = storeObj || openedStore || storesData[0] || SEED_STORES[0];
+        if (!st || !item) return;
+        if (cart.length && String(cart[0].store_id) !== String(st.id)) {
+          const ok = confirm(`A sacola tem itens de "${cart[0].store_name}". Trocar para "${st.name}"?`);
+          if (!ok) return;
+          cart = [];
+        }
+        const found = cart.find((x) => String(x.id) === String(item.id));
+        if (found) {
+          found.qty += 1;
+        } else {
+          cart.push({
+            id: item.id,
+            name: item.name,
+            price: Number(item.price || 0),
+            qty: 1,
+            store_id: st.id,
+            store_name: st.name,
+            delivery_fee: Number(st.delivery_fee || 0)
+          });
+        }
+        saveCart();
+        toast(`${item.name} adicionado (+)`);
+      } catch (_) {}
     }
 
     function renderCategories() {
-      const el = document.getElementById("categoryStrip");
-      el.innerHTML = CATEGORIES.map((c) => `
-        <button class="cat-pill-card ${activeCat === c.id ? "active" : ""}" type="button" onclick="toggleCat('${c.id}')">
-          <div class="cat-thumb" style="background:${c.bg};">${c.emoji}</div>
-          <span>${c.name}</span>
-        </button>
-      `).join("");
+      try {
+        const el = document.getElementById("categoryStrip");
+        if (!el) return;
+        el.innerHTML = CATEGORIES.map((c) => `
+          <button class="cat-pill-card ${activeCat === c.id ? "active" : ""}" type="button" onclick="toggleCat('${c.id}')">
+            <div class="cat-thumb" style="background:${c.bg};">${c.emoji}</div>
+            <span>${c.name}</span>
+          </button>
+        `).join("");
+      } catch (_) {}
     }
 
     function toggleCat(catId) {
@@ -1214,7 +1252,6 @@
       document.getElementById("homeFeedView").classList.add("hidden");
       document.getElementById("storeDetailView").classList.remove("hidden");
       renderStoreDetail();
-      window.scrollTo({ top: 0, behavior: "smooth" });
     }
 
     function closeStoreDetail() {
@@ -1224,84 +1261,86 @@
     }
 
     function renderStoreDetail() {
-      const box = document.getElementById("storeDetailView");
-      if (!openedStore) return;
-      const st = openedStore;
-      const q = (document.getElementById("searchInput").value || "").trim().toLowerCase();
-      const fee = Number(st.delivery_fee || 0);
-      const tabs = ["Ofertas do dia", "Mais vendidos", "Escolhido a dedo"];
+      try {
+        const box = document.getElementById("storeDetailView");
+        if (!box || !openedStore) return;
+        const st = openedStore;
+        const q = (document.getElementById("searchInput").value || "").trim().toLowerCase();
+        const fee = Number(st.delivery_fee || 0);
+        const tabs = ["Ofertas do dia", "Mais vendidos", "Escolhido a dedo"];
 
-      const filteredItems = (st.items || []).filter((it) => {
-        if (q && !`${it.name} ${it.desc || ""}`.toLowerCase().includes(q)) return false;
-        if (openedTab === "Ofertas do dia") return true;
-        return it.sec === openedTab || !it.sec;
-      });
+        const filteredItems = (st.items || []).filter((it) => {
+          if (q && !`${it.name} ${it.desc || ""}`.toLowerCase().includes(q)) return false;
+          if (openedTab === "Ofertas do dia") return true;
+          return it.sec === openedTab || !it.sec;
+        });
 
-      box.innerHTML = `
-        <div class="store-detail-banner" style="background:${st.bannerBg || "#14532d"};">
-          <span>${st.logoEmoji || "🍽️"}</span>
-          <div class="detail-top-overlay">
-            <button class="circle-icon-btn" type="button" onclick="closeStoreDetail()">‹</button>
-            <button class="circle-icon-btn" type="button" onclick="switchMainTab('tab-orders')">🛒</button>
-          </div>
-        </div>
-
-        <div class="detail-store-card">
-          <div style="display:flex;gap:14px;align-items:center;">
-            <div class="store-avatar" style="background:${st.logoBg || "#111827"};">${st.logoEmoji || "🍽️"}</div>
-            <div style="flex:1;min-width:0;">
-              <h2 class="store-title">${st.name} ›</h2>
-              <div class="store-rating-line">
-                <span>${st.category || "Restaurante"}</span>
-                <span>•</span>
-                <span class="star-txt">★ ${st.rating || "4.9"}</span>
-                <span class="muted-txt">(${st.reviews || "100+"})</span>
-              </div>
+        box.innerHTML = `
+          <div class="store-detail-banner" style="background:${st.bannerBg || "#14532d"};">
+            <span>${st.logoEmoji || "🍽️"}</span>
+            <div class="detail-top-overlay">
+              <button class="circle-icon-btn" type="button" onclick="closeStoreDetail()">‹</button>
+              <button class="circle-icon-btn" type="button" onclick="switchMainTab('tab-orders')">🛒</button>
             </div>
           </div>
 
-          <div class="detail-metrics-box">
-            <div>
-              <div class="metric-val">${fee === 0 ? "Grátis" : brl(fee)}</div>
-              <div class="metric-lbl">Entrega</div>
-            </div>
-            <div>
-              <div class="metric-val">${st.prep_time || "20-35 min"}</div>
-              <div class="metric-lbl">Tempo</div>
-            </div>
-            <div>
-              <div class="metric-val">${st.distance || "3,0 km"}</div>
-              <div class="metric-lbl">Distância</div>
-            </div>
-          </div>
-        </div>
-
-        <div class="detail-tabs">
-          ${tabs.map((t) => `
-            <button class="d-tab-btn ${openedTab === t ? "active" : ""}" type="button" onclick="selectDetailTab('${t}')">${t}</button>
-          `).join("")}
-        </div>
-
-        <div>
-          ${filteredItems.map((it) => `
-            <div class="menu-row-item">
+          <div class="detail-store-card">
+            <div style="display:flex;gap:14px;align-items:center;">
+              <div class="store-avatar" style="background:${st.logoBg || "#111827"};">${st.logoEmoji || "🍽️"}</div>
               <div style="flex:1;min-width:0;">
-                <div style="font-size:19px;font-weight:900;">${it.name}</div>
-                <div class="muted-txt" style="margin-top:3px;">${it.desc || ""}</div>
-                <div style="margin-top:8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                  <span class="mini-price" style="margin:0;">${brl(it.price)}</span>
-                  ${it.oldPrice ? `<span class="mini-old">${brl(it.oldPrice)}</span>` : ""}
-                  ${it.tag ? `<span class="tag-yellow">${it.tag}</span>` : ""}
+                <h2 class="store-title">${escapeAttr(st.name)} ›</h2>
+                <div class="store-rating-line">
+                  <span>${escapeAttr(st.category || "Restaurante")}</span>
+                  <span>•</span>
+                  <span class="star-txt">★ ${escapeAttr(st.rating || "4.9")}</span>
+                  <span class="muted-txt">(${escapeAttr(st.reviews || "100+")})</span>
                 </div>
               </div>
-              <div class="menu-row-thumb-wrap">
-                <div class="menu-row-thumb" style="background:${it.bg || "#f3f4f6"};">${it.emoji || "🍽️"}</div>
-                <button class="plus-circle" type="button" onclick='addItem(event, ${JSON.stringify(it)}, ${JSON.stringify(st)})'>+</button>
+            </div>
+
+            <div class="detail-metrics-box">
+              <div>
+                <div class="metric-val">${fee === 0 ? "Grátis" : brl(fee)}</div>
+                <div class="metric-lbl">Entrega</div>
+              </div>
+              <div>
+                <div class="metric-val">${escapeAttr(st.prep_time || "20-35 min")}</div>
+                <div class="metric-lbl">Tempo</div>
+              </div>
+              <div>
+                <div class="metric-val">${escapeAttr(st.distance || "3,0 km")}</div>
+                <div class="metric-lbl">Distância</div>
               </div>
             </div>
-          `).join("") || `<div class="muted-txt" style="padding:12px 0;">Nenhum item encontrado.</div>`}
-        </div>
-      `;
+          </div>
+
+          <div class="detail-tabs">
+            ${tabs.map((t) => `
+              <button class="d-tab-btn ${openedTab === t ? "active" : ""}" type="button" onclick="selectDetailTab('${t}')">${t}</button>
+            `).join("")}
+          </div>
+
+          <div>
+            ${filteredItems.map((it) => `
+              <div class="menu-row-item">
+                <div style="flex:1;min-width:0;">
+                  <div style="font-size:19px;font-weight:900;">${escapeAttr(it.name)}</div>
+                  <div class="muted-txt" style="margin-top:3px;">${escapeAttr(it.desc || "")}</div>
+                  <div style="margin-top:8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                    <span class="mini-price" style="margin:0;">${brl(it.price)}</span>
+                    ${it.oldPrice ? `<span class="mini-old">${brl(it.oldPrice)}</span>` : ""}
+                    ${it.tag ? `<span class="tag-yellow">${escapeAttr(it.tag)}</span>` : ""}
+                  </div>
+                </div>
+                <div class="menu-row-thumb-wrap">
+                  <div class="menu-row-thumb" style="background:${it.bg || "#f3f4f6"};">${it.emoji || "🍽️"}</div>
+                  <button class="plus-circle" type="button" onclick='addItem(event, ${JSON.stringify(it)}, ${JSON.stringify(st)})'>+</button>
+                </div>
+              </div>
+            `).join("") || `<div class="muted-txt" style="padding:12px 0;">Nenhum item encontrado.</div>`}
+          </div>
+        `;
+      } catch (_) {}
     }
 
     function selectDetailTab(tabName) {
@@ -1310,60 +1349,63 @@
     }
 
     function renderStoresFeed() {
-      const box = document.getElementById("storesFeedContainer");
-      const q = (document.getElementById("searchInput").value || "").trim().toLowerCase();
+      try {
+        const box = document.getElementById("storesFeedContainer");
+        if (!box) return;
+        const q = (document.getElementById("searchInput").value || "").trim().toLowerCase();
 
-      const list = storesData.filter((st) => {
-        const hay = `${st.name} ${st.category} ${(st.items || []).map((i) => i.name).join(" ")}`.toLowerCase();
-        if (q && !hay.includes(q)) return false;
-        if (activeCat && !hay.includes(activeCat)) return false;
-        if (activeFilter === "free" && Number(st.delivery_fee || 0) > 0) return false;
-        if (activeFilter === "top" && Number(st.rating || 0) < 4.9) return false;
-        if (activeFilter === "offers" && !(st.items || []).some((i) => i.tag || i.oldPrice)) return false;
-        return true;
-      });
+        const list = storesData.filter((st) => {
+          const hay = `${st.name} ${st.category} ${(st.items || []).map((i) => i.name).join(" ")}`.toLowerCase();
+          if (q && !hay.includes(q)) return false;
+          if (activeCat && !hay.includes(activeCat)) return false;
+          if (activeFilter === "free" && Number(st.delivery_fee || 0) > 0) return false;
+          if (activeFilter === "top" && Number(st.rating || 0) < 4.9) return false;
+          if (activeFilter === "offers" && !(st.items || []).some((i) => i.tag || i.oldPrice)) return false;
+          return true;
+        });
 
-      box.innerHTML = list.map((st) => {
-        const fee = Number(st.delivery_fee || 0);
-        const itemsHtml = (st.items || []).map((it) => `
-          <div class="mini-prod-card" onclick="openStoreDetail(${st.id})" style="cursor:pointer;">
-            <div class="mini-img-wrap" style="background:${it.bg || "#f3f4f6"};">
-              <span>${it.emoji || "🍽️"}</span>
-              ${it.tag ? `<span class="off-badge">${it.tag}</span>` : ""}
-              <button class="plus-circle" type="button" onclick='addItem(event, ${JSON.stringify(it)}, ${JSON.stringify(st)})'>+</button>
+        box.innerHTML = list.map((st) => {
+          const fee = Number(st.delivery_fee || 0);
+          const itemsHtml = (st.items || []).map((it) => `
+            <div class="mini-prod-card" onclick="openStoreDetail(${st.id})" style="cursor:pointer;">
+              <div class="mini-img-wrap" style="background:${it.bg || "#f3f4f6"};">
+                <span>${it.emoji || "🍽️"}</span>
+                ${it.tag ? `<span class="off-badge">${escapeAttr(it.tag)}</span>` : ""}
+                <button class="plus-circle" type="button" onclick='addItem(event, ${JSON.stringify(it)}, ${JSON.stringify(st)})'>+</button>
+              </div>
+              <div class="mini-price">${brl(it.price)}</div>
+              ${it.oldPrice ? `<div class="mini-old">${brl(it.oldPrice)}</div>` : ""}
+              <div class="mini-name">${escapeAttr(it.name)}</div>
             </div>
-            <div class="mini-price">${brl(it.price)}</div>
-            ${it.oldPrice ? `<div class="mini-old">${brl(it.oldPrice)}</div>` : ""}
-            <div class="mini-name">${it.name}</div>
-          </div>
-        `).join("");
+          `).join("");
 
-        return `
-          <div class="store-block">
-            <div class="store-header-row" onclick="openStoreDetail(${st.id})">
-              <div class="store-avatar" style="background:${st.logoBg || "#111827"};">${st.logoEmoji || "🍽️"}</div>
-              <div style="flex:1;min-width:0;">
-                <h3 class="store-title">${st.name} ›</h3>
-                <div class="store-rating-line">
-                  <span class="star-txt">★ ${st.rating || "4.9"}</span>
-                  <span class="muted-txt">(${st.reviews || "100+"})</span>
-                  <span>•</span>
-                  <span>${fee === 0 ? "Entrega grátis" : `Entrega ${brl(fee)}`}</span>
-                  ${st.old_fee ? `<span class="strike-price">${brl(st.old_fee)}</span>` : ""}
-                </div>
-                <div class="store-rating-line" style="margin-top:2px;">
-                  <span class="muted-txt">${st.prep_time || "20-35 min"}</span>
-                  <span class="muted-txt">• ${st.distance || "3,0 km"}</span>
-                </div>
-                <div class="promo-tags-row">
-                  ${(st.tags || []).map((tg) => `<span class="tag-yellow">${tg}</span>`).join("")}
+          return `
+            <div class="store-block">
+              <div class="store-header-row" onclick="openStoreDetail(${st.id})">
+                <div class="store-avatar" style="background:${st.logoBg || "#111827"};">${st.logoEmoji || "🍽️"}</div>
+                <div style="flex:1;min-width:0;">
+                  <h3 class="store-title">${escapeAttr(st.name)} ›</h3>
+                  <div class="store-rating-line">
+                    <span class="star-txt">★ ${escapeAttr(st.rating || "4.9")}</span>
+                    <span class="muted-txt">(${escapeAttr(st.reviews || "100+")})</span>
+                    <span>•</span>
+                    <span>${fee === 0 ? "Entrega grátis" : `Entrega ${brl(fee)}`}</span>
+                    ${st.old_fee ? `<span class="strike-price">${brl(st.old_fee)}</span>` : ""}
+                  </div>
+                  <div class="store-rating-line" style="margin-top:2px;">
+                    <span class="muted-txt">${escapeAttr(st.prep_time || "20-35 min")}</span>
+                    <span class="muted-txt">• ${escapeAttr(st.distance || "3,0 km")}</span>
+                  </div>
+                  <div class="promo-tags-row">
+                    ${(st.tags || []).map((tg) => `<span class="tag-yellow">${escapeAttr(tg)}</span>`).join("")}
+                  </div>
                 </div>
               </div>
+              <div class="prod-carousel">${itemsHtml}</div>
             </div>
-            <div class="prod-carousel">${itemsHtml}</div>
-          </div>
-        `;
-      }).join("") || `<div class="card-box muted-txt">Nenhum estabelecimento encontrado para o filtro atual.</div>`;
+          `;
+        }).join("") || `<div class="card-box muted-txt">Nenhum estabelecimento encontrado para o filtro atual.</div>`;
+      } catch (_) {}
     }
 
     function changeQty(idx, delta) {
@@ -1375,41 +1417,48 @@
     }
 
     function renderCart() {
-      const box = document.getElementById("cartBox");
-      if (!cart.length) {
-        box.innerHTML = `<div class="muted-txt">Sua sacola está vazia.</div>`;
-        document.getElementById("subTotalText").textContent = "Itens: R$ 0,00";
-        document.getElementById("deliveryFeeText").textContent = "Taxa de entrega: R$ 0,00";
-        document.getElementById("totalOrderText").textContent = "Total: R$ 0,00";
-        return;
-      }
+      try {
+        const box = document.getElementById("cartBox");
+        if (!box) return;
+        if (!cart.length) {
+          box.innerHTML = `<div class="muted-txt">Sua sacola está vazia.</div>`;
+          document.getElementById("subTotalText").textContent = "Itens: R$ 0,00";
+          document.getElementById("deliveryFeeText").textContent = "Taxa de entrega: R$ 0,00";
+          document.getElementById("totalOrderText").textContent = "Total: R$ 0,00";
+          return;
+        }
 
-      box.innerHTML = cart.map((it, i) => `
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1.5px solid var(--border);">
-          <div>
-            <div style="font-size:19px;font-weight:900;">${it.name}</div>
-            <div class="muted-txt">${brl(it.price)} cada</div>
+        box.innerHTML = cart.map((it, i) => `
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1.5px solid var(--border);">
+            <div>
+              <div style="font-size:19px;font-weight:900;">${escapeAttr(it.name)}</div>
+              <div class="muted-txt">${brl(it.price)} cada</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:10px;">
+              <button class="f-pill" type="button" onclick="changeQty(${i}, -1)">-</button>
+              <strong style="font-size:19px;">${it.qty}</strong>
+              <button class="f-pill" type="button" onclick="changeQty(${i}, 1)">+</button>
+            </div>
           </div>
-          <div style="display:flex;align-items:center;gap:10px;">
-            <button class="f-pill" type="button" onclick="changeQty(${i}, -1)">-</button>
-            <strong style="font-size:19px;">${it.qty}</strong>
-            <button class="f-pill" type="button" onclick="changeQty(${i}, 1)">+</button>
-          </div>
-        </div>
-      `).join("");
+        `).join("");
 
-      const subtotal = cart.reduce((s, x) => s + Number(x.price || 0) * Number(x.qty || 1), 0);
-      const fee = subtotal > 0 ? Number(cart[0].delivery_fee || 0) : 0;
-      document.getElementById("subTotalText").textContent = `Itens: ${brl(subtotal)}`;
-      document.getElementById("deliveryFeeText").textContent = `Taxa de entrega: ${brl(fee)}`;
-      document.getElementById("totalOrderText").textContent = `Total: ${brl(subtotal + fee)}`;
+        const subtotal = cart.reduce((s, x) => s + Number(x.price || 0) * Number(x.qty || 1), 0);
+        const fee = subtotal > 0 ? Number(cart[0].delivery_fee || 0) : 0;
+        document.getElementById("subTotalText").textContent = `Itens: ${brl(subtotal)}`;
+        document.getElementById("deliveryFeeText").textContent = `Taxa de entrega: ${brl(fee)}`;
+        document.getElementById("totalOrderText").textContent = `Total: ${brl(subtotal + fee)}`;
+      } catch (_) {}
     }
 
     async function loadMyOrders() {
       const box = document.getElementById("myOrdersList");
+      if (!box) return;
       try {
         const tokens = JSON.parse(localStorage.getItem("rotasabor_tokens") || "[]");
-        if (!tokens.length) { box.innerHTML = `<div class="muted-txt">Nenhum pedido recente.</div>`; return; }
+        if (!Array.isArray(tokens) || !tokens.length) {
+          box.innerHTML = `<div class="muted-txt">Nenhum pedido recente.</div>`;
+          return;
+        }
         const res = await fetchWithTimeout("/api/orders/track?tokens=" + encodeURIComponent(tokens.join(",")));
         if (!res.ok) return;
         const rows = await res.json();
@@ -1420,12 +1469,12 @@
           return `
             <div class="card-box">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-                <strong style="font-size:19px;">${o.order_code || "#" + o.id} • ${o.store_name || "Estabelecimento"}</strong>
-                <span class="tag-yellow">${o.status || "Em andamento"}</span>
+                <strong style="font-size:19px;">${escapeAttr(o.order_code || "#" + o.id)} • ${escapeAttr(o.store_name || "Estabelecimento")}</strong>
+                <span class="tag-yellow">${escapeAttr(o.status || "Em andamento")}</span>
               </div>
-              <div class="muted-txt" style="margin-top:5px;">${o.client_address || ""}</div>
-              ${o.payment_method ? `<div class="muted-txt" style="margin-top:4px;">Pagamento: ${o.payment_method}${o.payment_status ? ` (${o.payment_status})` : ""}</div>` : ""}
-              ${o.status !== "Entregue" && o.delivery_code ? `<div style="font-size:19px;font-weight:900;margin-top:6px;">Código de entrega: ${o.delivery_code}</div>` : ""}
+              <div class="muted-txt" style="margin-top:5px;">${escapeAttr(o.client_address || "")}</div>
+              ${o.payment_method ? `<div class="muted-txt" style="margin-top:4px;">Pagamento: ${escapeAttr(o.payment_method)}${o.payment_status ? ` (${escapeAttr(o.payment_status)})` : ""}</div>` : ""}
+              ${o.status !== "Entregue" && o.delivery_code ? `<div style="font-size:19px;font-weight:900;margin-top:6px;">Código de entrega: ${escapeAttr(o.delivery_code)}</div>` : ""}
               <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px;">
                 <strong style="font-size:19px;">Total: ${brl(Number(o.items_total || 0) + Number(o.delivery_fee || 0))}</strong>
                 ${hasPixSaved ? `<button class="f-pill active" type="button" onclick="openSavedPix('${escapeAttr(recKey)}')">Ver QR / Pix</button>` : ""}
