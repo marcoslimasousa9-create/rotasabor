@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -107,7 +106,7 @@
 
   <script>
     const brl = (n) => Number(n || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-    const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&", "<": "<", ">": ">", '"': """, "'": "'" }[c]));
     const J = { "Content-Type": "application/json" };
 
     let orders = [];
@@ -190,7 +189,7 @@
 
     function renderOrders() {
       const grid = document.getElementById("ordersGrid");
-      const list = orders.filter((o) => showAll || o.status !== "Entregue");
+      const list = orders.filter((o) => showAll || !["Entregue", "Cancelado"].includes(o.status));
       grid.innerHTML = list.map((o) => `
         <div class="card ${o.status === "Aguardando loja" ? "new" : ""}">
           <div class="row"><span class="code">${esc(o.order_code)}</span><span class="badge">${esc(o.status)}</span></div>
