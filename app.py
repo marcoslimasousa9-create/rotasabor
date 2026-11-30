@@ -1327,6 +1327,3 @@ def courier_presence():
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)))
-```[cite: 2, 3, 12]
-
-Se quiser que eu te mande o arquivo de template HTML pronto para o `app_cliente.html` na sequência, é só avisar.
