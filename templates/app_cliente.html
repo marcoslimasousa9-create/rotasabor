@@ -538,7 +538,7 @@
 
     label { display: block; font-size: 16px; font-weight: 800; color: var(--muted); margin-bottom: 5px; }
 
-    input, select {
+    input, select, textarea {
       width: 100%;
       background: var(--surface-soft);
       border: 1.5px solid var(--border);
@@ -547,6 +547,7 @@
       padding: 12px 14px;
       font-size: 18px;
       font-weight: 600;
+      font-family: inherit;
     }
 
     .pix-info-box {
@@ -561,6 +562,46 @@
       line-height: 1.35;
     }
 
+    .pix-charge-card {
+      background: var(--surface-mint);
+      border: 2px solid #16a34a;
+      border-radius: 18px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+
+    .pix-warn-card {
+      background: var(--surface-warm);
+      border: 2px solid #eab308;
+      border-radius: 18px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+
+    .pix-qr-img {
+      display: block;
+      width: 210px;
+      height: 210px;
+      margin: 12px auto;
+      background: #ffffff;
+      padding: 8px;
+      border-radius: 14px;
+      border: 1.5px solid var(--border);
+    }
+
+    .pix-code-area {
+      width: 100%;
+      min-height: 84px;
+      background: #ffffff;
+      border: 1.5px solid #86efac;
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 14px;
+      font-family: monospace;
+      word-break: break-all;
+      resize: vertical;
+    }
+
     .btn-primary-green {
       width: 100%;
       border: none;
@@ -572,6 +613,17 @@
       padding: 15px 18px;
       cursor: pointer;
       margin-top: 14px;
+    }
+
+    .btn-secondary-dark {
+      border: none;
+      border-radius: 12px;
+      background: #111827;
+      color: #ffffff;
+      font-size: 16px;
+      font-weight: 800;
+      padding: 11px 16px;
+      cursor: pointer;
     }
 
     .floating-promo-bar {
@@ -720,6 +772,8 @@
     </section>
 
     <section id="tab-orders" class="hidden">
+      <div id="pixCheckoutPanel" class="hidden"></div>
+
       <div class="card-box">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
           <h3 style="margin:0;font-size:22px;font-weight:900;">Sua sacola</h3>
@@ -760,7 +814,7 @@
           </div>
         </div>
         <div class="pix-info-box hidden" id="pixPaymentBox">
-          <strong>Pagamento via Pix:</strong> Selecione Pix e finalize o pedido. A confirmação e os dados de pagamento seguem no acompanhamento do pedido.
+          <strong>Pagamento via Pix:</strong> Ao finalizar, o QR Code e o código Pix Copia e Cola aparecerão aqui na tela para você pagar com o celular.
         </div>
         <button class="btn-primary-green" type="button" id="sendOrderBtn">Finalizar pedido</button>
       </div>
@@ -873,6 +927,7 @@
     let openedStore = null;
     let openedTab = "Ofertas do dia";
     let cart = JSON.parse(localStorage.getItem("rotasabor_cart") || "[]");
+    let pixCache = JSON.parse(localStorage.getItem("rotasabor_pix_map") || "{}");
 
     const brl = (n) => Number(n || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
@@ -881,13 +936,145 @@
       el.textContent = msg;
       el.style.display = "block";
       clearTimeout(window._t);
-      window._t = setTimeout(() => { el.style.display = "none"; }, 2200);
+      window._t = setTimeout(() => { el.style.display = "none"; }, 2400);
     }
 
-    function fetchWithTimeout(url, opts = {}, ms = 3500) {
+    function fetchWithTimeout(url, opts = {}, ms = 6000) {
       const ctrl = new AbortController();
       const id = setTimeout(() => ctrl.abort(), ms);
       return fetch(url, { ...opts, signal: ctrl.signal }).finally(() => clearTimeout(id));
+    }
+
+    function escapeAttr(str) {
+      return String(str || "")
+        .replace(/&/g, "&")
+        .replace(/</g, "<")
+        .replace(/>/g, ">")
+        .replace(/"/g, """);
+    }
+
+    function copyPixCode(code) {
+      if (!code) return;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(code).then(() => toast("Código Pix copiado!")).catch(() => fallbackCopy(code));
+      } else {
+        fallbackCopy(code);
+      }
+    }
+
+    function fallbackCopy(code) {
+      const ta = document.getElementById("pixCopiaColaArea");
+      if (ta) {
+        ta.focus();
+        ta.select();
+        try {
+          document.execCommand("copy");
+          toast("Código Pix copiado!");
+          return;
+        } catch (_) {}
+      }
+      toast("Selecione e copie o código Pix abaixo");
+    }
+
+    function savePixRecord(orderData) {
+      if (!orderData || (!orderData.pix && !orderData.pix_error)) return;
+      const key = String(orderData.tracking_token || orderData.id || orderData.order_code || "");
+      if (!key) return;
+      pixCache[key] = {
+        order_code: orderData.order_code || "",
+        pix: orderData.pix || null,
+        pix_error: orderData.pix_error || null
+      };
+      try {
+        localStorage.setItem("rotasabor_pix_map", JSON.stringify(pixCache));
+      } catch (_) {}
+    }
+
+    function renderPixPanel(orderData) {
+      const panel = document.getElementById("pixCheckoutPanel");
+      if (!panel) return;
+      if (!orderData || (!orderData.pix && !orderData.pix_error)) {
+        panel.classList.add("hidden");
+        panel.innerHTML = "";
+        return;
+      }
+
+      const codeLabel = orderData.order_code ? `Pedido ${escapeAttr(orderData.order_code)}` : "Pagamento Pix";
+
+      if (orderData.pix_error && !orderData.pix) {
+        panel.className = "pix-warn-card";
+        panel.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <strong style="font-size:20px;">⚠️ ${codeLabel} — Pix não gerado</strong>
+            <button class="f-pill" type="button" onclick="hidePixPanel()">Fechar</button>
+          </div>
+          <div style="margin-top:8px;font-size:16px;font-weight:700;">
+            Seu pedido foi registrado, mas houve um aviso ao gerar o Pix: ${escapeAttr(orderData.pix_error)}
+          </div>
+        `;
+        panel.classList.remove("hidden");
+        return;
+      }
+
+      const pix = orderData.pix || {};
+      const qrBase64 = pix.qr_code_base64 || "";
+      const qrCode = pix.qr_code || "";
+      const ticketUrl = pix.ticket_url || "";
+      const amount = pix.amount != null ? brl(pix.amount) : "";
+
+      const qrImgHtml = qrBase64
+        ? `<img class="pix-qr-img" src="data:image/png;base64,${qrBase64}" alt="QR Code Pix" />`
+        : "";
+
+      const codeHtml = qrCode
+        ? `
+          <label for="pixCopiaColaArea" style="margin-top:10px;">Pix Copia e Cola</label>
+          <textarea id="pixCopiaColaArea" class="pix-code-area" readonly>${escapeAttr(qrCode)}</textarea>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;">
+            <button class="btn-secondary-dark" type="button" id="copyPixBtn">📋 Copiar código Pix</button>
+            ${ticketUrl ? `<a class="f-pill" style="text-decoration:none;display:inline-flex;align-items:center;" href="${escapeAttr(ticketUrl)}" target="_blank" rel="noopener">Abrir link do Pix ↗</a>` : ""}
+          </div>
+        `
+        : `<div class="muted-txt" style="margin-top:8px;">QR Code / código Pix em processamento no Mercado Pago.</div>`;
+
+      panel.className = "pix-charge-card";
+      panel.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <strong style="font-size:21px;color:#15803d;">💠 Pague com Pix — ${codeLabel}</strong>
+          <button class="f-pill" type="button" onclick="hidePixPanel()">Ocultar</button>
+        </div>
+        <div class="muted-txt" style="margin-top:4px;">
+          Status: <strong>${escapeAttr(pix.payment_status || "Aguardando Pix")}</strong>
+          ${amount ? ` • Valor: <strong>${amount}</strong>` : ""}
+        </div>
+        ${qrImgHtml}
+        ${codeHtml}
+      `;
+      panel.classList.remove("hidden");
+
+      const copyBtn = document.getElementById("copyPixBtn");
+      if (copyBtn && qrCode) {
+        copyBtn.addEventListener("click", () => copyPixCode(qrCode));
+      }
+      panel.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    function hidePixPanel() {
+      const panel = document.getElementById("pixCheckoutPanel");
+      if (panel) {
+        panel.classList.add("hidden");
+        panel.innerHTML = "";
+      }
+    }
+
+    function openSavedPix(key) {
+      const rec = pixCache[key];
+      if (!rec) return;
+      renderPixPanel({
+        order_code: rec.order_code,
+        pix: rec.pix,
+        pix_error: rec.pix_error
+      });
     }
 
     function togglePixBox() {
@@ -1226,19 +1413,26 @@
         const res = await fetchWithTimeout("/api/orders/track?tokens=" + encodeURIComponent(tokens.join(",")));
         if (!res.ok) return;
         const rows = await res.json();
-        const list = rows;
-        box.innerHTML = list.map((o) => `
-          <div class="card-box">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-              <strong style="font-size:19px;">${o.order_code || "#" + o.id} • ${o.store_name || "Estabelecimento"}</strong>
-              <span class="tag-yellow">${o.status || "Em andamento"}</span>
+        const list = Array.isArray(rows) ? rows : [];
+        box.innerHTML = list.map((o, idx) => {
+          const recKey = tokens[idx] || String(o.id || o.order_code || "");
+          const hasPixSaved = Boolean(pixCache[recKey] && pixCache[recKey].pix);
+          return `
+            <div class="card-box">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                <strong style="font-size:19px;">${o.order_code || "#" + o.id} • ${o.store_name || "Estabelecimento"}</strong>
+                <span class="tag-yellow">${o.status || "Em andamento"}</span>
+              </div>
+              <div class="muted-txt" style="margin-top:5px;">${o.client_address || ""}</div>
+              ${o.payment_method ? `<div class="muted-txt" style="margin-top:4px;">Pagamento: ${o.payment_method}${o.payment_status ? ` (${o.payment_status})` : ""}</div>` : ""}
+              ${o.status !== "Entregue" && o.delivery_code ? `<div style="font-size:19px;font-weight:900;margin-top:6px;">Código de entrega: ${o.delivery_code}</div>` : ""}
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px;">
+                <strong style="font-size:19px;">Total: ${brl(Number(o.items_total || 0) + Number(o.delivery_fee || 0))}</strong>
+                ${hasPixSaved ? `<button class="f-pill active" type="button" onclick="openSavedPix('${escapeAttr(recKey)}')">Ver QR / Pix</button>` : ""}
+              </div>
             </div>
-            <div class="muted-txt" style="margin-top:5px;">${o.client_address || ""}</div>
-            ${o.payment_method ? `<div class="muted-txt" style="margin-top:4px;">Pagamento: ${o.payment_method}</div>` : ""}
-            ${o.status !== "Entregue" && o.delivery_code ? `<div style="font-size:19px;font-weight:900;margin-top:6px;">Código de entrega: ${o.delivery_code}</div>` : ""}
-            <div style="font-size:19px;font-weight:900;margin-top:8px;">Total: ${brl(Number(o.items_total || 0) + Number(o.delivery_fee || 0))}</div>
-          </div>
-        `).join("") || `<div class="muted-txt">Nenhum pedido recente.</div>`;
+          `;
+        }).join("") || `<div class="muted-txt">Nenhum pedido recente.</div>`;
       } catch (_) {}
     }
 
@@ -1284,9 +1478,15 @@
         renderCart();
         try {
           const tk = JSON.parse(localStorage.getItem("rotasabor_tokens") || "[]");
-          tk.unshift(data.tracking_token);
-          localStorage.setItem("rotasabor_tokens", JSON.stringify(tk.slice(0, 20)));
+          if (data.tracking_token) {
+            tk.unshift(data.tracking_token);
+            localStorage.setItem("rotasabor_tokens", JSON.stringify(tk.slice(0, 20)));
+          }
         } catch (_) {}
+
+        savePixRecord(data);
+        renderPixPanel(data);
+
         toast(`Pedido ${data.order_code || ""} enviado! Código de entrega: ${data.delivery_code}`);
         await loadMyOrders();
       } catch (_) {
