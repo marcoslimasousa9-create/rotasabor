@@ -549,6 +549,18 @@
       font-weight: 600;
     }
 
+    .pix-info-box {
+      margin-top: 10px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: var(--surface-mint);
+      border: 1.5px solid #bbf7d0;
+      color: var(--text);
+      font-size: 16px;
+      font-weight: 700;
+      line-height: 1.35;
+    }
+
     .btn-primary-green {
       width: 100%;
       border: none;
@@ -737,15 +749,18 @@
           <div>
             <label for="cliPayment">Pagamento</label>
             <select id="cliPayment">
-              
               <option value="Cartão na entrega">Cartão na entrega</option>
               <option value="Dinheiro">Dinheiro</option>
+              <option value="Pix">Pix</option>
             </select>
           </div>
           <div>
             <label for="cliAddress">Endereço de entrega</label>
             <input type="text" id="cliAddress" placeholder="Rua, número, bairro — Catanduva/SP" />
           </div>
+        </div>
+        <div class="pix-info-box hidden" id="pixPaymentBox">
+          <strong>Pagamento via Pix:</strong> Selecione Pix e finalize o pedido. A confirmação e os dados de pagamento seguem no acompanhamento do pedido.
         </div>
         <button class="btn-primary-green" type="button" id="sendOrderBtn">Finalizar pedido</button>
       </div>
@@ -875,6 +890,16 @@
       return fetch(url, { ...opts, signal: ctrl.signal }).finally(() => clearTimeout(id));
     }
 
+    function togglePixBox() {
+      const sel = document.getElementById("cliPayment");
+      const box = document.getElementById("pixPaymentBox");
+      if (!sel || !box) return;
+      box.classList.toggle("hidden", sel.value !== "Pix");
+    }
+
+    document.getElementById("cliPayment").addEventListener("change", togglePixBox);
+    togglePixBox();
+
     function switchMainTab(tabId) {
       ["tab-home", "tab-orders", "tab-account"].forEach((id) => {
         document.getElementById(id).classList.toggle("hidden", id !== tabId);
@@ -885,6 +910,7 @@
       document.getElementById("floatingPromoBar").classList.toggle("hidden", tabId !== "tab-home");
       if (tabId === "tab-orders") {
         renderCart();
+        togglePixBox();
         loadMyOrders();
       }
     }
@@ -1200,7 +1226,6 @@
         const res = await fetchWithTimeout("/api/orders/track?tokens=" + encodeURIComponent(tokens.join(",")));
         if (!res.ok) return;
         const rows = await res.json();
-        const phoneFilter = (document.getElementById("cliPhone").value || "").replace(/\D/g, "");
         const list = rows;
         box.innerHTML = list.map((o) => `
           <div class="card-box">
@@ -1209,6 +1234,7 @@
               <span class="tag-yellow">${o.status || "Em andamento"}</span>
             </div>
             <div class="muted-txt" style="margin-top:5px;">${o.client_address || ""}</div>
+            ${o.payment_method ? `<div class="muted-txt" style="margin-top:4px;">Pagamento: ${o.payment_method}</div>` : ""}
             ${o.status !== "Entregue" && o.delivery_code ? `<div style="font-size:19px;font-weight:900;margin-top:6px;">Código de entrega: ${o.delivery_code}</div>` : ""}
             <div style="font-size:19px;font-weight:900;margin-top:8px;">Total: ${brl(Number(o.items_total || 0) + Number(o.delivery_fee || 0))}</div>
           </div>
@@ -1231,7 +1257,6 @@
         return;
       }
 
-      const itemsTotal = cart.reduce((s, x) => s + Number(x.price || 0) * Number(x.qty || 1), 0);
       const deliveryFee = Number(cart[0].delivery_fee || 0);
 
       try {
@@ -1330,4 +1355,3 @@
   </script>
 </body>
 </html>
-
