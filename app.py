@@ -1,1322 +1,1332 @@
-<!DOCTYPE html>
-<html lang="pt-BR">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes" />
-  <title>RotaSabor — Pedidos Online</title>
-  <meta name="theme-color" content="#ffffff" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="mobile-web-app-capable" content="yes" />
-  <link rel="manifest" href="/static/manifest-cliente.json" />
-  <link rel="icon" type="image/svg+xml" href="/static/icon.svg" />
-  <style>
-    :root {
-      --bg: #ffffff;
-      --surface: #ffffff;
-      --surface-soft: #f3f4f6;
-      --surface-mint: #ecfdf5;
-      --surface-warm: #fefce8;
-      --border: #e5e7eb;
-      --text: #111827;
-      --muted: #4b5563;
-      --green: #16a34a;
-      --yellow: #facc15;
-      --yellow-soft: #fef08a;
-    }
-
-    * {
-      box-sizing: border-box;
-      -webkit-tap-highlight-color: transparent;
-      -webkit-text-size-adjust: 100%;
-      text-size-adjust: 100%;
-    }
-
-    html, body {
-      margin: 0;
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      font-size: 18px;
-      background: var(--bg);
-      color: var(--text);
-      padding-bottom: 136px;
-    }
-
-    .topbar {
-      position: sticky;
-      top: 0;
-      z-index: 30;
-      background: rgba(255, 255, 255, 0.98);
-      border-bottom: 1.5px solid var(--border);
-      padding: 12px 14px;
-    }
-
-    .topbar-inner { max-width: 1160px; margin: 0 auto; }
-
-    .addr-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      margin-bottom: 10px;
-    }
-
-    .addr-btn {
-      background: transparent;
-      border: none;
-      padding: 4px 0;
-      color: var(--text);
-      font-size: 18px;
-      font-weight: 900;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      cursor: pointer;
-      max-width: 74%;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .addr-btn span:first-child { font-size: 26px; }
-
-    .cart-top-btn {
-      background: var(--surface-soft);
-      border: 1.5px solid var(--border);
-      color: var(--text);
-      border-radius: 999px;
-      padding: 8px 16px;
-      font-size: 18px;
-      font-weight: 900;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      flex-shrink: 0;
-    }
-
-    .cart-top-btn span:first-child { font-size: 24px; }
-
-    .search-input-wrap {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      background: var(--surface-soft);
-      border-radius: 14px;
-      padding: 12px 14px;
-    }
-
-    .search-input-wrap span { font-size: 24px; }
-
-    .search-input-wrap input {
-      width: 100%;
-      border: none;
-      background: transparent;
-      color: var(--text);
-      font-size: 18px;
-      font-weight: 600;
-      outline: none;
-      padding: 0;
-    }
-
-    .container { max-width: 1160px; margin: 0 auto; padding: 14px 14px; }
-
-    .hero-promo {
-      background: linear-gradient(120deg, #052e23 0%, #0d5c42 60%, #15803d 100%);
-      color: #ffffff;
-      border-radius: 16px;
-      padding: 18px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 14px;
-      margin-bottom: 14px;
-    }
-
-    .hero-tag {
-      display: inline-block;
-      background: var(--yellow);
-      color: #111827;
-      font-size: 13px;
-      font-weight: 900;
-      padding: 4px 10px;
-      border-radius: 6px;
-      margin-bottom: 8px;
-      text-transform: uppercase;
-    }
-
-    .hero-title { margin: 0; font-size: 24px; font-weight: 900; line-height: 1.15; }
-    .hero-sub { margin-top: 6px; font-size: 16px; opacity: 0.95; }
-
-    .hero-badge-box {
-      background: var(--yellow);
-      color: #111827;
-      border-radius: 14px;
-      padding: 12px 16px;
-      text-align: center;
-      font-weight: 900;
-      flex-shrink: 0;
-      line-height: 1.1;
-    }
-
-    .cat-row {
-      display: flex;
-      gap: 14px;
-      overflow-x: auto;
-      padding-bottom: 8px;
-      margin-bottom: 12px;
-      scrollbar-width: none;
-    }
-    .cat-row::-webkit-scrollbar { display: none; }
-
-    .cat-pill-card {
-      background: transparent;
-      border: none;
-      color: var(--text);
-      min-width: 98px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 8px;
-      cursor: pointer;
-      padding: 6px;
-      border-radius: 16px;
-      flex-shrink: 0;
-      font-size: 18px;
-      font-weight: 800;
-    }
-
-    .cat-pill-card.active {
-      background: var(--surface-mint);
-      color: var(--green);
-      font-weight: 900;
-    }
-
-    .cat-thumb {
-      width: 84px;
-      height: 84px;
-      border-radius: 20px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 46px;
-      border: 1.5px solid var(--border);
-    }
-
-    .benefits-strip {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      flex-wrap: wrap;
-      font-size: 15px;
-      font-weight: 800;
-      margin-bottom: 12px;
-    }
-
-    .benefits-strip span { color: var(--green); font-weight: 900; font-size: 18px; }
-
-    .coupon-cards-row {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 10px;
-      margin-bottom: 12px;
-    }
-
-    .coupon-box {
-      background: var(--surface-mint);
-      border: 1.5px solid #bbf7d0;
-      border-radius: 14px;
-      padding: 12px 8px;
-      text-align: center;
-      cursor: pointer;
-    }
-
-    .coupon-off { font-size: 21px; font-weight: 900; color: #15803d; }
-    .coupon-sub { font-size: 14px; color: var(--muted); font-weight: 800; margin-top: 3px; }
-
-    .filter-pills {
-      display: flex;
-      gap: 10px;
-      overflow-x: auto;
-      padding-bottom: 8px;
-      margin-bottom: 12px;
-      scrollbar-width: none;
-    }
-    .filter-pills::-webkit-scrollbar { display: none; }
-
-    .f-pill {
-      background: var(--surface-soft);
-      border: none;
-      color: var(--text);
-      border-radius: 999px;
-      padding: 10px 18px;
-      font-size: 16px;
-      font-weight: 800;
-      white-space: nowrap;
-      cursor: pointer;
-      flex-shrink: 0;
-    }
-
-    .f-pill.active { background: #111827; color: #ffffff; }
-
-    .stores-grid-wrap { display: grid; grid-template-columns: 1fr; gap: 16px; }
-    @media (min-width: 860px) {
-      .stores-grid-wrap { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
-    }
-
-    .store-block {
-      background: var(--surface);
-      border: 1.5px solid var(--border);
-      border-radius: 18px;
-      padding: 14px;
-      min-width: 0;
-    }
-
-    .store-header-row {
-      display: flex;
-      gap: 14px;
-      align-items: flex-start;
-      cursor: pointer;
-      margin-bottom: 12px;
-    }
-
-    .store-avatar {
-      width: 82px;
-      height: 82px;
-      border-radius: 20px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 44px;
-      font-weight: 900;
-      color: #ffffff;
-      border: 1.5px solid var(--border);
-      flex-shrink: 0;
-    }
-
-    .store-title { margin: 0; font-size: 22px; font-weight: 900; color: var(--text); line-height: 1.2; }
-    .store-rating-line {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      flex-wrap: wrap;
-      font-size: 16px;
-      margin-top: 4px;
-      font-weight: 800;
-    }
-
-    .star-txt { color: #eab308; font-weight: 900; font-size: 19px; }
-    .muted-txt { color: var(--muted); font-weight: 700; font-size: 16px; }
-    .strike-price { text-decoration: line-through; color: var(--muted); font-weight: 700; }
-
-    .promo-tags-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-
-    .tag-yellow {
-      background: var(--yellow-soft);
-      color: #111827;
-      font-size: 14px;
-      font-weight: 900;
-      padding: 4px 10px;
-      border-radius: 7px;
-    }
-
-    .prod-carousel {
-      display: flex;
-      gap: 12px;
-      overflow-x: auto;
-      padding-bottom: 4px;
-      scrollbar-width: none;
-    }
-    .prod-carousel::-webkit-scrollbar { display: none; }
-
-    .mini-prod-card { width: 164px; flex-shrink: 0; }
-
-    .mini-img-wrap {
-      position: relative;
-      width: 164px;
-      height: 144px;
-      border-radius: 16px;
-      overflow: hidden;
-      border: 1.5px solid var(--border);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 58px;
-    }
-
-    .off-badge {
-      position: absolute;
-      top: 8px;
-      left: 8px;
-      background: var(--yellow);
-      color: #111827;
-      font-size: 13px;
-      font-weight: 900;
-      padding: 4px 9px;
-      border-radius: 7px;
-    }
-
-    .plus-circle {
-      position: absolute;
-      right: 8px;
-      bottom: 8px;
-      width: 42px;
-      height: 42px;
-      border-radius: 999px;
-      border: 1.5px solid #d1d5db;
-      background: #ffffff;
-      color: #111827;
-      font-size: 26px;
-      font-weight: 900;
-      line-height: 1;
-      cursor: pointer;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
-    }
-
-    .mini-price { font-size: 21px; font-weight: 900; color: var(--green); margin-top: 8px; }
-    .mini-old { font-size: 15px; color: var(--muted); text-decoration: line-through; font-weight: 700; }
-    .mini-name {
-      font-size: 17px;
-      font-weight: 800;
-      color: var(--text);
-      margin-top: 3px;
-      line-height: 1.25;
-      display: -webkit-box;
-      -webkit-line-clamp: 2;
-      -webkit-box-orient: vertical;
-      overflow: hidden;
-    }
-
-    .store-detail-banner {
-      width: 100%;
-      height: 196px;
-      border-radius: 18px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 84px;
-      color: #ffffff;
-      position: relative;
-      margin-bottom: 12px;
-    }
-
-    .detail-top-overlay {
-      position: absolute;
-      top: 12px;
-      left: 12px;
-      right: 12px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-
-    .circle-icon-btn {
-      width: 48px;
-      height: 48px;
-      border-radius: 999px;
-      border: 1.5px solid var(--border);
-      background: rgba(255, 255, 255, 0.96);
-      color: #111827;
-      font-size: 24px;
-      font-weight: 900;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
-    }
-
-    .detail-store-card {
-      background: #ffffff;
-      border: 1.5px solid var(--border);
-      border-radius: 18px;
-      padding: 14px;
-    }
-
-    .detail-metrics-box {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
-      background: var(--surface-soft);
-      border-radius: 14px;
-      padding: 12px;
-      margin-top: 12px;
-      text-align: center;
-    }
-
-    .metric-val { font-size: 18px; font-weight: 900; color: var(--text); }
-    .metric-lbl { font-size: 14px; color: var(--muted); font-weight: 800; margin-top: 2px; }
-
-    .detail-tabs {
-      display: flex;
-      gap: 18px;
-      border-bottom: 1.5px solid var(--border);
-      margin: 14px 0 8px;
-      overflow-x: auto;
-      scrollbar-width: none;
-    }
-    .detail-tabs::-webkit-scrollbar { display: none; }
-
-    .d-tab-btn {
-      background: transparent;
-      border: none;
-      border-bottom: 3.5px solid transparent;
-      padding: 10px 2px;
-      font-size: 18px;
-      font-weight: 900;
-      color: var(--muted);
-      white-space: nowrap;
-      cursor: pointer;
-    }
-
-    .d-tab-btn.active { color: var(--text); border-bottom-color: #111827; }
-
-    .menu-row-item {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      padding: 14px 0;
-      border-bottom: 1.5px solid var(--border);
-    }
-
-    .menu-row-thumb-wrap { position: relative; width: 124px; height: 124px; flex-shrink: 0; }
-
-    .menu-row-thumb {
-      width: 124px;
-      height: 124px;
-      border-radius: 16px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 54px;
-      border: 1.5px solid var(--border);
-    }
-
-    .card-box {
-      background: #ffffff;
-      border: 1.5px solid var(--border);
-      border-radius: 18px;
-      padding: 16px;
-      margin-bottom: 14px;
-    }
-
-    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
-
-    label { display: block; font-size: 16px; font-weight: 800; color: var(--muted); margin-bottom: 5px; }
-
-    input, select {
-      width: 100%;
-      background: var(--surface-soft);
-      border: 1.5px solid var(--border);
-      color: var(--text);
-      border-radius: 12px;
-      padding: 12px 14px;
-      font-size: 18px;
-      font-weight: 600;
-    }
-
-    .pix-info-box {
-      margin-top: 10px;
-      padding: 12px 14px;
-      border-radius: 12px;
-      background: var(--surface-mint);
-      border: 1.5px solid #bbf7d0;
-      color: var(--text);
-      font-size: 16px;
-      font-weight: 700;
-      line-height: 1.35;
-    }
-
-    .btn-primary-green {
-      width: 100%;
-      border: none;
-      border-radius: 14px;
-      background: var(--green);
-      color: #ffffff;
-      font-size: 20px;
-      font-weight: 900;
-      padding: 15px 18px;
-      cursor: pointer;
-      margin-top: 14px;
-    }
-
-    .floating-promo-bar {
-      position: fixed;
-      left: 12px;
-      right: 12px;
-      bottom: 88px;
-      max-width: 1140px;
-      margin: 0 auto;
-      z-index: 25;
-      background: var(--surface-warm);
-      border: 1.5px solid var(--yellow);
-      border-radius: 14px;
-      padding: 10px 14px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
-      font-size: 16px;
-      font-weight: 900;
-    }
-
-    .bottom-bar {
-      position: fixed;
-      bottom: 0;
-      left: 0;
-      right: 0;
-      z-index: 30;
-      background: #ffffff;
-      border-top: 1.5px solid var(--border);
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      padding: 8px 6px;
-    }
-
-    .b-nav-btn {
-      background: transparent;
-      border: none;
-      color: var(--muted);
-      font-size: 16px;
-      font-weight: 800;
-      padding: 4px;
-      cursor: pointer;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 3px;
-    }
-
-    .b-nav-btn span:first-child { font-size: 32px; }
-    .b-nav-btn.active { color: #111827; font-weight: 900; }
-
-    .toast {
-      position: fixed;
-      top: 118px;
-      left: 50%;
-      transform: translateX(-50%);
-      background: #111827;
-      color: #ffffff;
-      padding: 12px 18px;
-      border-radius: 12px;
-      font-size: 17px;
-      font-weight: 900;
-      z-index: 60;
-      display: none;
-      max-width: 92vw;
-      text-align: center;
-    }
-
-    .hidden { display: none !important; }
-  </style>
-</head>
-<body>
-  <header class="topbar">
-    <div class="topbar-inner">
-      <div class="addr-bar">
-        <button class="addr-btn" type="button" id="topAddressBtn">
-          <span>📍</span>
-          <span id="topAddressLabel">235 Rua Camanducaia, Catanduva - SP</span>
-          <span>▾</span>
-        </button>
-        <button class="cart-top-btn" type="button" id="topCartBtn">
-          <span>🛒</span>
-          <span id="topCartBadge">0</span>
-        </button>
-      </div>
-      <div class="search-input-wrap">
-        <span>🔍</span>
-        <input type="search" id="searchInput" placeholder="Buscar lanches, marmitas, pizzas..." />
-      </div>
-    </div>
-  </header>
-
-  <div class="toast" id="toastBox"></div>
-
-  <main class="container">
-    <section id="tab-home">
-      <div id="homeFeedView">
-        <div class="hero-promo">
-          <div>
-            <span class="hero-tag">OFERTAS DO DIA</span>
-            <h1 class="hero-title">Entrega rápida e descontos especiais</h1>
-            <div class="hero-sub">Escolha seu restaurante, aproveite cupons e peça em segundos.</div>
-          </div>
-          <div class="hero-badge-box">
-            <div style="font-size:13px;">ATÉ</div>
-            <div style="font-size:24px;">R$ 9,90</div>
-          </div>
-        </div>
-
-        <div class="cat-row" id="categoryStrip"></div>
-
-        <div class="benefits-strip">
-          <div><span>✓</span> Entrega grátis</div>
-          <div><span>✓</span> Pedido rastreável</div>
-          <div><span>✓</span> Horário Garantido ›</div>
-        </div>
-
-        <div class="coupon-cards-row">
-          <div class="coupon-box" onclick="applyQuickFilter('offers')">
-            <div class="coupon-off">60% OFF</div>
-            <div class="coupon-sub">Em ofertas hoje</div>
-          </div>
-          <div class="coupon-box" onclick="applyQuickFilter('free')">
-            <div class="coupon-off">Grátis</div>
-            <div class="coupon-sub">Entrega selecionada</div>
-          </div>
-          <div class="coupon-box" onclick="applyQuickFilter('top')">
-            <div class="coupon-off">TOP 5.0</div>
-            <div class="coupon-sub">Mais avaliados</div>
-          </div>
-        </div>
-
-        <div class="filter-pills" id="filterPillsRow">
-          <button class="f-pill active" data-filter="all" type="button">Ordenar ▾</button>
-          <button class="f-pill" data-filter="free" type="button">Entrega grátis</button>
-          <button class="f-pill" data-filter="offers" type="button">Ofertas</button>
-          <button class="f-pill" data-filter="top" type="button">TOP avaliados</button>
-        </div>
-
-        <div class="stores-grid-wrap" id="storesFeedContainer"></div>
-      </div>
-
-      <div id="storeDetailView" class="hidden"></div>
-    </section>
-
-    <section id="tab-orders" class="hidden">
-      <div class="card-box">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-          <h3 style="margin:0;font-size:22px;font-weight:900;">Sua sacola</h3>
-          <button class="f-pill" type="button" onclick="switchMainTab('tab-home')">+ Itens</button>
-        </div>
-        <div id="cartBox"></div>
-        <div style="margin-top:12px;padding-top:10px;border-top:1.5px solid var(--border);">
-          <div class="muted-txt" id="subTotalText">Itens: R$ 0,00</div>
-          <div class="muted-txt" id="deliveryFeeText">Taxa de entrega: R$ 0,00</div>
-          <div style="font-size:22px;font-weight:900;margin-top:6px;" id="totalOrderText">Total: R$ 0,00</div>
-        </div>
-      </div>
-
-      <div class="card-box">
-        <h3 style="margin:0 0 10px;font-size:22px;font-weight:900;">Dados para entrega</h3>
-        <div class="grid-2">
-          <div>
-            <label for="cliName">Seu nome</label>
-            <input type="text" id="cliName" placeholder="Seu nome completo" />
-          </div>
-          <div>
-            <label for="cliPhone">Celular / WhatsApp (com DDD)</label>
-            <input type="tel" id="cliPhone" placeholder="(17) 99999-1234" />
-          </div>
-        </div>
-        <div class="grid-2" style="margin-top:10px;">
-          <div>
-            <label for="cliPayment">Pagamento</label>
-            <select id="cliPayment">
-              <option value="Cartão na entrega">Cartão na entrega</option>
-              <option value="Dinheiro">Dinheiro</option>
-              <option value="Pix">Pix</option>
-            </select>
-          </div>
-          <div>
-            <label for="cliAddress">Endereço de entrega</label>
-            <input type="text" id="cliAddress" placeholder="Rua, número, bairro — Catanduva/SP" />
-          </div>
-        </div>
-        <div class="pix-info-box hidden" id="pixPaymentBox">
-          <strong>Pagamento via Pix:</strong> Ao finalizar, o pedido fica registrado com status de pagamento pendente até a confirmação Pix.
-        </div>
-        <button class="btn-primary-green" type="button" id="sendOrderBtn">Finalizar pedido</button>
-      </div>
-
-      <div style="display:flex;justify-content:space-between;align-items:center;margin:12px 0 8px;">
-        <h3 style="margin:0;font-size:22px;font-weight:900;">Meus pedidos</h3>
-        <button class="f-pill" type="button" id="refreshOrdersBtn">Atualizar</button>
-      </div>
-      <div id="myOrdersList"></div>
-    </section>
-
-    <section id="tab-account" class="hidden">
-      <div class="card-box">
-        <h3 style="margin:0 0 10px;font-size:22px;font-weight:900;">Minha conta e endereço</h3>
-        <div class="grid-2">
-          <div>
-            <label for="accName">Nome</label>
-            <input type="text" id="accName" placeholder="Seu nome" />
-          </div>
-          <div>
-            <label for="accPhone">Telefone / WhatsApp</label>
-            <input type="tel" id="accPhone" placeholder="(17) 99999-0000" />
-          </div>
-        </div>
-        <div style="margin-top:10px;">
-          <label for="accAddress">Endereço padrão</label>
-          <input type="text" id="accAddress" placeholder="Rua, número, bairro — Catanduva/SP" />
-        </div>
-        <button class="btn-primary-green" type="button" id="saveAccountBtn">Salvar dados</button>
-      </div>
-    </section>
-  </main>
-
-  <div class="floating-promo-bar" id="floatingPromoBar">
-    <span>🎁 R$ 7,99 OFF na entrega acima de R$ 20</span>
-    <button class="f-pill active" style="padding:7px 16px;font-size:15px;background:var(--yellow);color:#111827;" type="button" onclick="applyQuickFilter('free')">Ver</button>
-  </div>
-
-  <nav class="bottom-bar">
-    <button class="b-nav-btn active" data-tab="tab-home" type="button">
-      <span>🏠</span>
-      <span>Início</span>
-    </button>
-    <button class="b-nav-btn" data-tab="tab-orders" type="button">
-      <span>🧾</span>
-      <span>Pedidos (<span id="bottomCartCount">0</span>)</span>
-    </button>
-    <button class="b-nav-btn" data-tab="tab-account" type="button">
-      <span>👤</span>
-      <span>Conta</span>
-    </button>
-  </nav>
-
-  <script>
-    const CATEGORIES = [
-      { id: "marmita", name: "Marmita", emoji: "🍱", bg: "#dcfce7" },
-      { id: "lanches", name: "Lanches", emoji: "🍔", bg: "#ffedd5" },
-      { id: "pastel", name: "Pastel", emoji: "🥟", bg: "#fef9c3" },
-      { id: "pizza", name: "Pizza", emoji: "🍕", bg: "#fee2e2" },
-      { id: "doces", name: "Doces", emoji: "🍰", bg: "#f3e8ff" },
-      { id: "japonesa", name: "Japonesa", emoji: "🍣", bg: "#e0f2fe" }
-    ];
-
-    const SEED_STORES = [
-      {
-        id: 1,
-        name: "Restaurante Original - marmitaria",
-        category: "Brasileira, Marmitas",
-        rating: "4.8",
-        reviews: "sem avaliações",
-        delivery_fee: 6.00,
-        old_fee: 13.99,
-        prep_time: "17-32 min",
-        distance: "4,5 km",
-        tags: ["Itens até 50% OFF", "Entrega grátis à vontade"],
-        logoBg: "#111827",
-        logoEmoji: "🍽️",
-        bannerBg: "#14532d",
-        items: [
-          { id: "m1", sec: "Ofertas do dia", tag: "60% OFF", name: "Marmita P - Peito de Frango", desc: "Acompanha arroz branco, feijão carioca, farofa e salada.", price: 9.90, oldPrice: 24.98, emoji: "🍗", bg: "#dcfce7" },
-          { id: "m2", sec: "Ofertas do dia", tag: "70% OFF", name: "Marmita M - Contrafilé", desc: "Arroz, feijão, batata frita, contrafilé grelhado e salada.", price: 9.00, oldPrice: 30.00, emoji: "🥩", bg: "#fef3c7" },
-          { id: "m3", sec: "Mais vendidos", tag: "40% OFF", name: "Marmita G - Linguiça Costela", desc: "Acompanha arroz branco, feijão carioca, farofa e mandioca.", price: 30.00, oldPrice: 50.00, emoji: "🍖", bg: "#fee2e2" }
-        ]
-      },
-      {
-        id: 2,
-        name: "Luizão Lanches",
-        category: "Lanches, Hambúrguer",
-        rating: "5.0",
-        reviews: "sem avaliações",
-        delivery_fee: 0.00,
-        old_fee: 9.99,
-        prep_time: "13-28 min",
-        distance: "2,2 km",
-        tags: ["TOP", "Itens até 60% OFF"],
-        logoBg: "#d97706",
-        logoEmoji: "🍔",
-        bannerBg: "#7c2d12",
-        items: [
-          { id: "l1", sec: "Ofertas do dia", tag: "50% OFF", name: "X-Tudinho", desc: "Pão, hambúrguer, presunto, queijo, bacon, milho, alface e tomate.", price: 21.00, oldPrice: 41.99, emoji: "🍔", bg: "#ffedd5" },
-          { id: "l2", sec: "Ofertas do dia", tag: "44% OFF", name: "X-Tudo", desc: "Duplo hambúrguer, bacon crocante, calabresa, presunto, queijo e ovos.", price: 31.99, oldPrice: 56.99, emoji: "🥪", bg: "#fef9c3" },
-          { id: "l3", sec: "Mais vendidos", tag: "60% OFF", name: "Hot Dog Simples", desc: "Salsicha, molho especial da casa, batata palha, milho e maionese.", price: 9.90, oldPrice: 24.99, emoji: "🌭", bg: "#e0f2fe" }
-        ]
-      }
-    ];
-
-    let storesData = [];
-    let activeCat = "";
-    let activeFilter = "all";
-    let openedStore = null;
-    let openedTab = "Ofertas do dia";
-    let cart = JSON.parse(localStorage.getItem("rotasabor_cart") || "[]");
-
-    const brl = (n) => Number(n || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-
-    function toast(msg) {
-      const el = document.getElementById("toastBox");
-      el.textContent = msg;
-      el.style.display = "block";
-      clearTimeout(window._t);
-      window._t = setTimeout(() => { el.style.display = "none"; }, 2200);
-    }
-
-    function fetchWithTimeout(url, opts = {}, ms = 3500) {
-      const ctrl = new AbortController();
-      const id = setTimeout(() => ctrl.abort(), ms);
-      return fetch(url, { ...opts, signal: ctrl.signal }).finally(() => clearTimeout(id));
-    }
-
-    function togglePixBox() {
-      const sel = document.getElementById("cliPayment");
-      const box = document.getElementById("pixPaymentBox");
-      if (!sel || !box) return;
-      box.classList.toggle("hidden", sel.value !== "Pix");
-    }
-
-    document.getElementById("cliPayment").addEventListener("change", togglePixBox);
-    togglePixBox();
-
-    function switchMainTab(tabId) {
-      ["tab-home", "tab-orders", "tab-account"].forEach((id) => {
-        document.getElementById(id).classList.toggle("hidden", id !== tabId);
-      });
-      document.querySelectorAll(".b-nav-btn").forEach((btn) => {
-        btn.classList.toggle("active", btn.dataset.tab === tabId);
-      });
-      document.getElementById("floatingPromoBar").classList.toggle("hidden", tabId !== "tab-home");
-      if (tabId === "tab-orders") {
-        renderCart();
-        togglePixBox();
-        loadMyOrders();
-      }
-    }
-
-    document.querySelectorAll(".b-nav-btn").forEach((b) => {
-      b.addEventListener("click", () => switchMainTab(b.dataset.tab));
-    });
-    document.getElementById("topCartBtn").addEventListener("click", () => switchMainTab("tab-orders"));
-
-    function syncClientProfile() {
-      const addr = localStorage.getItem("rotasabor_client_addr") || "235 Rua Camanducaia, Catanduva - SP";
-      const name = localStorage.getItem("rotasabor_client_name") || "";
-      const phone = localStorage.getItem("rotasabor_client_phone") || "";
-      document.getElementById("topAddressLabel").textContent = addr;
-      if (!document.getElementById("cliAddress").value) document.getElementById("cliAddress").value = addr;
-      if (!document.getElementById("accAddress").value) document.getElementById("accAddress").value = addr;
-      if (!document.getElementById("cliName").value && name) document.getElementById("cliName").value = name;
-      if (!document.getElementById("accName").value && name) document.getElementById("accName").value = name;
-      if (!document.getElementById("cliPhone").value && phone) document.getElementById("cliPhone").value = phone;
-      if (!document.getElementById("accPhone").value && phone) document.getElementById("accPhone").value = phone;
-    }
-
-    document.getElementById("topAddressBtn").addEventListener("click", () => {
-      const cur = localStorage.getItem("rotasabor_client_addr") || "235 Rua Camanducaia, Catanduva - SP";
-      const next = prompt("Informe seu endereço de entrega:", cur);
-      if (next && next.trim()) {
-        localStorage.setItem("rotasabor_client_addr", next.trim());
-        document.getElementById("cliAddress").value = next.trim();
-        document.getElementById("accAddress").value = next.trim();
-        syncClientProfile();
-      }
-    });
-
-    document.getElementById("saveAccountBtn").addEventListener("click", () => {
-      const name = document.getElementById("accName").value.trim();
-      const phone = document.getElementById("accPhone").value.trim();
-      const addr = document.getElementById("accAddress").value.trim();
-      if (name) localStorage.setItem("rotasabor_client_name", name);
-      if (phone) localStorage.setItem("rotasabor_client_phone", phone);
-      if (addr) localStorage.setItem("rotasabor_client_addr", addr);
-      syncClientProfile();
-      toast("Dados salvos");
-    });
-
-    function saveCart() {
-      localStorage.setItem("rotasabor_cart", JSON.stringify(cart));
-      const qty = cart.reduce((s, x) => s + Number(x.qty || 1), 0);
-      document.getElementById("topCartBadge").textContent = String(qty);
-      document.getElementById("bottomCartCount").textContent = String(qty);
-    }
-
-    function addItem(ev, item, storeObj) {
-      if (ev) ev.stopPropagation();
-      const st = storeObj || openedStore || storesData[0];
-      if (cart.length && String(cart[0].store_id) !== String(st.id)) {
-        const ok = confirm(`A sacola tem itens de "${cart[0].store_name}". Trocar para "${st.name}"?`);
-        if (!ok) return;
-        cart = [];
-      }
-      const found = cart.find((x) => String(x.id) === String(item.id));
-      if (found) {
-        found.qty += 1;
-      } else {
-        cart.push({
-          id: item.id,
-          name: item.name,
-          price: Number(item.price || 0),
-          qty: 1,
-          store_id: st.id,
-          store_name: st.name,
-          delivery_fee: Number(st.delivery_fee || 0)
-        });
-      }
-      saveCart();
-      toast(`${item.name} adicionado (+)`);
-    }
-
-    function renderCategories() {
-      const el = document.getElementById("categoryStrip");
-      el.innerHTML = CATEGORIES.map((c) => `
-        <button class="cat-pill-card ${activeCat === c.id ? "active" : ""}" type="button" onclick="toggleCat('${c.id}')">
-          <div class="cat-thumb" style="background:${c.bg};">${c.emoji}</div>
-          <span>${c.name}</span>
-        </button>
-      `).join("");
-    }
-
-    function toggleCat(catId) {
-      activeCat = activeCat === catId ? "" : catId;
-      renderCategories();
-      renderStoresFeed();
-    }
-
-    function applyQuickFilter(flt) {
-      activeFilter = activeFilter === flt && flt !== "all" ? "all" : flt;
-      document.querySelectorAll("#filterPillsRow .f-pill").forEach((b) => {
-        b.classList.toggle("active", b.dataset.filter === activeFilter);
-      });
-      renderStoresFeed();
-    }
-
-    document.querySelectorAll("#filterPillsRow .f-pill").forEach((btn) => {
-      btn.addEventListener("click", () => applyQuickFilter(btn.dataset.filter));
-    });
-
-    document.getElementById("searchInput").addEventListener("input", () => {
-      if (openedStore) renderStoreDetail();
-      else renderStoresFeed();
-    });
-
-    function openStoreDetail(storeId) {
-      openedStore = storesData.find((s) => String(s.id) === String(storeId)) || null;
-      openedTab = "Ofertas do dia";
-      document.getElementById("homeFeedView").classList.add("hidden");
-      document.getElementById("storeDetailView").classList.remove("hidden");
-      renderStoreDetail();
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    }
-
-    function closeStoreDetail() {
-      openedStore = null;
-      document.getElementById("storeDetailView").classList.add("hidden");
-      document.getElementById("homeFeedView").classList.remove("hidden");
-    }
-
-    function renderStoreDetail() {
-      const box = document.getElementById("storeDetailView");
-      if (!openedStore) return;
-      const st = openedStore;
-      const q = (document.getElementById("searchInput").value || "").trim().toLowerCase();
-      const fee = Number(st.delivery_fee || 0);
-      const tabs = ["Ofertas do dia", "Mais vendidos", "Escolhido a dedo"];
-
-      const filteredItems = (st.items || []).filter((it) => {
-        if (q && !`${it.name} ${it.desc || ""}`.toLowerCase().includes(q)) return false;
-        if (openedTab === "Ofertas do dia") return true;
-        return it.sec === openedTab || !it.sec;
-      });
-
-      box.innerHTML = `
-        <div class="store-detail-banner" style="background:${st.bannerBg || "#14532d"};">
-          <span>${st.logoEmoji || "🍽️"}</span>
-          <div class="detail-top-overlay">
-            <button class="circle-icon-btn" type="button" onclick="closeStoreDetail()">‹</button>
-            <button class="circle-icon-btn" type="button" onclick="switchMainTab('tab-orders')">🛒</button>
-          </div>
-        </div>
-
-        <div class="detail-store-card">
-          <div style="display:flex;gap:14px;align-items:center;">
-            <div class="store-avatar" style="background:${st.logoBg || "#111827"};">${st.logoEmoji || "🍽️"}</div>
-            <div style="flex:1;min-width:0;">
-              <h2 class="store-title">${st.name} ›</h2>
-              <div class="store-rating-line">
-                <span>${st.category || "Restaurante"}</span>
-                <span>•</span>
-                <span class="star-txt">★ ${st.rating || "4.9"}</span>
-                <span class="muted-txt">(${st.reviews || "100+"})</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="detail-metrics-box">
-            <div>
-              <div class="metric-val">${fee === 0 ? "Grátis" : brl(fee)}</div>
-              <div class="metric-lbl">Entrega</div>
-            </div>
-            <div>
-              <div class="metric-val">${st.prep_time || "20-35 min"}</div>
-              <div class="metric-lbl">Tempo</div>
-            </div>
-            <div>
-              <div class="metric-val">${st.distance || "3,0 km"}</div>
-              <div class="metric-lbl">Distância</div>
-            </div>
-          </div>
-        </div>
-
-        <div class="detail-tabs">
-          ${tabs.map((t) => `
-            <button class="d-tab-btn ${openedTab === t ? "active" : ""}" type="button" onclick="selectDetailTab('${t}')">${t}</button>
-          `).join("")}
-        </div>
-
-        <div>
-          ${filteredItems.map((it) => `
-            <div class="menu-row-item">
-              <div style="flex:1;min-width:0;">
-                <div style="font-size:19px;font-weight:900;">${it.name}</div>
-                <div class="muted-txt" style="margin-top:3px;">${it.desc || ""}</div>
-                <div style="margin-top:8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                  <span class="mini-price" style="margin:0;">${brl(it.price)}</span>
-                  ${it.oldPrice ? `<span class="mini-old">${brl(it.oldPrice)}</span>` : ""}
-                  ${it.tag ? `<span class="tag-yellow">${it.tag}</span>` : ""}
-                </div>
-              </div>
-              <div class="menu-row-thumb-wrap">
-                <div class="menu-row-thumb" style="background:${it.bg || "#f3f4f6"};">${it.emoji || "🍽️"}</div>
-                <button class="plus-circle" type="button" onclick='addItem(event, ${JSON.stringify(it)}, ${JSON.stringify(st)})'>+</button>
-              </div>
-            </div>
-          `).join("") || `<div class="muted-txt" style="padding:12px 0;">Nenhum item encontrado.</div>`}
-        </div>
-      `;
-    }
-
-    function selectDetailTab(tabName) {
-      openedTab = tabName;
-      renderStoreDetail();
-    }
-
-    function renderStoresFeed() {
-      const box = document.getElementById("storesFeedContainer");
-      const q = (document.getElementById("searchInput").value || "").trim().toLowerCase();
-
-      const list = storesData.filter((st) => {
-        const hay = `${st.name} ${st.category} ${(st.items || []).map((i) => i.name).join(" ")}`.toLowerCase();
-        if (q && !hay.includes(q)) return false;
-        if (activeCat && !hay.includes(activeCat)) return false;
-        if (activeFilter === "free" && Number(st.delivery_fee || 0) > 0) return false;
-        if (activeFilter === "top" && Number(st.rating || 0) < 4.9) return false;
-        if (activeFilter === "offers" && !(st.items || []).some((i) => i.tag || i.oldPrice)) return false;
-        return true;
-      });
-
-      box.innerHTML = list.map((st) => {
-        const fee = Number(st.delivery_fee || 0);
-        const itemsHtml = (st.items || []).map((it) => `
-          <div class="mini-prod-card" onclick="openStoreDetail(${st.id})" style="cursor:pointer;">
-            <div class="mini-img-wrap" style="background:${it.bg || "#f3f4f6"};">
-              <span>${it.emoji || "🍽️"}</span>
-              ${it.tag ? `<span class="off-badge">${it.tag}</span>` : ""}
-              <button class="plus-circle" type="button" onclick='addItem(event, ${JSON.stringify(it)}, ${JSON.stringify(st)})'>+</button>
-            </div>
-            <div class="mini-price">${brl(it.price)}</div>
-            ${it.oldPrice ? `<div class="mini-old">${brl(it.oldPrice)}</div>` : ""}
-            <div class="mini-name">${it.name}</div>
-          </div>
-        `).join("");
-
-        return `
-          <div class="store-block">
-            <div class="store-header-row" onclick="openStoreDetail(${st.id})">
-              <div class="store-avatar" style="background:${st.logoBg || "#111827"};">${st.logoEmoji || "🍽️"}</div>
-              <div style="flex:1;min-width:0;">
-                <h3 class="store-title">${st.name} ›</h3>
-                <div class="store-rating-line">
-                  <span class="star-txt">★ ${st.rating || "4.9"}</span>
-                  <span class="muted-txt">(${st.reviews || "100+"})</span>
-                  <span>•</span>
-                  <span>${fee === 0 ? "Entrega grátis" : `Entrega ${brl(fee)}`}</span>
-                  ${st.old_fee ? `<span class="strike-price">${brl(st.old_fee)}</span>` : ""}
-                </div>
-                <div class="store-rating-line" style="margin-top:2px;">
-                  <span class="muted-txt">${st.prep_time || "20-35 min"}</span>
-                  <span class="muted-txt">• ${st.distance || "3,0 km"}</span>
-                </div>
-                <div class="promo-tags-row">
-                  ${(st.tags || []).map((tg) => `<span class="tag-yellow">${tg}</span>`).join("")}
-                </div>
-              </div>
-            </div>
-            <div class="prod-carousel">${itemsHtml}</div>
-          </div>
-        `;
-      }).join("") || `<div class="card-box muted-txt">Nenhum estabelecimento encontrado para o filtro atual.</div>`;
-    }
-
-    function changeQty(idx, delta) {
-      if (!cart[idx]) return;
-      cart[idx].qty = Number(cart[idx].qty || 1) + delta;
-      if (cart[idx].qty <= 0) cart.splice(idx, 1);
-      saveCart();
-      renderCart();
-    }
-
-    function renderCart() {
-      const box = document.getElementById("cartBox");
-      if (!cart.length) {
-        box.innerHTML = `<div class="muted-txt">Sua sacola está vazia.</div>`;
-        document.getElementById("subTotalText").textContent = "Itens: R$ 0,00";
-        document.getElementById("deliveryFeeText").textContent = "Taxa de entrega: R$ 0,00";
-        document.getElementById("totalOrderText").textContent = "Total: R$ 0,00";
-        return;
-      }
-
-      box.innerHTML = cart.map((it, i) => `
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1.5px solid var(--border);">
-          <div>
-            <div style="font-size:19px;font-weight:900;">${it.name}</div>
-            <div class="muted-txt">${brl(it.price)} cada</div>
-          </div>
-          <div style="display:flex;align-items:center;gap:10px;">
-            <button class="f-pill" type="button" onclick="changeQty(${i}, -1)">-</button>
-            <strong style="font-size:19px;">${it.qty}</strong>
-            <button class="f-pill" type="button" onclick="changeQty(${i}, 1)">+</button>
-          </div>
-        </div>
-      `).join("");
-
-      const subtotal = cart.reduce((s, x) => s + Number(x.price || 0) * Number(x.qty || 1), 0);
-      const fee = subtotal > 0 ? Number(cart[0].delivery_fee || 0) : 0;
-      document.getElementById("subTotalText").textContent = `Itens: ${brl(subtotal)}`;
-      document.getElementById("deliveryFeeText").textContent = `Taxa de entrega: ${brl(fee)}`;
-      document.getElementById("totalOrderText").textContent = `Total: ${brl(subtotal + fee)}`;
-    }
-
-    async function loadMyOrders() {
-      const box = document.getElementById("myOrdersList");
-      try {
-        const tokens = JSON.parse(localStorage.getItem("rotasabor_tokens") || "[]");
-        if (!tokens.length) { box.innerHTML = `<div class="muted-txt">Nenhum pedido recente.</div>`; return; }
-        const res = await fetchWithTimeout("/api/orders/track?tokens=" + encodeURIComponent(tokens.join(",")));
-        if (!res.ok) return;
-        const rows = await res.json();
-        box.innerHTML = rows.map((o) => `
-          <div class="card-box">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-              <strong style="font-size:19px;">${o.order_code || "#" + o.id} • ${o.store_name || "Estabelecimento"}</strong>
-              <span class="tag-yellow">${o.status || "Em andamento"}</span>
-            </div>
-            <div class="muted-txt" style="margin-top:5px;">${o.client_address || ""}</div>
-            ${o.payment_method ? `<div class="muted-txt" style="margin-top:4px;">Pagamento: ${o.payment_method}${o.payment_status ? ` (${o.payment_status})` : ""}</div>` : ""}
-            ${o.status !== "Entregue" && o.delivery_code ? `<div style="font-size:19px;font-weight:900;margin-top:6px;">Código de entrega: ${o.delivery_code}</div>` : ""}
-            <div style="font-size:19px;font-weight:900;margin-top:8px;">Total: ${brl(Number(o.items_total || 0) + Number(o.delivery_fee || 0))}</div>
-          </div>
-        `).join("") || `<div class="muted-txt">Nenhum pedido recente.</div>`;
-      } catch (_) {}
-    }
-
-    document.getElementById("refreshOrdersBtn").addEventListener("click", loadMyOrders);
-
-    document.getElementById("sendOrderBtn").addEventListener("click", async () => {
-      if (!cart.length) {
-        toast("Adicione itens à sacola primeiro");
-        return;
-      }
-      const clientName = document.getElementById("cliName").value.trim();
-      const clientPhone = document.getElementById("cliPhone").value.trim();
-      const clientAddress = document.getElementById("cliAddress").value.trim();
-      if (!clientName || clientPhone.replace(/\D/g, "").length < 8 || !clientAddress) {
-        toast("Preencha nome, celular e endereço");
-        return;
-      }
-
-      const deliveryFee = Number(cart[0].delivery_fee || 0);
-
-      try {
-        const res = await fetchWithTimeout("/api/orders", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            store_id: cart[0].store_id,
-            store_name: cart[0].store_name,
-            client_name: clientName,
-            client_phone: clientPhone,
-            client_address: clientAddress,
-            payment_method: document.getElementById("cliPayment").value,
-            items: cart.map((x) => ({ id: x.id, qty: x.qty })),
-            delivery_fee: deliveryFee
-          })
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          toast(data.error || "Não foi possível enviar o pedido");
-          return;
+import hmac
+import json
+import math
+import os
+import re
+import secrets
+import time
+from datetime import datetime, timedelta
+from functools import wraps
+
+from flask import Flask, jsonify, redirect, render_template, request, session
+from flask_sqlalchemy import SQLAlchemy
+from jinja2 import TemplateNotFound
+from sqlalchemy import inspect, text
+from werkzeug.security import check_password_hash, generate_password_hash
+
+from payment_split import create_pix_charge_for_order, ensure_split_columns, register_split_routes
+
+app = Flask(__name__)
+
+# ---------------------------------------------------------------- configuração
+database_url = os.environ.get("DATABASE_URL", "sqlite:///rotasabor.db")
+for _prefix in ("postgres://", "postgresql://"):
+    if database_url.startswith(_prefix):  # driver psycopg (v3) do requirements.txt
+        database_url = "postgresql+psycopg://" + database_url[len(_prefix):]
+        break
+
+ADMIN_USER = os.environ.get("ADMIN_USER", "admin")
+ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "")
+
+# Regras de comissão/taxa da plataforma e destino automático do recebedor admin
+PLATFORM_STORE_FEE_PCT = float(os.environ.get("PLATFORM_STORE_FEE_PCT", "10.0"))
+PLATFORM_COURIER_FEE_PCT = float(os.environ.get("PLATFORM_COURIER_FEE_PCT", "15.0"))
+PLATFORM_PAYOUT_DEST = os.environ.get("PLATFORM_PAYOUT_DEST", "")
+
+app.config.update(
+    SQLALCHEMY_DATABASE_URI=database_url,
+    SQLALCHEMY_TRACK_MODIFICATIONS=False,
+    SECRET_KEY=os.environ.get("SECRET_KEY") or secrets.token_hex(32),
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    SESSION_COOKIE_SECURE=bool(os.environ.get("RENDER")),
+    PERMANENT_SESSION_LIFETIME=60 * 60 * 24 * 14,
+    MAX_CONTENT_LENGTH=64 * 1024,
+)
+
+db = SQLAlchemy(app)
+
+PAYMENTS = {"Dinheiro", "Cartão na entrega", "Pix"}
+STATUSES = {
+    "Aguardando loja",
+    "Em preparo",
+    "Aguardando entregador",
+    "Aceito pelo entregador",
+    "Em rota",
+    "Entregue",
+    "Cancelado",
+}
+
+
+# --------------------------------------------------------------------- modelos
+class PlatformConfig(db.Model):
+    __tablename__ = "platform_config"
+    id = db.Column(db.Integer, primary_key=True)
+    store_fee_pct = db.Column(db.Float, default=PLATFORM_STORE_FEE_PCT)
+    courier_fee_pct = db.Column(db.Float, default=PLATFORM_COURIER_FEE_PCT)
+    payout_dest = db.Column(db.String(255), default=PLATFORM_PAYOUT_DEST)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    def to_dict(self):
+        return {
+            "store_fee_pct": round(float(self.store_fee_pct or 0.0), 2),
+            "courier_fee_pct": round(float(self.courier_fee_pct or 0.0), 2),
+            "payout_dest": self.payout_dest or "",
+            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
         }
-        cart = [];
-        saveCart();
-        renderCart();
-        try {
-          const tk = JSON.parse(localStorage.getItem("rotasabor_tokens") || "[]");
-          tk.unshift(data.tracking_token);
-          localStorage.setItem("rotasabor_tokens", JSON.stringify(tk.slice(0, 20)));
-        } catch (_) {}
-        toast(`Pedido ${data.order_code || ""} enviado! Código de entrega: ${data.delivery_code}`);
-        await loadMyOrders();
-      } catch (_) {
-        toast("Erro de conexão ao enviar pedido");
-      }
-    });
 
-    async function syncRemoteCatalog() {
-      try {
-        const [estRes, prodRes] = await Promise.all([
-          fetchWithTimeout("/api/establishments"),
-          fetchWithTimeout("/api/products")
-        ]);
-        if (!estRes.ok || !prodRes.ok) return;
-        const ests = await estRes.json();
-        const prods = await prodRes.json();
-        if (!Array.isArray(ests) || !ests.length) return;
 
-        const mapped = ests.map((e, idx) => {
-          const storeProds = (prods || []).filter((p) => Number(p.establishment_id) === Number(e.id));
-          const seedFallback = SEED_STORES[idx] || SEED_STORES[0];
-          const items = storeProds.length
-            ? storeProds.map((p) => ({
-                id: p.id,
-                sec: "Ofertas do dia",
-                tag: p.featured ? "OFERTA" : "",
-                name: p.name,
-                desc: p.description || "",
-                price: Number(p.price || 0),
-                emoji: seedFallback.logoEmoji || "🍽️",
-                bg: "#f3f4f6"
-              }))
-            : [];
+class Establishment(db.Model):
+    __tablename__ = "establishments"
+    id = db.Column(db.Integer, primary_key=True)
+    store_name = db.Column(db.String(140), nullable=False)
+    category = db.Column(db.String(80), default="Lanches & Refeições")
+    default_delivery_fee = db.Column(db.Float, default=8.0)
+    estimated_time = db.Column(db.String(40), default="25-35 min")
+    email = db.Column(db.String(120), nullable=True)
+    payout_info = db.Column(db.String(255), nullable=True)
+    lat = db.Column(db.Float, nullable=True)
+    lng = db.Column(db.Float, nullable=True)
+    password_hash = db.Column(db.String(255), nullable=True)
+    active = db.Column(db.Boolean, default=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
-          return {
-            id: e.id,
-            name: e.store_name,
-            category: e.category || "Restaurante",
-            rating: "Novo",
-            reviews: "sem avaliações",
-            delivery_fee: Number(e.default_delivery_fee ?? 8),
-            prep_time: e.estimated_time || "25-35 min",
-            distance: "2,5 km",
-            tags: ["RotaSabor"],
-            logoBg: seedFallback.logoBg || "#111827",
-            logoEmoji: seedFallback.logoEmoji || "🍽️",
-            bannerBg: seedFallback.bannerBg || "#14532d",
-            items
-          };
-        });
-
-        storesData = mapped;
-        renderStoresFeed();
-        if (openedStore) {
-          openedStore = storesData.find((s) => String(s.id) === String(openedStore.id)) || null;
-          renderStoreDetail();
+    def to_dict(self, include_private=False):
+        data = {
+            "id": self.id,
+            "store_name": self.store_name,
+            "category": self.category,
+            "default_delivery_fee": self.default_delivery_fee,
+            "estimated_time": self.estimated_time,
         }
-      } catch (_) {}
+        if include_private:
+            data["email"] = self.email
+            data["payout_info"] = self.payout_info or ""
+            data["lat"] = self.lat
+            data["lng"] = self.lng
+            data["active"] = self.active is not False
+        return data
+
+
+class Product(db.Model):
+    __tablename__ = "products"
+    id = db.Column(db.Integer, primary_key=True)
+    establishment_id = db.Column(db.Integer, db.ForeignKey("establishments.id"), nullable=True)
+    name = db.Column(db.String(140), nullable=False)
+    description = db.Column(db.String(255), default="")
+    price = db.Column(db.Float, nullable=False, default=0.0)
+    featured = db.Column(db.Boolean, default=False)
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "establishment_id": self.establishment_id,
+            "name": self.name,
+            "description": self.description,
+            "price": self.price,
+            "featured": self.featured,
+        }
+
+
+class Courier(db.Model):
+    __tablename__ = "couriers"
+    id = db.Column(db.Integer, primary_key=True)
+    full_name = db.Column(db.String(140), nullable=False)
+    phone = db.Column(db.String(40), nullable=False)
+    cpf = db.Column(db.String(20), nullable=True)
+    vehicle = db.Column(db.String(80), default="Moto")
+    plate = db.Column(db.String(20), default="")
+    payout_info = db.Column(db.String(255), nullable=True)
+    status = db.Column(db.String(40), default="Offline")
+    lat = db.Column(db.Float, nullable=True)
+    lng = db.Column(db.Float, nullable=True)
+    last_seen = db.Column(db.DateTime, nullable=True)
+    password_hash = db.Column(db.String(255), nullable=True)
+    active = db.Column(db.Boolean, default=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    def to_dict(self, include_private=False):
+        cpf = self.cpf or ""
+        data = {
+            "id": self.id,
+            "full_name": self.full_name,
+            "phone": self.phone,
+            "cpf": f"***{cpf[-2:]}" if cpf else None,
+            "vehicle": self.vehicle,
+            "plate": self.plate,
+            "status": "Online" if _is_online(self) else "Offline",
+            "lat": self.lat,
+            "lng": self.lng,
+            "active": self.active is not False,
+        }
+        if include_private:
+            data["payout_info"] = self.payout_info or ""
+        return data
+
+
+class Order(db.Model):
+    __tablename__ = "orders"
+    id = db.Column(db.Integer, primary_key=True)
+    order_code = db.Column(db.String(30), nullable=False)
+    store_id = db.Column(db.Integer, nullable=True)
+    store_name = db.Column(db.String(140), default="Estabelecimento")
+    client_name = db.Column(db.String(140), nullable=False)
+    client_phone = db.Column(db.String(40), nullable=False)
+    client_address = db.Column(db.String(255), nullable=False)
+    items_total = db.Column(db.Float, default=0.0)
+    delivery_fee = db.Column(db.Float, default=0.0)
+    platform_fee = db.Column(db.Float, default=0.0)
+    store_net_earning = db.Column(db.Float, default=0.0)
+    courier_net_earning = db.Column(db.Float, default=0.0)
+    courier_id = db.Column(db.Integer, db.ForeignKey("couriers.id"), nullable=True)
+    courier_accepted = db.Column(db.Boolean, default=False)
+    status = db.Column(db.String(60), default="Aguardando entregador")
+    payment_method = db.Column(db.String(40), default="Dinheiro")
+    payment_status = db.Column(db.String(30), default="Pendente")
+    items_json = db.Column(db.Text, default="[]")
+    tracking_token = db.Column(db.String(64), nullable=True)
+    delivery_code = db.Column(db.String(4), nullable=True)
+    delivery_attempts = db.Column(db.Integer, default=0)
+    delivered_at = db.Column(db.DateTime, nullable=True)
+    offered_to = db.Column(db.Integer, nullable=True)
+    offer_expires_at = db.Column(db.DateTime, nullable=True)
+    offer_note = db.Column(db.String(80), nullable=True)
+    payment_provider = db.Column(db.String(40), nullable=True)
+    external_payment_id = db.Column(db.String(120), nullable=True)
+    split_status = db.Column(db.String(40), nullable=True)
+    split_raw_json = db.Column(db.Text, nullable=True)
+    split_updated_at = db.Column(db.DateTime, nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+
+def order_dict(o, view):
+    """Cada perfil enxerga só o que precisa (view: admin | courier_open | courier_mine | customer | store)."""
+    d = {
+        k: getattr(o, k)
+        for k in (
+            "id",
+            "order_code",
+            "store_id",
+            "store_name",
+            "client_address",
+            "items_total",
+            "delivery_fee",
+            "courier_net_earning",
+            "courier_id",
+            "courier_accepted",
+            "status",
+        )
+    }
+    d["created_at"] = o.created_at.isoformat() if o.created_at else None
+    if view in ("admin", "courier_mine", "customer", "store"):
+        d["client_name"] = o.client_name
+        d["payment_method"] = o.payment_method
+        d["payment_status"] = o.payment_status
+        d["items"] = json.loads(o.items_json or "[]")
+    if view == "store":
+        d["store_net_earning"] = o.store_net_earning
+    if view in ("admin", "courier_mine"):
+        d["client_phone"] = o.client_phone
+    if view in ("admin", "customer"):
+        d["delivery_code"] = o.delivery_code  # o entregador NUNCA recebe o código
+    if view == "admin":
+        d["platform_fee"] = o.platform_fee
+        d["store_net_earning"] = o.store_net_earning
+        d["split_status"] = o.split_status
+        d["external_payment_id"] = o.external_payment_id
+    if view == "courier_open" and o.offer_expires_at:
+        d["offer_seconds_left"] = max(0, int((o.offer_expires_at - datetime.utcnow()).total_seconds()))
+        d["offer_key"] = o.offer_expires_at.isoformat()
+    return d
+
+
+# --------------------------------------------------------------------- helpers
+def _digits(value):
+    return re.sub(r"\D", "", str(value or ""))
+
+
+def _int(v, default=0):
+    try:
+        return int(v)
+    except (TypeError, ValueError):
+        return default
+
+
+def _num(v, default=0.0):
+    try:
+        return round(float(str(v).replace(",", ".")), 2)
+    except (TypeError, ValueError):
+        return default
+
+
+def clean(value, n=140):
+    """Texto vindo de usuário: remove caracteres que permitem injetar HTML/JS nas telas."""
+    s = str(value or "").strip()[:n]
+    s = re.sub(r"[<>]", "", s)
+    s = re.sub(r"\s*&\s*", " e ", s)
+    s = s.replace("'", "’").replace('"', "”").replace("`", "’").replace("\\", "/")
+    return s.strip()
+
+
+def _same(a, b):
+    return hmac.compare_digest(str(a).encode(), str(b).encode())
+
+
+_hits = {}
+
+
+def too_many(key, limit, window):
+    now = time.time()
+    if len(_hits) > 5000:
+        _hits.clear()
+    hits = [t for t in _hits.get(key, []) if now - t < window] + [now]
+    _hits[key] = hits
+    return len(hits) > limit
+
+
+def client_ip():
+    return (request.headers.get("X-Forwarded-For") or request.remote_addr or "").split(",")[0].strip()
+
+
+def get_platform_config():
+    cfg = PlatformConfig.query.first()
+    if not cfg:
+        cfg = PlatformConfig(
+            store_fee_pct=PLATFORM_STORE_FEE_PCT,
+            courier_fee_pct=PLATFORM_COURIER_FEE_PCT,
+            payout_dest=PLATFORM_PAYOUT_DEST,
+        )
+        db.session.add(cfg)
+        db.session.commit()
+    return cfg
+
+
+def calculate_split_amounts(items_total, delivery_fee, cfg=None):
+    cfg = cfg or get_platform_config()
+    items_val = round(max(0.0, float(items_total or 0.0)), 2)
+    fee_val = round(max(0.0, float(delivery_fee or 0.0)), 2)
+    store_pct = max(0.0, min(100.0, float(cfg.store_fee_pct or 0.0)))
+    courier_pct = max(0.0, min(100.0, float(cfg.courier_fee_pct or 0.0)))
+
+    store_cut = round(items_val * (store_pct / 100.0), 2)
+    courier_cut = round(fee_val * (courier_pct / 100.0), 2)
+    platform_fee = round(store_cut + courier_cut, 2)
+    store_net = round(max(0.0, items_val - store_cut), 2)
+    courier_net = round(max(0.0, fee_val - courier_cut), 2)
+    return {
+        "platform_fee": platform_fee,
+        "store_net_earning": store_net,
+        "courier_net_earning": courier_net,
     }
 
-    syncClientProfile();
-    saveCart();
-    renderCategories();
-    renderStoresFeed();
-    syncRemoteCatalog();
-  </script>
-</body>
-</html>
+
+def role_required(*roles):
+    def deco(f):
+        @wraps(f)
+        def wrapper(*a, **k):
+            if session.get("role") not in roles:
+                return jsonify({"error": "Acesso não autorizado."}), 401
+            return f(*a, **k)
+        return wrapper
+    return deco
+
+
+def current_courier():
+    if session.get("role") != "courier":
+        return None
+    c = db.session.get(Courier, session.get("uid"))
+    return c if c and c.active is not False else None
+
+
+OFFER_SECONDS = 60
+BROADCAST_SECONDS = 180
+
+
+def _is_online(c):
+    return bool(
+        c.status == "Online"
+        and c.last_seen
+        and (datetime.utcnow() - c.last_seen).total_seconds() < 90
+    )
+
+
+def _km(lat1, lng1, lat2, lng2):
+    if None in (lat1, lng1, lat2, lng2):
+        return None
+    p = math.pi / 180
+    a = (
+        math.sin((lat2 - lat1) * p / 2) ** 2
+        + math.cos(lat1 * p) * math.cos(lat2 * p) * math.sin((lng2 - lng1) * p / 2) ** 2
+    )
+    return round(12742 * math.asin(math.sqrt(a)), 1)
+
+
+def _coords(d):
+    try:
+        lat, lng = float(d.get("lat")), float(d.get("lng"))
+    except (TypeError, ValueError):
+        return None
+    return (lat, lng) if -90 <= lat <= 90 and -180 <= lng <= 180 else None
+
+
+def _offer(o, to_id, seconds):
+    o.offered_to = to_id
+    o.offer_expires_at = datetime.utcnow() + timedelta(seconds=seconds)
+    o.offer_note = None
+    o.status = "Aguardando entregador"
+
+
+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+def current_store():
+    if session.get("role") != "store":
+        return None
+    e = db.session.get(Establishment, session.get("uid"))
+    return e if e and e.active is not False else None
+
+
+def _set_store_access(est, email, pwd):
+    email = clean(email, 120).lower()
+    pwd = str(pwd or "") or f"{secrets.randbelow(10**6):06d}"
+    if not EMAIL_RE.match(email):
+        return None, "Informe um e-mail válido."
+    if len(pwd) < 6:
+        return None, "A senha precisa ter ao menos 6 caracteres."
+    if Establishment.query.filter(
+        db.func.lower(Establishment.email) == email,
+        Establishment.id != (est.id or 0),
+    ).first():
+        return None, "Este e-mail já está em uso."
+    est.email = email
+    est.password_hash = generate_password_hash(pwd)
+    return pwd, None
+
+
+def _new_product(est, d):
+    name = clean(d.get("name"))
+    price = _num(d.get("price"), -1)
+    if not name:
+        return None, "Informe o nome do produto."
+    if not 0.5 <= price <= 5000:
+        return None, "Preço inválido."
+    prod = Product(
+        establishment_id=est.id,
+        name=name,
+        description=clean(d.get("description"), 255),
+        price=price,
+        featured=False,
+    )
+    db.session.add(prod)
+    db.session.commit()
+    return prod, None
+
+
+@app.before_request
+def _csrf_guard():
+    if (
+        request.method in ("POST", "PATCH", "PUT", "DELETE")
+        and request.path.startswith("/api/")
+        and request.path != "/api/logout"
+        and not request.is_json
+    ):
+        return jsonify({"error": "Requisição inválida."}), 415
+
+
+@app.after_request
+def _headers(resp):
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    resp.headers["X-Frame-Options"] = "DENY"
+    resp.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    if request.path.startswith("/api/"):
+        resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+# ---------------------------------------------------------------------- schema
+def _ensure_schema():
+    """Cria tabelas e adiciona colunas que faltam em tabelas antigas."""
+    db.create_all()
+    insp = inspect(db.engine)
+    pg = db.engine.dialect.name == "postgresql"
+    legacy = {("couriers", "full_name"): "name", ("establishments", "store_name"): "name"}
+    with db.engine.begin() as conn:
+        for table in db.metadata.sorted_tables:
+            if not insp.has_table(table.name):
+                continue
+            have = {c["name"]: c for c in insp.get_columns(table.name)}
+            for col in table.columns:
+                if col.name in have:
+                    continue
+                ddl = col.type.compile(dialect=db.engine.dialect)
+                conn.execute(
+                    text(
+                        f"ALTER TABLE {table.name} ADD COLUMN {'IF NOT EXISTS ' if pg else ''}{col.name} {ddl}"
+                    )
+                )
+                old = legacy.get((table.name, col.name))
+                if old and old in have:
+                    conn.execute(
+                        text(f"UPDATE {table.name} SET {col.name} = {old} WHERE {col.name} IS NULL")
+                    )
+            if pg:
+                for name, info in have.items():
+                    if name not in table.columns and not info["nullable"] and info.get("default") is None:
+                        conn.execute(text(f'ALTER TABLE {table.name} ALTER COLUMN "{name}" DROP NOT NULL'))
+
+
+def _render_safe(template_name):
+    try:
+        return render_template(template_name)
+    except TemplateNotFound:
+        return f"Template '{template_name}' não encontrado.", 404
+
+
+with app.app_context():
+    _ensure_schema()
+    get_platform_config()
+
+ensure_split_columns(app, db)
+register_split_routes(app, db, Order, Establishment, Courier, get_platform_config)
+
+if not ADMIN_PASSWORD:
+    print("[AVISO] ADMIN_PASSWORD não definida: o painel de administração fica bloqueado.")
+if not os.environ.get("SECRET_KEY"):
+    print("[AVISO] SECRET_KEY não definida: defina no Render, senão os logins caem a cada reinício.")
+
+
+# ----------------------------------------------------------------------- páginas
+@app.get("/")
+def home():
+    return redirect("/cliente")
+
+
+@app.get("/login")
+def login_page():
+    return _render_safe("login.html")
+
+
+@app.get("/loja/cadastro")
+@app.get("/cadastro-loja")
+def loja_cadastro_page():
+    return _render_safe("loja_cadastro.html")
+
+
+@app.get("/motoboy/cadastro")
+@app.get("/cadastro-motoboy")
+def motoboy_cadastro_page():
+    return _render_safe("motoboy_cadastro.html")
+
+
+@app.get("/painel")
+@app.get("/painel_gestao.html")
+def painel():
+    if session.get("role") != "admin":
+        return redirect("/login")
+    return _render_safe("painel_gestao.html")
+
+
+@app.get("/loja")
+@app.get("/loja.html")
+def loja_page():
+    if session.get("role") != "store":
+        return redirect("/login")
+    return _render_safe("loja.html")
+
+
+@app.get("/cliente")
+@app.get("/app_cliente")
+@app.get("/app_cliente.html")
+@app.get("/cliente.html")
+def app_cliente():
+    return _render_safe("app_cliente.html")
+
+
+@app.get("/motoboy")
+@app.get("/app_motoboy")
+@app.get("/app_motoboy.html")
+@app.get("/entregador")
+def app_motoboy():
+    if session.get("role") != "courier":
+        return redirect("/login")
+    return _render_safe("app_motoboy.html")
+
+
+# -------------------------------------------------------------------------- auth
+@app.post("/api/login")
+def login():
+    if too_many(f"login:{client_ip()}", 10, 900):
+        return jsonify({"error": "Muitas tentativas. Aguarde alguns minutos."}), 429
+
+    d = request.get_json(silent=True) or {}
+    ident = str(d.get("user") or "").strip()
+    pwd = str(d.get("password") or "")
+
+    if ADMIN_PASSWORD and _same(ident.lower(), ADMIN_USER.lower()) and _same(pwd, ADMIN_PASSWORD):
+        session.clear()
+        session.update(role="admin", uid=0, name="Admin")
+        session.permanent = True
+        return jsonify({"role": "admin", "redirect": "/painel"})
+
+    phone = _digits(ident)
+    if len(phone) >= 8:
+        for c in Courier.query.all():
+            if (
+                _digits(c.phone) == phone
+                and c.password_hash
+                and c.active is not False
+                and check_password_hash(c.password_hash, pwd)
+            ):
+                session.clear()
+                session.update(role="courier", uid=c.id, name=c.full_name)
+                session.permanent = True
+                return jsonify({"role": "courier", "redirect": "/motoboy"})
+
+    if "@" in ident:
+        e = Establishment.query.filter(db.func.lower(Establishment.email) == ident.lower()).first()
+        if e and e.password_hash and e.active is not False and check_password_hash(e.password_hash, pwd):
+            session.clear()
+            session.update(role="store", uid=e.id, name=e.store_name)
+            session.permanent = True
+            return jsonify({"role": "store", "redirect": "/loja"})
+
+    return jsonify({"error": "Usuário ou senha incorretos."}), 401
+
+
+@app.post("/api/register/store")
+def register_store():
+    if too_many(f"reg_store:{client_ip()}", 10, 900):
+        return jsonify({"error": "Muitas tentativas. Aguarde alguns minutos."}), 429
+    d = request.get_json(silent=True) or {}
+    store_name = clean(d.get("store_name") or d.get("name"))
+    fee = _num(d.get("default_delivery_fee") or d.get("delivery_fee"), 8.0)
+    payout = clean(d.get("payout_info") or d.get("pix_key"), 255)
+    coords = _coords(d)
+
+    if not store_name:
+        return jsonify({"error": "Informe o nome da loja."}), 400
+    if not 0 <= fee <= 100:
+        return jsonify({"error": "Taxa de entrega inválida."}), 400
+
+    est = Establishment(
+        store_name=store_name,
+        category=clean(d.get("category"), 80) or "Lanches & Refeições",
+        default_delivery_fee=fee,
+        estimated_time=clean(d.get("estimated_time"), 40) or "25-35 min",
+        payout_info=payout or None,
+        lat=coords[0] if coords else None,
+        lng=coords[1] if coords else None,
+        active=True,
+    )
+    _, err = _set_store_access(est, d.get("email"), d.get("password"))
+    if err:
+        return jsonify({"error": err}), 400
+
+    db.session.add(est)
+    db.session.commit()
+
+    session.clear()
+    session.update(role="store", uid=est.id, name=est.store_name)
+    session.permanent = True
+    return jsonify({"role": "store", "redirect": "/loja", "store": est.to_dict(include_private=True)}), 201
+
+
+@app.post("/api/register/courier")
+def register_courier():
+    if too_many(f"reg_courier:{client_ip()}", 10, 900):
+        return jsonify({"error": "Muitas tentativas. Aguarde alguns minutos."}), 429
+    d = request.get_json(silent=True) or {}
+    full_name = clean(d.get("full_name") or d.get("name"))
+    phone = _digits(d.get("phone") or d.get("whatsapp"))
+    cpf = _digits(d.get("cpf"))
+    pwd = str(d.get("password") or "")
+    payout = clean(d.get("payout_info") or d.get("pix_key"), 255)
+
+    if not full_name:
+        return jsonify({"error": "Informe seu nome completo."}), 400
+    if not 10 <= len(phone) <= 13:
+        return jsonify({"error": "Informe seu telefone com DDD."}), 400
+    if cpf and len(cpf) != 11:
+        return jsonify({"error": "CPF inválido."}), 400
+    if len(pwd) < 6:
+        return jsonify({"error": "A senha precisa ter ao menos 6 caracteres."}), 400
+    if any(_digits(c.phone) == phone for c in Courier.query.all()):
+        return jsonify({"error": "Já existe entregador com este telefone."}), 409
+
+    c = Courier(
+        full_name=full_name,
+        phone=phone,
+        cpf=cpf or None,
+        vehicle=clean(d.get("vehicle"), 80) or "Moto",
+        plate=clean(d.get("plate"), 20).upper(),
+        payout_info=payout or None,
+        status="Offline",
+        password_hash=generate_password_hash(pwd),
+        active=True,
+    )
+    db.session.add(c)
+    db.session.commit()
+
+    session.clear()
+    session.update(role="courier", uid=c.id, name=c.full_name)
+    session.permanent = True
+    return jsonify({"role": "courier", "redirect": "/motoboy", "courier": c.to_dict(include_private=True)}), 201
+
+
+@app.post("/api/logout")
+def logout():
+    session.clear()
+    return jsonify({"ok": True})
+
+
+@app.get("/api/me")
+def me():
+    return jsonify({"role": session.get("role"), "name": session.get("name")})
+
+
+# --------------------------------------------------- configuração / financeiro admin
+@app.get("/api/admin/config")
+@role_required("admin")
+def admin_get_config():
+    cfg = get_platform_config()
+    return jsonify(cfg.to_dict())
+
+
+@app.patch("/api/admin/config")
+@role_required("admin")
+def admin_update_config():
+    cfg = get_platform_config()
+    d = request.get_json(silent=True) or {}
+    if "store_fee_pct" in d:
+        pct = _num(d.get("store_fee_pct"), -1)
+        if not 0 <= pct <= 100:
+            return jsonify({"error": "Percentual da loja inválido (0 a 100)."}), 400
+        cfg.store_fee_pct = pct
+    if "courier_fee_pct" in d:
+        pct = _num(d.get("courier_fee_pct"), -1)
+        if not 0 <= pct <= 100:
+            return jsonify({"error": "Percentual do entregador inválido (0 a 100)."}), 400
+        cfg.courier_fee_pct = pct
+    if "payout_dest" in d:
+        cfg.payout_dest = clean(d.get("payout_dest"), 255)
+    cfg.updated_at = datetime.utcnow()
+    db.session.commit()
+    return jsonify(cfg.to_dict())
+
+
+@app.get("/api/admin/finance")
+@role_required("admin")
+def admin_finance():
+    cfg = get_platform_config()
+    valid_orders = Order.query.filter(Order.status != "Cancelado").all()
+    gross_sales = round(sum(float(o.items_total or 0.0) for o in valid_orders), 2)
+    gross_delivery_fees = round(sum(float(o.delivery_fee or 0.0) for o in valid_orders), 2)
+    platform_total = round(sum(float(o.platform_fee or 0.0) for o in valid_orders), 2)
+    stores_total = round(sum(float(o.store_net_earning or 0.0) for o in valid_orders), 2)
+    couriers_total = round(sum(float(o.courier_net_earning or 0.0) for o in valid_orders), 2)
+
+    stores_info = [
+        {
+            "id": e.id,
+            "store_name": e.store_name,
+            "email": e.email,
+            "payout_info": e.payout_info or "",
+        }
+        for e in Establishment.query.order_by(Establishment.id.desc()).all()
+    ]
+    couriers_info = [
+        {
+            "id": c.id,
+            "full_name": c.full_name,
+            "phone": c.phone,
+            "payout_info": c.payout_info or "",
+        }
+        for c in Courier.query.order_by(Courier.id.desc()).all()
+    ]
+
+    return jsonify({
+        "config": cfg.to_dict(),
+        "totals": {
+            "orders_count": len(valid_orders),
+            "gross_sales": gross_sales,
+            "gross_delivery_fees": gross_delivery_fees,
+            "platform_earnings": platform_total,
+            "stores_net_earnings": stores_total,
+            "couriers_net_earnings": couriers_total,
+        },
+        "stores": stores_info,
+        "couriers": couriers_info,
+    })
+
+
+# ---------------------------------------------------------- estabelecimentos/produtos
+@app.get("/api/establishments")
+def list_establishments():
+    rows = (
+        Establishment.query.filter(Establishment.active.is_not(False))
+        .order_by(Establishment.id.desc())
+        .all()
+    )
+    include_priv = session.get("role") == "admin"
+    return jsonify([r.to_dict(include_private=include_priv) for r in rows])
+
+
+@app.post("/api/establishments")
+@role_required("admin")
+def create_establishment():
+    d = request.get_json(silent=True) or {}
+    store_name = clean(d.get("store_name") or d.get("name"))
+    fee = _num(d.get("default_delivery_fee") or d.get("delivery_fee"), 8.0)
+    payout = clean(d.get("payout_info") or d.get("pix_key"), 255)
+    if not store_name:
+        return jsonify({"error": "Informe o nome da estabelecimento."}), 400
+    if not 0 <= fee <= 100:
+        return jsonify({"error": "Taxa de entrega inválida."}), 400
+    est = Establishment(
+        store_name=store_name,
+        category=clean(d.get("category"), 80) or "Lanches & Refeições",
+        default_delivery_fee=fee,
+        estimated_time=clean(d.get("estimated_time"), 40) or "25-35 min",
+        payout_info=payout or None,
+        active=True,
+    )
+    pwd = None
+    if d.get("email"):
+        pwd, err = _set_store_access(est, d.get("email"), d.get("password"))
+        if err:
+            return jsonify({"error": err}), 400
+    db.session.add(est)
+    db.session.commit()
+    out = est.to_dict(include_private=True)
+    out["initial_password"] = pwd
+    return jsonify(out), 201
+
+
+@app.post("/api/establishments/<int:eid>/access")
+@role_required("admin")
+def store_access(eid):
+    est = db.get_or_404(Establishment, eid)
+    d = request.get_json(silent=True) or {}
+    if "payout_info" in d or "pix_key" in d:
+        est.payout_info = clean(d.get("payout_info") or d.get("pix_key"), 255) or None
+    pwd, err = _set_store_access(est, d.get("email") or est.email, d.get("password"))
+    if err:
+        return jsonify({"error": err}), 400
+    db.session.commit()
+    return jsonify({"initial_password": pwd, "email": est.email, "payout_info": est.payout_info or ""})
+
+
+@app.get("/api/products")
+def list_products():
+    rows = Product.query.order_by(Product.id.desc()).all()
+    return jsonify([r.to_dict() for r in rows])
+
+
+@app.post("/api/products")
+@role_required("admin")
+def create_product():
+    d = request.get_json(silent=True) or {}
+    est = db.session.get(Establishment, _int(d.get("establishment_id")))
+    if not est:
+        return jsonify({"error": "Escolha o estabelecimento."}), 400
+    prod, err = _new_product(est, d)
+    if err:
+        return jsonify({"error": err}), 400
+    return jsonify(prod.to_dict()), 201
+
+
+# ------------------------------------------------------------------- entregadores
+@app.get("/api/couriers")
+@role_required("admin", "courier")
+def list_couriers():
+    if session["role"] == "courier":
+        c = current_courier()
+        return jsonify([c.to_dict(include_private=True)] if c else [])
+    return jsonify([c.to_dict(include_private=True) for c in Courier.query.order_by(Courier.id.desc()).all()])
+
+
+@app.post("/api/couriers")
+@role_required("admin")
+def create_courier():
+    d = request.get_json(silent=True) or {}
+    full_name = clean(d.get("full_name") or d.get("name"))
+    phone = _digits(d.get("phone") or d.get("whatsapp"))
+    cpf = _digits(d.get("cpf"))
+    payout = clean(d.get("payout_info") or d.get("pix_key"), 255)
+    pwd = str(d.get("password") or "") or f"{secrets.randbelow(10**6):06d}"
+    if not full_name:
+        return jsonify({"error": "Informe o nome do entregador."}), 400
+    if len(phone) < 10:
+        return jsonify({"error": "Informe o telefone com DDD."}), 400
+    if cpf and len(cpf) != 11:
+        return jsonify({"error": "CPF inválido."}), 400
+    if len(pwd) < 6:
+        return jsonify({"error": "A senha precisa ter ao menos 6 caracteres."}), 400
+    if any(_digits(c.phone) == phone for c in Courier.query.all()):
+        return jsonify({"error": "Já existe entregador com este telefone."}), 409
+    c = Courier(
+        full_name=full_name,
+        phone=phone,
+        cpf=cpf or None,
+        vehicle=clean(d.get("vehicle"), 80) or "Moto",
+        plate=clean(d.get("plate"), 20).upper(),
+        payout_info=payout or None,
+        status=clean(d.get("status"), 40) or "Offline",
+        password_hash=generate_password_hash(pwd),
+        active=True,
+    )
+    db.session.add(c)
+    db.session.commit()
+    out = c.to_dict(include_private=True)
+    out["initial_password"] = pwd
+    return jsonify(out), 201
+
+
+@app.post("/api/couriers/<int:cid>/reset-password")
+@role_required("admin")
+def reset_courier_password(cid):
+    c = db.get_or_404(Courier, cid)
+    pwd = f"{secrets.randbelow(10**6):06d}"
+    c.password_hash = generate_password_hash(pwd)
+    db.session.commit()
+    return jsonify({"initial_password": pwd})
+
+
+@app.patch("/api/couriers/me/payout")
+@role_required("courier")
+def courier_update_payout():
+    c = current_courier()
+    if not c:
+        return jsonify({"error": "Acesso não autorizado."}), 401
+    d = request.get_json(silent=True) or {}
+    payout = clean(d.get("payout_info") or d.get("pix_key"), 255)
+    if not payout:
+        return jsonify({"error": "Informe os dados bancários ou chave Pix."}), 400
+    c.payout_info = payout
+    db.session.commit()
+    return jsonify({"ok": True, "payout_info": c.payout_info})
+
+
+# --------------------------------------------------------------------- pedidos
+@app.get("/api/orders")
+@role_required("admin", "courier")
+def list_orders():
+    if session["role"] == "admin":
+        rows = Order.query.order_by(Order.id.desc()).limit(500).all()
+        return jsonify([order_dict(o, "admin") for o in rows])
+    c = current_courier()
+    if not c:
+        return jsonify({"error": "Acesso não autorizado."}), 401
+    mine = (
+        Order.query.filter(Order.courier_id == c.id, Order.status != "Cancelado")
+        .order_by(Order.id.desc())
+        .limit(200)
+        .all()
+    )
+    open_ = (
+        Order.query.filter(
+            Order.courier_id.is_(None),
+            Order.status == "Aguardando entregador",
+            Order.offer_expires_at > datetime.utcnow(),
+            db.or_(Order.offered_to == c.id, Order.offered_to == 0),
+        )
+        .order_by(Order.id.desc())
+        .limit(50)
+        .all()
+    )
+    return jsonify(
+        [order_dict(o, "courier_mine") for o in mine] + [order_dict(o, "courier_open") for o in open_]
+    )
+
+
+@app.post("/api/orders")
+def create_order():
+    if too_many(f"order:{client_ip()}", 6, 900):
+        return jsonify({"error": "Muitos pedidos seguidos. Tente novamente em alguns minutos."}), 429
+    d = request.get_json(silent=True) or {}
+    name = clean(d.get("client_name"))
+    phone = _digits(d.get("client_phone"))
+    addr = clean(d.get("client_address"), 255)
+    pay = d.get("payment_method")
+    if not name or not 10 <= len(phone) <= 13 or len(addr) < 8:
+        return jsonify({"error": "Preencha nome, celular com DDD e endereço completo."}), 400
+    if pay not in PAYMENTS:
+        return jsonify({"error": "Forma de pagamento indisponível."}), 400
+
+    raw = d.get("items")
+    if not isinstance(raw, list) or not raw or len(raw) > 30:
+        return jsonify({"error": "Sacola vazia."}), 400
+    qty = {}
+    for it in raw:
+        if isinstance(it, dict):
+            pid, q = _int(it.get("id")), _int(it.get("qty"))
+            if pid and 1 <= q <= 20:
+                qty[pid] = qty.get(pid, 0) + q
+    prods = Product.query.filter(Product.id.in_(list(qty))).all() if qty else []
+    stores = {p.establishment_id for p in prods}
+    est = (
+        db.session.get(Establishment, next(iter(stores)))
+        if len(stores) == 1 and None not in stores
+        else None
+    )
+    if not qty or len(prods) != len(qty) or not est or est.active is False:
+        return jsonify({"error": "Itens inválidos. Atualize a página e monte a sacola de novo."}), 400
+
+    lines = [{"id": p.id, "name": p.name, "price": p.price, "qty": qty[p.id]} for p in prods]
+    items_total = round(sum(l["price"] * l["qty"] for l in lines), 2)
+    delivery_fee = round(est.default_delivery_fee or 0, 2)
+    splits = calculate_split_amounts(items_total, delivery_fee)
+    delivery_code = phone[-4:] if len(phone) >= 4 else f"{secrets.randbelow(10000):04d}"
+
+    order = Order(
+        order_code="tmp",
+        store_id=est.id,
+        store_name=est.store_name,
+        client_name=name,
+        client_phone=phone,
+        client_address=addr,
+        items_total=items_total,
+        delivery_fee=delivery_fee,
+        platform_fee=splits["platform_fee"],
+        store_net_earning=splits["store_net_earning"],
+        courier_net_earning=splits["courier_net_earning"],
+        status="Aguardando loja",
+        payment_method=pay,
+        payment_status="Pendente",
+        items_json=json.dumps(lines, ensure_ascii=False),
+        tracking_token=secrets.token_urlsafe(24),
+        delivery_code=delivery_code,
+    )
+    db.session.add(order)
+    db.session.flush()
+    order.order_code = f"RS-{order.id:03d}"
+    db.session.commit()
+
+    pix_info = None
+    if pay == "Pix":
+        pix_info = create_pix_charge_for_order(order, db, Establishment, Courier, get_platform_config)
+
+    out = order_dict(order, "customer")
+    out["tracking_token"] = order.tracking_token
+    out["store_payout_info"] = est.payout_info or ""
+    if pix_info:
+        out["pix"] = pix_info
+    return jsonify(out), 201
+
+
+@app.get("/api/orders/track")
+def track_orders():
+    tokens = [t for t in request.args.get("tokens", "").split(",") if t][:20]
+    rows = (
+        Order.query.filter(Order.tracking_token.in_(tokens)).order_by(Order.id.desc()).all()
+        if tokens
+        else []
+    )
+    return jsonify([order_dict(o, "customer") for o in rows])
+
+
+@app.patch("/api/orders/<int:order_id>")
+@role_required("admin", "courier")
+def update_order(order_id):
+    order = db.get_or_404(Order, order_id)
+    d = request.get_json(silent=True) or {}
+    status = clean(d.get("status"), 60)
+
+    if session["role"] == "admin":
+        if "courier_id" in d:
+            order.courier_id = _int(d["courier_id"]) or None
+        if "courier_accepted" in d:
+            order.courier_accepted = bool(d["courier_accepted"])
+        if "payment_status" in d:
+            order.payment_status = clean(d["payment_status"], 30) or order.payment_status
+        if status:
+            if status not in STATUSES:
+                return jsonify({"error": "Status inválido."}), 400
+            order.status = status
+            if status == "Entregue":
+                order.delivered_at = datetime.utcnow()
+        db.session.commit()
+        return jsonify(order_dict(order, "admin"))
+
+    c = current_courier()
+    if not c:
+        return jsonify({"error": "Acesso não autorizado."}), 401
+
+    if d.get("decline") is True:
+        if order.courier_id is None and order.offered_to == c.id:
+            order.offered_to = None
+            order.offer_expires_at = None
+            order.offer_note = f"{c.full_name} recusou"
+            db.session.commit()
+        return jsonify({"ok": True})
+
+    if d.get("courier_accepted") is True:
+        if order.courier_id == c.id:
+            return jsonify(order_dict(order, "courier_mine"))
+        n = (
+            Order.query.filter(
+                Order.id == order_id,
+                Order.courier_id.is_(None),
+                Order.status == "Aguardando entregador",
+                Order.offer_expires_at > datetime.utcnow(),
+                db.or_(Order.offered_to == c.id, Order.offered_to == 0),
+            )
+            .update(
+                {
+                    "courier_id": c.id,
+                    "courier_accepted": True,
+                    "status": "Aceito pelo entregador",
+                    "offered_to": None,
+                    "offer_expires_at": None,
+                    "offer_note": None,
+                }
+            )
+        )
+        db.session.commit()
+        if not n:
+            return jsonify({"error": "Esta corrida não está mais disponível para você."}), 409
+        db.session.refresh(order)
+        return jsonify(order_dict(order, "courier_mine"))
+
+    if order.courier_id != c.id:
+        return jsonify({"error": "Este pedido não é seu."}), 403
+
+    if status == "Em rota" and order.status in ("Aceito pelo entregador", "Em rota"):
+        order.status = "Em rota"
+    elif status == "Entregue":
+        if order.status != "Entregue":
+            if (order.delivery_attempts or 0) >= 5:
+                return jsonify({"error": "Código bloqueado por tentativas. Fale com o suporte."}), 429
+            if not (order.delivery_code and _same(_digits(d.get("delivery_code")), order.delivery_code)):
+                order.delivery_attempts = (order.delivery_attempts or 0) + 1
+                db.session.commit()
+                return jsonify({"error": "Código incorreto."}), 400
+            order.status = "Entregue"
+            order.delivered_at = datetime.utcnow()
+    else:
+        return jsonify({"error": "Ação não permitida."}), 400
+    db.session.commit()
+    return jsonify(order_dict(order, "courier_mine"))
+
+
+# ------------------------------------------------------------------------ loja
+@app.get("/api/store/profile")
+@role_required("store")
+def store_profile():
+    e = current_store()
+    if not e:
+        return jsonify({"error": "Acesso não autorizado."}), 401
+    return jsonify(e.to_dict(include_private=True))
+
+
+@app.patch("/api/store/profile")
+@role_required("store")
+def store_update_profile():
+    e = current_store()
+    if not e:
+        return jsonify({"error": "Acesso não autorizado."}), 401
+    d = request.get_json(silent=True) or {}
+    if "store_name" in d or "name" in d:
+        name = clean(d.get("store_name") or d.get("name"))
+        if not name:
+            return jsonify({"error": "Informe o nome da loja."}), 400
+        e.store_name = name
+    if "category" in d:
+        e.category = clean(d.get("category"), 80) or "Lanches & Refeições"
+    if "estimated_time" in d:
+        e.estimated_time = clean(d.get("estimated_time"), 40) or "25-35 min"
+    if "default_delivery_fee" in d or "delivery_fee" in d:
+        fee = _num(
+            d.get("default_delivery_fee") if "default_delivery_fee" in d else d.get("delivery_fee"),
+            -1,
+        )
+        if not 0 <= fee <= 100:
+            return jsonify({"error": "Taxa de entrega inválida."}), 400
+        e.default_delivery_fee = fee
+    if "payout_info" in d or "pix_key" in d:
+        e.payout_info = clean(d.get("payout_info") or d.get("pix_key"), 255) or None
+    pos = _coords(d)
+    if pos:
+        e.lat, e.lng = pos
+    db.session.commit()
+    return jsonify(e.to_dict(include_private=True))
+
+
+@app.patch("/api/store/payout")
+@role_required("store")
+def store_update_payout():
+    e = current_store()
+    if not e:
+        return jsonify({"error": "Acesso não autorizado."}), 401
+    d = request.get_json(silent=True) or {}
+    payout = clean(d.get("payout_info") or d.get("pix_key"), 255)
+    if not payout:
+        return jsonify({"error": "Informe os dados bancários ou chave Pix."}), 400
+    e.payout_info = payout
+    db.session.commit()
+    return jsonify({"ok": True, "payout_info": e.payout_info})
+
+
+@app.get("/api/store/orders")
+@role_required("store")
+def store_orders():
+    e = current_store()
+    if not e:
+        return jsonify({"error": "Acesso não autorizado."}), 401
+    rows = (
+        Order.query.filter(Order.store_id == e.id, Order.status != "Cancelado")
+        .order_by(Order.id.desc())
+        .limit(100)
+        .all()
+    )
+    ids = {i for o in rows for i in (o.courier_id, o.offered_to) if i}
+    names = {c.id: c.full_name for c in Courier.query.filter(Courier.id.in_(ids)).all()} if ids else {}
+    out = []
+    for o in rows:
+        d = order_dict(o, "store")
+        d["courier_name"] = names.get(o.courier_id)
+        d["offer_note"] = o.offer_note
+        if o.offered_to is not None and o.status == "Aguardando entregador" and o.courier_id is None:
+            left = int((o.offer_expires_at - datetime.utcnow()).total_seconds()) if o.offer_expires_at else 0
+            d["offer"] = {
+                "to": "todos os motoboys" if o.offered_to == 0 else names.get(o.offered_to, "motoboy"),
+                "seconds_left": max(0, left),
+            }
+        out.append(d)
+    net_total = round(sum(float(o.store_net_earning or 0.0) for o in rows), 2)
+    return jsonify({
+        "store": e.store_name,
+        "payout_info": e.payout_info or "",
+        "store_net_total": net_total,
+        "orders": out,
+    })
+
+
+@app.patch("/api/store/orders/<int:order_id>")
+@role_required("store")
+def store_update_order(order_id):
+    e = current_store()
+    if not e:
+        return jsonify({"error": "Acesso não autorizado."}), 401
+    o = db.get_or_404(Order, order_id)
+    if o.store_id != e.id:
+        return jsonify({"error": "Este pedido não é da sua loja."}), 403
+    d = request.get_json(silent=True) or {}
+    action = clean(d.get("action"), 20)
+    waiting = o.status in ("Aguardando loja", "Em preparo", "Aguardando entregador") and o.courier_id is None
+    if action == "preparing" and o.status == "Aguardando loja":
+        o.status = "Em preparo"
+    elif action == "dispatch" and waiting:
+        c = db.session.get(Courier, _int(d.get("courier_id")))
+        if not c or c.active is False or not _is_online(c):
+            return jsonify({"error": "Este motoboy não está online agora."}), 400
+        _offer(o, c.id, OFFER_SECONDS)
+    elif action == "broadcast" and waiting:
+        _offer(o, 0, BROADCAST_SECONDS)
+    elif action == "cancel" and waiting:
+        o.status = "Cancelado"
+    else:
+        return jsonify({"error": "Ação não permitida para este pedido."}), 400
+    db.session.commit()
+    return jsonify(order_dict(o, "store"))
+
+
+@app.get("/api/store/products")
+@role_required("store")
+def store_products():
+    e = current_store()
+    if not e:
+        return jsonify({"error": "Acesso não autorizado."}), 401
+    rows = Product.query.filter_by(establishment_id=e.id).order_by(Product.id.desc()).all()
+    return jsonify([p.to_dict() for p in rows])
+
+
+@app.post("/api/store/products")
+@role_required("store")
+def store_create_product():
+    e = current_store()
+    if not e:
+        return jsonify({"error": "Acesso não autorizado."}), 401
+    prod, err = _new_product(e, request.get_json(silent=True) or {})
+    if err:
+        return jsonify({"error": err}), 400
+    return jsonify(prod.to_dict()), 201
+
+
+@app.delete("/api/store/products/<int:pid>")
+@role_required("store")
+def store_delete_product(pid):
+    e = current_store()
+    if not e:
+        return jsonify({"error": "Acesso não autorizado."}), 401
+    p = db.get_or_404(Product, pid)
+    if p.establishment_id != e.id:
+        return jsonify({"error": "Este produto não é da sua loja."}), 403
+    db.session.delete(p)
+    db.session.commit()
+    return jsonify({"ok": True})
+
+
+@app.get("/api/store/couriers")
+@role_required("store")
+def store_couriers():
+    e = current_store()
+    if not e:
+        return jsonify({"error": "Acesso não autorizado."}), 401
+    busy = dict(
+        db.session.query(Order.courier_id, db.func.count(Order.id))
+        .filter(Order.status.in_(("Aceito pelo entregador", "Em rota")))
+        .group_by(Order.courier_id)
+        .all()
+    )
+    out = []
+    for c in Courier.query.filter(Courier.status == "Online").all():
+        if c.active is False or not _is_online(c):
+            continue
+        out.append({
+            "id": c.id,
+            "name": c.full_name,
+            "vehicle": c.vehicle,
+            "lat": round(c.lat, 3) if c.lat is not None else None,
+            "lng": round(c.lng, 3) if c.lng is not None else None,
+            "distance_km": _km(e.lat, e.lng, c.lat, c.lng),
+            "busy": busy.get(c.id, 0),
+        })
+    out.sort(key=lambda x: (x["distance_km"] is None, x["distance_km"] or 0))
+    return jsonify({"store": {"name": e.store_name, "lat": e.lat, "lng": e.lng}, "couriers": out})
+
+
+@app.post("/api/store/location")
+@role_required("store")
+def store_location():
+    e = current_store()
+    pos = _coords(request.get_json(silent=True) or {})
+    if not e or not pos:
+        return jsonify({"error": "Localização inválida."}), 400
+    e.lat, e.lng = pos
+    db.session.commit()
+    return jsonify({"ok": True})
+
+
+@app.post("/api/couriers/me/location")
+@role_required("courier")
+def courier_presence():
+    c = current_courier()
+    if not c:
+        return jsonify({"error": "Acesso não autorizado."}), 401
+    d = request.get_json(silent=True) or {}
+    if d.get("status") in ("Online", "Offline"):
+        c.status = d["status"]
+    pos = _coords(d)
+    if pos:
+        c.lat, c.lng = pos
+    c.last_seen = datetime.utcnow()
+    db.session.commit()
+    return jsonify({"ok": True})
+
+
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)))
+```[cite: 2, 3, 12]
+
+Basta substituir o conteúdo de `app.py` no repositório por este bloco, salvar e fazer o *deploy* no Render[cite: 2, 12]. Se quiser, depois ajustamos o template HTML correspondente que fica dentro de `templates/` no GitHub[cite: 12].
