@@ -221,7 +221,10 @@ def order_dict(o, view):
     if view in ("admin", "courier_mine", "customer", "store"):
         d["client_name"] = o.client_name
         d["payment_method"] = o.payment_method
-        d["items"] = json.loads(o.items_json or "[]")
+        try:
+            d["items"] = json.loads(o.items_json or "[]")
+        except Exception:
+            d["items"] = []
     if view == "store":
         d["store_net_earning"] = o.store_net_earning
     if view in ("admin", "courier_mine"):
@@ -912,99 +915,106 @@ def courier_update_payout():
 @app.get("/api/orders")
 @role_required("admin", "courier")
 def list_orders():
-    if session["role"] == "admin":
-        rows = Order.query.order_by(Order.id.desc()).limit(500).all()
-        return jsonify([order_dict(o, "admin") for o in rows])
-    c = current_courier()
-    if not c:
-        return jsonify({"error": "Acesso não autorizado."}), 401
-    mine = (
-        Order.query.filter(Order.courier_id == c.id, Order.status != "Cancelado")
-        .order_by(Order.id.desc())
-        .limit(200)
-        .all()
-    )
-    open_ = (
-        Order.query.filter(
-            Order.courier_id.is_(None),
-            Order.status == "Aguardando entregador",
-            Order.offer_expires_at > datetime.utcnow(),
-            db.or_(Order.offered_to == c.id, Order.offered_to == 0),
+    try:
+        if session["role"] == "admin":
+            rows = Order.query.order_by(Order.id.desc()).limit(500).all()
+            return jsonify([order_dict(o, "admin") for o in rows])
+        c = current_courier()
+        if not c:
+            return jsonify({"error": "Acesso não autorizado."}), 401
+        mine = (
+            Order.query.filter(Order.courier_id == c.id, Order.status != "Cancelado")
+            .order_by(Order.id.desc())
+            .limit(200)
+            .all()
         )
-        .order_by(Order.id.desc())
-        .limit(50)
-        .all()
-    )
-    return jsonify(
-        [order_dict(o, "courier_mine") for o in mine] + [order_dict(o, "courier_open") for o in open_]
-    )
+        open_ = (
+            Order.query.filter(
+                Order.courier_id.is_(None),
+                Order.status == "Aguardando entregador",
+                Order.offer_expires_at > datetime.utcnow(),
+                db.or_(Order.offered_to == c.id, Order.offered_to == 0),
+            )
+            .order_by(Order.id.desc())
+            .limit(50)
+            .all()
+        )
+        return jsonify(
+            [order_dict(o, "courier_mine") for o in mine] + [order_dict(o, "courier_open") for o in open_]
+        )
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({"error": f"Erro ao listar pedidos: {type(e).__name__}: {e}"}), 500
 
 
 @app.post("/api/orders")
 def create_order():
     if too_many(f"order:{client_ip()}", 6, 900):
         return jsonify({"error": "Muitos pedidos seguidos. Tente novamente em alguns minutos."}), 429
-    d = request.get_json(silent=True) or {}
-    name = clean(d.get("client_name"))
-    phone = _digits(d.get("client_phone"))
-    addr = clean(d.get("client_address"), 255)
-    pay = d.get("payment_method")
-    if not name or not 10 <= len(phone) <= 13 or len(addr) < 8:
-        return jsonify({"error": "Preencha nome, celular com DDD e endereço completo."}), 400
-    if pay not in PAYMENTS:
-        return jsonify({"error": "Forma de pagamento indisponível."}), 400
+    try:
+        d = request.get_json(silent=True) or {}
+        name = clean(d.get("client_name"))
+        phone = _digits(d.get("client_phone"))
+        addr = clean(d.get("client_address"), 255)
+        pay = d.get("payment_method")
+        if not name or not 10 <= len(phone) <= 13 or len(addr) < 8:
+            return jsonify({"error": "Preencha nome, celular com DDD e endereço completo."}), 400
+        if pay not in PAYMENTS:
+            return jsonify({"error": "Forma de pagamento indisponível."}), 400
 
-    raw = d.get("items")
-    if not isinstance(raw, list) or not raw or len(raw) > 30:
-        return jsonify({"error": "Sacola vazia."}), 400
-    qty = {}
-    for it in raw:
-        if isinstance(it, dict):
-            pid, q = _int(it.get("id")), _int(it.get("qty"))
-            if pid and 1 <= q <= 20:
-                qty[pid] = qty.get(pid, 0) + q
-    prods = Product.query.filter(Product.id.in_(list(qty))).all() if qty else []
-    stores = {p.establishment_id for p in prods}
-    est = (
-        db.session.get(Establishment, next(iter(stores)))
-        if len(stores) == 1 and None not in stores
-        else None
-    )
-    if not qty or len(prods) != len(qty) or not est or est.active is False:
-        return jsonify({"error": "Itens inválidos. Atualize a página e monte a sacola de novo."}), 400
+        raw = d.get("items")
+        if not isinstance(raw, list) or not raw or len(raw) > 30:
+            return jsonify({"error": "Sacola vazia."}), 400
+        qty = {}
+        for it in raw:
+            if isinstance(it, dict):
+                pid, q = _int(it.get("id")), _int(it.get("qty"))
+                if pid and 1 <= q <= 20:
+                    qty[pid] = qty.get(pid, 0) + q
+        prods = Product.query.filter(Product.id.in_(list(qty))).all() if qty else []
+        stores = {p.establishment_id for p in prods}
+        est = (
+            db.session.get(Establishment, next(iter(stores)))
+            if len(stores) == 1 and None not in stores
+            else None
+        )
+        if not qty or len(prods) != len(qty) or not est or est.active is False:
+            return jsonify({"error": "Itens inválidos. Atualize a página e monte a sacola de novo."}), 400
 
-    # preços, taxa e divisão vêm do banco, nunca do navegador
-    lines = [{"id": p.id, "name": p.name, "price": p.price, "qty": qty[p.id]} for p in prods]
-    items_total = round(sum(l["price"] * l["qty"] for l in lines), 2)
-    delivery_fee = round(est.default_delivery_fee or 0, 2)
-    splits = calculate_split_amounts(items_total, delivery_fee)
+        lines = [{"id": p.id, "name": p.name, "price": p.price, "qty": qty[p.id]} for p in prods]
+        items_total = round(sum(l["price"] * l["qty"] for l in lines), 2)
+        delivery_fee = round(est.default_delivery_fee or 0, 2)
+        splits = calculate_split_amounts(items_total, delivery_fee)
 
-    order = Order(
-        order_code="tmp",
-        store_id=est.id,
-        store_name=est.store_name,
-        client_name=name,
-        client_phone=phone,
-        client_address=addr,
-        items_total=items_total,
-        delivery_fee=delivery_fee,
-        platform_fee=splits["platform_fee"],
-        store_net_earning=splits["store_net_earning"],
-        courier_net_earning=splits["courier_net_earning"],
-        status="Aguardando loja",
-        payment_method=pay,
-        payment_status="Pendente",
-        items_json=json.dumps(lines, ensure_ascii=False),
-        tracking_token=secrets.token_urlsafe(24),
-        delivery_code=f"{secrets.randbelow(10000):04d}",
-    )
-    db.session.add(order)
-    db.session.flush()
-    order.order_code = f"RS-{order.id:03d}"
-    db.session.commit()
-    out = order_dict(order, "customer")
-    out["tracking_token"] = order.tracking_token
-    return jsonify(out), 201
+        order = Order(
+            order_code="tmp",
+            store_id=est.id,
+            store_name=est.store_name,
+            client_name=name,
+            client_phone=phone,
+            client_address=addr,
+            items_total=items_total,
+            delivery_fee=delivery_fee,
+            platform_fee=splits["platform_fee"],
+            store_net_earning=splits["store_net_earning"],
+            courier_net_earning=splits["courier_net_earning"],
+            status="Aguardando loja",
+            payment_method=pay,
+            payment_status="Pendente",
+            items_json=json.dumps(lines, ensure_ascii=False),
+            tracking_token=secrets.token_urlsafe(24),
+            delivery_code=f"{secrets.randbelow(10000):04d}",
+        )
+        db.session.add(order)
+        db.session.flush()
+        order.order_code = f"RS-{order.id:03d}"
+        db.session.commit()
+        out = order_dict(order, "customer")
+        out["tracking_token"] = order.tracking_token
+        return jsonify(out), 201
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({"error": f"Erro ao criar pedido: {type(e).__name__}: {e}"}), 500
 
 
 @app.get("/api/orders/track")
