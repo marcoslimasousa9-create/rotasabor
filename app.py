@@ -72,7 +72,7 @@ class PlatformConfig(db.Model):
             "store_fee_pct": round(float(self.store_fee_pct or 0.0), 2),
             "courier_fee_pct": round(float(self.courier_fee_pct or 0.0), 2),
             "payout_dest": self.payout_dest or "",
-            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+            "updated_at": self.updated_at.isoformat() if hasattr(self.updated_at, "isoformat") else (str(self.updated_at) if self.updated_at else None),
         }
 
 
@@ -217,7 +217,13 @@ def order_dict(o, view):
             "status",
         )
     }
-    d["created_at"] = o.created_at.isoformat() if o.created_at else None
+    if not o.created_at:
+        d["created_at"] = None
+    elif hasattr(o.created_at, "isoformat"):
+        d["created_at"] = o.created_at.isoformat()
+    else:
+        d["created_at"] = str(o.created_at)
+
     if view in ("admin", "courier_mine", "customer", "store"):
         d["client_name"] = o.client_name
         d["payment_method"] = o.payment_method
@@ -235,8 +241,10 @@ def order_dict(o, view):
         d["split_status"] = o.split_status
         d["external_payment_id"] = o.external_payment_id
     if view == "courier_open" and o.offer_expires_at:
-        d["offer_seconds_left"] = max(0, int((o.offer_expires_at - datetime.utcnow()).total_seconds()))
-        d["offer_key"] = o.offer_expires_at.isoformat()
+        exp = o.offer_expires_at if hasattr(o.offer_expires_at, "total_seconds") or hasattr(o.offer_expires_at, "timestamp") else None
+        if exp is not None:
+            d["offer_seconds_left"] = max(0, int((o.offer_expires_at - datetime.utcnow()).total_seconds()))
+            d["offer_key"] = o.offer_expires_at.isoformat()
     return d
 
 
@@ -346,6 +354,7 @@ def _is_online(c):
     return bool(
         c.status == "Online"
         and c.last_seen
+        and hasattr(c.last_seen, "total_seconds") is False
         and (datetime.utcnow() - c.last_seen).total_seconds() < 90
     )
 
@@ -1193,7 +1202,7 @@ def store_orders():
         d["courier_name"] = names.get(o.courier_id)
         d["offer_note"] = o.offer_note
         if o.offered_to is not None and o.status == "Aguardando entregador" and o.courier_id is None:
-            left = int((o.offer_expires_at - datetime.utcnow()).total_seconds()) if o.offer_expires_at else 0
+            left = int((o.offer_expires_at - datetime.utcnow()).total_seconds()) if hasattr(o.offer_expires_at, "timestamp") else 0
             d["offer"] = {
                 "to": "todos os motoboys" if o.offered_to == 0 else names.get(o.offered_to, "motoboy"),
                 "seconds_left": max(0, left),
