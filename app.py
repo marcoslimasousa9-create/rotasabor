@@ -1003,14 +1003,20 @@ def create_order():
     db.session.commit()
 
     pix_info = None
+    pix_error = None
     if pay == "Pix":
-        pix_info = create_pix_charge_for_order(order, db, Establishment, Courier, get_platform_config)
+        try:
+            pix_info = create_pix_charge_for_order(order, db, Establishment, Courier, get_platform_config)
+        except Exception as exc:
+            pix_error = str(exc)
 
     out = order_dict(order, "customer")
     out["tracking_token"] = order.tracking_token
     out["store_payout_info"] = est.payout_info or ""
     if pix_info:
         out["pix"] = pix_info
+    if pix_error:
+        out["pix_error"] = pix_error
     return jsonify(out), 201
 
 
