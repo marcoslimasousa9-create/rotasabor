@@ -46,7 +46,7 @@ app.config.update(
 
 db = SQLAlchemy(app)
 
-PAYMENTS = {"Dinheiro", "Cartão na entrega"}
+PAYMENTS = {"Dinheiro", "Cartão na entrega", "Pix"}
 STATUSES = {
     "Aguardando loja",
     "Em preparo",
@@ -72,7 +72,11 @@ class PlatformConfig(db.Model):
             "store_fee_pct": round(float(self.store_fee_pct or 0.0), 2),
             "courier_fee_pct": round(float(self.courier_fee_pct or 0.0), 2),
             "payout_dest": self.payout_dest or "",
-            "updated_at": self.updated_at.isoformat() if hasattr(self.updated_at, "isoformat") else (str(self.updated_at) if self.updated_at else None),
+            "updated_at": (
+                self.updated_at.isoformat()
+                if hasattr(self.updated_at, "isoformat")
+                else (str(self.updated_at) if self.updated_at else None)
+            ),
         }
 
 
@@ -244,7 +248,11 @@ def order_dict(o, view):
         d["external_payment_id"] = o.external_payment_id
     if view == "courier_open" and o.offer_expires_at:
         d["offer_seconds_left"] = max(0, int((o.offer_expires_at - datetime.utcnow()).total_seconds()))
-        d["offer_key"] = o.offer_expires_at.isoformat() if hasattr(o.offer_expires_at, "isoformat") else str(o.offer_expires_at)
+        d["offer_key"] = (
+            o.offer_expires_at.isoformat()
+            if hasattr(o.offer_expires_at, "isoformat")
+            else str(o.offer_expires_at)
+        )
     return d
 
 
