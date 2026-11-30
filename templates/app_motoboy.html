@@ -1,499 +1,242 @@
-<!DOCTYPE html>
-<html lang="pt-BR">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>RotaSabor — Entregador</title>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
-  <style>
-    * { box-sizing: border-box; }
-    html, body {
-      margin: 0;
-      padding: 0;
-      height: 100%;
-      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-      background: #0b1120;
-      color: #f8fafc;
-    }
-    #map {
-      position: fixed;
-      inset: 0;
-      z-index: 1;
-      background: #111827;
-    }
-    .topbar {
-      position: fixed;
-      top: 12px;
-      left: 12px;
-      right: 12px;
-      z-index: 10;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-      pointer-events: none;
-    }
-    .topbar > * { pointer-events: auto; }
-    .badge {
-      background: rgba(17, 24, 39, 0.94);
-      border: 1px solid #334155;
-      border-radius: 12px;
-      padding: 8px 14px;
-      font-weight: 700;
-      font-size: 14px;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-    .menu-btn {
-      width: 42px;
-      height: 42px;
-      border-radius: 12px;
-      border: 1px solid #334155;
-      background: rgba(17, 24, 39, 0.94);
-      color: #f8fafc;
-      font-size: 20px;
-      font-weight: 700;
-      cursor: pointer;
-    }
-    .drawer {
-      position: fixed;
-      top: 64px;
-      left: 12px;
-      z-index: 20;
-      width: 280px;
-      max-width: calc(100vw - 24px);
-      background: #111827;
-      border: 1px solid #334155;
-      border-radius: 14px;
-      padding: 14px;
-      display: none;
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
-    }
-    .drawer.open { display: block; }
-    .drawer h3 { margin: 0 0 10px; font-size: 15px; }
-    .drawer input {
-      width: 100%;
-      padding: 9px 10px;
-      border-radius: 8px;
-      border: 1px solid #334155;
-      background: #0f172a;
-      color: #f8fafc;
-      margin-bottom: 8px;
-      font-size: 13px;
-    }
-    .drawer button, .drawer a {
-      display: block;
-      width: 100%;
-      text-align: center;
-      padding: 9px 12px;
-      border-radius: 8px;
-      border: 1px solid #334155;
-      background: #1e293b;
-      color: #f8fafc;
-      font-weight: 600;
-      font-size: 13px;
-      text-decoration: none;
-      cursor: pointer;
-      margin-top: 6px;
-    }
-    .drawer button.danger { background: #b91c1c; border-color: #b91c1c; }
-    .drawer button.primary { background: #16a34a; border-color: #16a34a; }
-    .offers-box {
-      position: fixed;
-      top: 68px;
-      left: 12px;
-      right: 12px;
-      z-index: 15;
-      max-width: 520px;
-      margin: 0 auto;
-    }
-    .offer-card {
-      background: #111827;
-      border: 1px solid #f59e0b;
-      border-radius: 14px;
-      padding: 14px;
-      margin-bottom: 10px;
-      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
-    }
-    .bottom-sheet {
-      position: fixed;
-      left: 12px;
-      right: 12px;
-      bottom: 12px;
-      z-index: 12;
-      max-width: 540px;
-      margin: 0 auto;
-      background: rgba(17, 24, 39, 0.97);
-      border: 1px solid #334155;
-      border-radius: 18px;
-      padding: 16px;
-      box-shadow: 0 -6px 28px rgba(0, 0, 0, 0.5);
-    }
-    .stats {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-      margin-bottom: 12px;
-    }
-    .stat {
-      background: #0f172a;
-      border: 1px solid #1f2937;
-      border-radius: 12px;
-      padding: 10px 12px;
-    }
-    .stat-val { font-size: 18px; font-weight: 800; color: #f8fafc; }
-    .stat-lbl { font-size: 12px; color: #94a3b8; margin-top: 2px; }
-    .promo {
-      background: #0f172a;
-      border: 1px solid #1f2937;
-      border-radius: 12px;
-      padding: 10px 12px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 13px;
-      margin-bottom: 12px;
-    }
-    .online-btn {
-      width: 100%;
-      padding: 14px;
-      border-radius: 12px;
-      border: 0;
-      font-size: 16px;
-      font-weight: 800;
-      cursor: pointer;
-    }
-    .online-btn.go-online { background: #facc15; color: #0f172a; }
-    .online-btn.go-offline { background: #ef4444; color: #ffffff; }
-    .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
-    .btn-sm {
-      padding: 8px 12px;
-      border-radius: 8px;
-      border: 1px solid #334155;
-      background: #1e293b;
-      color: #f8fafc;
-      font-weight: 600;
-      font-size: 13px;
-      cursor: pointer;
-    }
-    .btn-green { background: #16a34a; border-color: #16a34a; color: #fff; }
-    .btn-red { background: #dc2626; border-color: #dc2626; color: #fff; }
-    .muted { color: #94a3b8; font-size: 13px; }
-    .ok { color: #4ade80; font-size: 12px; margin-top: 6px; }
-  </style>
-</head>
-<body>
-  <div id="map"></div>
-
-  <div class="topbar">
-    <button id="menuBtn" class="menu-btn" type="button" aria-label="Menu">☰</button>
-    <div id="statusBadge" class="badge">RS • Offline</div>
-    <div id="balanceBadge" class="badge">R$ 0,00</div>
+<!-- Exemplo de controles para colocar perto do cartão do pedido em rota -->
+<div id="navHud" style="display:none; margin:10px 0; padding:10px; border-radius:12px; background:#0f172a; color:#fff; border:1px solid #1e293b;">
+  <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+    <div>
+      <strong id="navStatusLabel">GPS ativo</strong>
+      <div id="navMetricsLabel" style="font-size:13px; color:#94a3b8;">Aguardando sinal de localização...</div>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <button type="button" id="btnToggleFollow" style="padding:8px 12px; border-radius:8px; border:none; font-weight:700; cursor:pointer; background:#22c55e; color:#052e16;">
+        Seguir GPS: ON
+      </button>
+      <a id="btnExternalMaps" href="#" target="_blank" rel="noopener noreferrer" style="padding:8px 12px; border-radius:8px; text-decoration:none; font-weight:700; background:#1d4ed8; color:#fff;">
+        Abrir Maps/Waze
+      </a>
+    </div>
   </div>
+</div>
 
-  <aside id="drawer" class="drawer">
-    <h3 id="courierName">Entregador</h3>
-    <div id="courierMeta" class="muted" style="margin-bottom:10px;">Carregando perfil...</div>
+<script>
+(function () {
+  const RotaNav = {
+    map: null,
+    courierMarker: null,
+    destMarker: null,
+    routeLine: null,
+    watchId: null,
+    followGps: true,
+    courierPos: null,
+    destPos: null,
+    lastRouteFetch: 0,
+    activeOrderId: null,
 
-    <label class="muted" for="payoutInput">Chave Pix / Recebimento</label>
-    <input id="payoutInput" type="text" placeholder="Ex.: pix@motoboy.com ou CPF" />
-    <button id="savePayoutBtn" class="primary" type="button">Salvar Pix de recebimento</button>
-    <div id="payoutMsg"></div>
+    initMap(defaultLat = -21.137, defaultLng = -48.973) {
+      if (this.map || typeof L === "undefined") return;
+      const mapEl = document.getElementById("map");
+      if (!mapEl) return;
 
-    <a href="/cliente" target="_blank">Abrir App Cliente</a>
-    <button id="logoutBtn" class="danger" type="button">Sair da conta</button>
-  </aside>
-
-  <div id="offersBox" class="offers-box"></div>
-
-  <section class="bottom-sheet">
-    <div id="activeOrderBox"></div>
-    <div class="stats">
-      <div class="stat">
-        <div id="todayEarnings" class="stat-val">R$ 0,00</div>
-        <div class="stat-lbl">Ganhos hoje</div>
-      </div>
-      <div class="stat">
-        <div id="todayDeliveries" class="stat-val">0</div>
-        <div class="stat-lbl">Pedidos hoje</div>
-      </div>
-    </div>
-    <div class="promo">
-      <span>Promoção & extras por entrega</span>
-      <strong id="promoVal" style="color:#22c55e;">+R$ 0,00</strong>
-    </div>
-    <button id="toggleOnlineBtn" class="online-btn go-online" type="button">Ficar online</button>
-  </section>
-
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-  <script>
-    const fmtBRL = (v) => "R$ " + Number(v || 0).toFixed(2).replace(".", ",");
-    let isOnline = false;
-    let map, marker, heartbeatTimer, pollTimer;
-    let currentLat = -21.1378;
-    let currentLng = -48.9726;
-
-    function initMap(lat, lng) {
-      if (map) {
-        map.setView([lat, lng], 15);
-        if (marker) marker.setLatLng([lat, lng]);
-        return;
-      }
-      map = L.map("map", { zoomControl: false }).setView([lat, lng], 15);
-      L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", {
-        attribution: "Tiles © Esri — Source: Esri, USGS, NOAA",
+      this.map = L.map("map", { zoomControl: true }).setView([defaultLat, defaultLng], 15);
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
         maxZoom: 19,
-      }).addTo(map);
-      marker = L.circleMarker([lat, lng], {
-        radius: 9,
+        attribution: "© OpenStreetMap"
+      }).addTo(this.map);
+
+      this.courierMarker = L.circleMarker([defaultLat, defaultLng], {
+        radius: 10,
         color: "#ffffff",
         weight: 3,
-        fillColor: "#2563eb",
-        fillOpacity: 1,
-      }).addTo(map);
-    }
+        fillColor: "#0096ff",
+        fillOpacity: 1
+      }).addTo(this.map).bindTooltip("Você (Moto)", { permanent: false });
 
-    async function api(url, opts = {}) {
-      const res = await fetch(url, {
-        headers: { "Content-Type": "application/json" },
-        ...opts,
-      });
-      if (res.status === 401) {
-        window.location.href = "/login";
-        return null;
-      }
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || "Erro na requisição.");
-      return data;
-    }
-
-    function setOnlineUI(online) {
-      isOnline = online;
-      const badge = document.getElementById("statusBadge");
-      const btn = document.getElementById("toggleOnlineBtn");
-      if (online) {
-        badge.textContent = "RS • Online";
-        badge.style.borderColor = "#22c55e";
-        badge.style.color = "#4ade80";
-        btn.textContent = "Ficar offline";
-        btn.className = "online-btn go-offline";
-      } else {
-        badge.textContent = "RS • Offline";
-        badge.style.borderColor = "#334155";
-        badge.style.color = "#f8fafc";
-        btn.textContent = "Ficar online";
-        btn.className = "online-btn go-online";
-      }
-    }
-
-    async function sendPresence(statusOverride = null) {
-      const payload = {};
-      if (statusOverride) payload.status = statusOverride;
-      if (typeof currentLat === "number" && typeof currentLng === "number") {
-        payload.lat = currentLat;
-        payload.lng = currentLng;
-      }
-      await api("/api/couriers/me/location", {
-        method: "POST",
-        body: JSON.stringify(payload),
-      });
-    }
-
-    function requestGeo() {
-      if (!navigator.geolocation) return;
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          currentLat = pos.coords.latitude;
-          currentLng = pos.coords.longitude;
-          initMap(currentLat, currentLng);
-          if (isOnline) sendPresence("Online").catch(() => {});
-        },
-        () => {},
-        { enableHighAccuracy: true, timeout: 8000 }
-      );
-    }
-
-    async function loadProfileAndOrders() {
-      try {
-        const [couriers, orders] = await Promise.all([
-          api("/api/couriers"),
-          api("/api/orders"),
-        ]);
-        if (!couriers || !orders) return;
-
-        const me = couriers[0];
-        if (me) {
-          document.getElementById("courierName").textContent = me.full_name;
-          document.getElementById("courierMeta").textContent = `${me.vehicle || "Moto"} • ${me.phone}`;
-          if (!document.getElementById("payoutInput").value) {
-            document.getElementById("payoutInput").value = me.payout_info || "";
-          }
-          if (me.lat && me.lng) {
-            currentLat = me.lat;
-            currentLng = me.lng;
-          }
-          setOnlineUI(me.status === "Online");
+      this.map.on("dragstart", () => {
+        if (this.followGps) {
+          this.followGps = false;
+          this.updateFollowButton();
         }
-        initMap(currentLat, currentLng);
+      });
 
-        const todayStr = new Date().toISOString().slice(0, 10);
-        const mineOrders = orders.filter((o) => o.courier_id != null);
-        const deliveredToday = mineOrders.filter(
-          (o) => o.status === "Entregue" && String(o.created_at || "").slice(0, 10) === todayStr
-        );
-        const earningsToday = deliveredToday.reduce(
-          (acc, o) => acc + Number(o.courier_net_earning || o.delivery_fee || 0),
-          0
-        );
-        document.getElementById("todayEarnings").textContent = fmtBRL(earningsToday);
-        document.getElementById("balanceBadge").textContent = fmtBRL(earningsToday);
-        document.getElementById("todayDeliveries").textContent = String(deliveredToday.length);
+      const btnFollow = document.getElementById("btnToggleFollow");
+      if (btnFollow) {
+        btnFollow.addEventListener("click", () => {
+          this.followGps = !this.followGps;
+          this.updateFollowButton();
+          if (this.followGps && this.courierPos) {
+            this.map.setView([this.courierPos.lat, this.courierPos.lng], Math.max(this.map.getZoom(), 16), { animate: true });
+          }
+        });
+      }
+    },
 
-        const openOffers = orders.filter((o) => o.courier_id == null && o.status === "Aguardando entregador");
-        renderOffers(openOffers);
+    updateFollowButton() {
+      const btn = document.getElementById("btnToggleFollow");
+      if (!btn) return;
+      btn.textContent = this.followGps ? "Seguir GPS: ON" : "Seguir GPS: OFF";
+      btn.style.background = this.followGps ? "#22c55e" : "#475569";
+      btn.style.color = this.followGps ? "#052e16" : "#f8fafc";
+    },
 
-        const active = mineOrders.find((o) => o.status !== "Entregue" && o.status !== "Cancelado");
-        renderActiveOrder(active);
-      } catch (_) {}
-    }
+    distanceKm(lat1, lon1, lat2, lon2) {
+      const R = 6371;
+      const toRad = (v) => (v * Math.PI) / 180;
+      const dLat = toRad(lat2 - lat1);
+      const dLon = toRad(lon2 - lon1);
+      const a =
+        Math.sin(dLat / 2) ** 2 +
+        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    },
 
-    function renderOffers(offers) {
-      const box = document.getElementById("offersBox");
-      if (!offers.length) {
-        box.innerHTML = "";
+    async geocodeAddress(address) {
+      if (!address) return null;
+      const query = address.toLowerCase().includes("catanduva") ? address : `${address}, Catanduva, SP, Brasil`;
+      const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(query)}`;
+      const res = await fetch(url, { headers: { "Accept": "application/json" } });
+      if (!res.ok) return null;
+      const data = await res.json();
+      if (!Array.isArray(data) || !data.length) return null;
+      return { lat: parseFloat(data[0].lat), lng: parseFloat(data[0].lon) };
+    },
+
+    async drawRoute(force = false) {
+      if (!this.map || !this.courierPos || !this.destPos) return;
+      const now = Date.now();
+      if (!force && now - this.lastRouteFetch < 12000) return;
+      this.lastRouteFetch = now;
+
+      const { lat: oLat, lng: oLng } = this.courierPos;
+      const { lat: dLat, lng: dLng } = this.destPos;
+
+      const extLink = document.getElementById("btnExternalMaps");
+      if (extLink) {
+        extLink.href = `https://www.google.com/maps/dir/?api=1&origin=${oLat},${oLng}&destination=${dLat},${dLng}&travelmode=driving`;
+      }
+
+      let coords = [[oLat, oLng], [dLat, dLng]];
+      let distKm = this.distanceKm(oLat, oLng, dLat, dLng);
+      let etaMin = Math.max(1, Math.round((distKm / 28) * 60));
+
+      try {
+        const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${oLng},${oLat};${dLng},${dLat}?overview=full&geometries=geojson`;
+        const res = await fetch(osrmUrl);
+        if (res.ok) {
+          const json = await res.json();
+          const route = json.routes && json.routes[0];
+          if (route && route.geometry && Array.isArray(route.geometry.coordinates)) {
+            coords = route.geometry.coordinates.map(([lng, lat]) => [lat, lng]);
+            distKm = route.distance / 1000;
+            etaMin = Math.max(1, Math.round(route.duration / 60));
+          }
+        }
+      } catch (_) {
+        // Mantém linha reta de contingência caso a rota externa falhe
+      }
+
+      if (this.routeLine) {
+        this.map.removeLayer(this.routeLine);
+      }
+      this.routeLine = L.polyline(coords, {
+        color: "#0096ff",
+        weight: 5,
+        opacity: 0.9
+      }).addTo(this.map);
+
+      const metricsEl = document.getElementById("navMetricsLabel");
+      if (metricsEl) {
+        metricsEl.textContent = `Distância: ${distKm.toFixed(1)} km • Estimativa: ~${etaMin} min`;
+      }
+    },
+
+    startGpsWatch() {
+      if (!("geolocation" in navigator) || this.watchId !== null) return;
+      const statusEl = document.getElementById("navStatusLabel");
+
+      this.watchId = navigator.geolocation.watchPosition(
+        (pos) => {
+          const lat = pos.coords.latitude;
+          const lng = pos.coords.longitude;
+          const speedKmh = pos.coords.speed ? Math.round(pos.coords.speed * 3.6) : null;
+          this.courierPos = { lat, lng };
+
+          this.initMap(lat, lng);
+          if (this.courierMarker) {
+            this.courierMarker.setLatLng([lat, lng]);
+          }
+          if (this.followGps && this.map) {
+            this.map.setView([lat, lng], Math.max(this.map.getZoom(), 16), { animate: true });
+          }
+          if (statusEl) {
+            statusEl.textContent = speedKmh !== null ? `GPS em tempo real (${speedKmh} km/h)` : "GPS em tempo real";
+          }
+
+          // Envia localização atual para o backend se a rota existir
+          fetch("/api/couriers/me/location", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ lat, lng, status: "Online" })
+          }).catch(() => {});
+
+          this.drawRoute(false);
+        },
+        (err) => {
+          if (statusEl) {
+            statusEl.textContent = `GPS indisponível (${err.message || "verifique permissão"})`;
+          }
+        },
+        {
+          enableHighAccuracy: true,
+          maximumAge: 2000,
+          timeout: 10000
+        }
+      );
+    },
+
+    stopGpsWatch() {
+      if (this.watchId !== null && "geolocation" in navigator) {
+        navigator.geolocation.clearWatch(this.watchId);
+        this.watchId = null;
+      }
+    },
+
+    async enterLiveNavigation(order) {
+      this.initMap();
+      const hud = document.getElementById("navHud");
+      if (!order || order.status !== "Em rota") {
+        this.activeOrderId = null;
+        if (hud) hud.style.display = "none";
+        if (this.routeLine && this.map) {
+          this.map.removeLayer(this.routeLine);
+          this.routeLine = null;
+        }
         return;
       }
-      box.innerHTML = offers.map((o) => `
-        <div class="offer-card">
-          <div style="display:flex;justify-content:space-between;align-items:center;">
-            <strong>Nova corrida • ${o.store_name}</strong>
-            <span style="color:#22c55e;font-weight:800;">${fmtBRL(o.courier_net_earning || o.delivery_fee)}</span>
-          </div>
-          <div class="muted" style="margin:6px 0;">Entrega: ${o.client_address}</div>
-          <div class="row">
-            <button class="btn-sm btn-green" type="button" onclick="acceptOrder(${o.id})">Aceitar corrida</button>
-            <button class="btn-sm btn-red" type="button" onclick="declineOrder(${o.id})">Recusar</button>
-          </div>
-        </div>
-      `).join("");
-    }
 
-    function renderActiveOrder(order) {
-      const box = document.getElementById("activeOrderBox");
-      if (!order) {
-        box.innerHTML = "";
-        return;
-      }
-      box.innerHTML = `
-        <div style="background:#0f172a;border:1px solid #334155;border-radius:12px;padding:12px;margin-bottom:12px;">
-          <div style="display:flex;justify-content:space-between;">
-            <strong>${order.order_code} — ${order.store_name}</strong>
-            <span style="color:#38bdf8;font-weight:700;">${order.status}</span>
-          </div>
-          <div class="muted" style="margin:6px 0;">Cliente: ${order.client_name} • ${order.client_address}</div>
-          <div class="muted">Ganho líquido: <strong>${fmtBRL(order.courier_net_earning || order.delivery_fee)}</strong></div>
-          <div class="row">
-            ${order.status === "Aceito pelo entregador" ? `<button class="btn-sm btn-green" type="button" onclick="setStatus(${order.id}, 'Em rota')">Iniciar rota</button>` : ""}
-            ${order.status !== "Entregue" ? `<button class="btn-sm btn-green" type="button" onclick="finishOrder(${order.id})">Confirmar entrega (código)</button>` : ""}
-          </div>
-        </div>
-      `;
-    }
+      this.activeOrderId = order.id;
+      this.followGps = true;
+      this.updateFollowButton();
+      if (hud) hud.style.display = "block";
 
-    async function acceptOrder(id) {
-      try {
-        await api(`/api/orders/${id}`, {
-          method: "PATCH",
-          body: JSON.stringify({ courier_accepted: true }),
-        });
-        loadProfileAndOrders();
-      } catch (err) {
-        alert(err.message);
+      this.startGpsWatch();
+
+      const dest = await this.geocodeAddress(order.client_address);
+      if (dest && this.map) {
+        this.destPos = dest;
+        if (this.destMarker) {
+          this.map.removeLayer(this.destMarker);
+        }
+        this.destMarker = L.circleMarker([dest.lat, dest.lng], {
+          radius: 10,
+          color: "#ffffff",
+          weight: 3,
+          fillColor: "#ef4444",
+          fillOpacity: 1
+        }).addTo(this.map).bindPopup(`<strong>${order.order_code || "Pedido"}</strong><br>${order.client_address || ""}`);
+
+        await this.drawRoute(true);
       }
     }
+  };
 
-    async function declineOrder(id) {
-      try {
-        await api(`/api/orders/${id}`, {
-          method: "PATCH",
-          body: JSON.stringify({ decline: true }),
-        });
-        loadProfileAndOrders();
-      } catch (_) {}
-    }
-
-    async function setStatus(id, status) {
-      try {
-        await api(`/api/orders/${id}`, {
-          method: "PATCH",
-          body: JSON.stringify({ status }),
-        });
-        loadProfileAndOrders();
-      } catch (err) {
-        alert(err.message);
-      }
-    }
-
-    async function finishOrder(id) {
-      const code = prompt("Digite o código de 4 dígitos informado pelo cliente:");
-      if (!code) return;
-      try {
-        await api(`/api/orders/${id}`, {
-          method: "PATCH",
-          body: JSON.stringify({ status: "Entregue", delivery_code: code.trim() }),
-        });
-        loadProfileAndOrders();
-      } catch (err) {
-        alert(err.message);
-      }
-    }
-
-    document.getElementById("toggleOnlineBtn").addEventListener("click", async () => {
-      const nextStatus = isOnline ? "Offline" : "Online";
-      try {
-        await sendPresence(nextStatus);
-        setOnlineUI(nextStatus === "Online");
-        if (nextStatus === "Online") requestGeo();
-        loadProfileAndOrders();
-      } catch (err) {
-        alert(err.message);
-      }
-    });
-
-    document.getElementById("savePayoutBtn").addEventListener("click", async () => {
-      const val = document.getElementById("payoutInput").value.trim();
-      const msg = document.getElementById("payoutMsg");
-      try {
-        await api("/api/couriers/me/payout", {
-          method: "PATCH",
-          body: JSON.stringify({ payout_info: val }),
-        });
-        msg.className = "ok";
-        msg.textContent = "Chave Pix / recebimento salvo.";
-      } catch (err) {
-        msg.className = "muted";
-        msg.textContent = err.message;
-      }
-    });
-
-    document.getElementById("menuBtn").addEventListener("click", () => {
-      document.getElementById("drawer").classList.toggle("open");
-    });
-
-    document.getElementById("logoutBtn").addEventListener("click", async () => {
-      await fetch("/api/logout", { method: "POST" });
-      window.location.href = "/login";
-    });
-
-    initMap(currentLat, currentLng);
-    requestGeo();
-    loadProfileAndOrders();
-
-    heartbeatTimer = setInterval(() => {
-      if (isOnline) sendPresence("Online").catch(() => {});
-    }, 25000);
-    pollTimer = setInterval(loadProfileAndOrders, 8000);
-  </script>
-</body>
-</html>
+  window.RotaNav = RotaNav;
+})();
+</script>
