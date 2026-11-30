@@ -72,7 +72,7 @@ class PlatformConfig(db.Model):
             "store_fee_pct": round(float(self.store_fee_pct or 0.0), 2),
             "courier_fee_pct": round(float(self.courier_fee_pct or 0.0), 2),
             "payout_dest": self.payout_dest or "",
-            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+            "updated_at": self.updated_at.isoformat() if hasattr(self.updated_at, "isoformat") else (str(self.updated_at) if self.updated_at else None),
         }
 
 
@@ -217,7 +217,12 @@ def order_dict(o, view):
             "status",
         )
     }
-    d["created_at"] = o.created_at.isoformat() if o.created_at else None
+    if hasattr(o.created_at, "isoformat"):
+        d["created_at"] = o.created_at.isoformat()
+    elif o.created_at:
+        d["created_at"] = str(o.created_at)
+    else:
+        d["created_at"] = None
     if view in ("admin", "courier_mine", "customer", "store"):
         d["client_name"] = o.client_name
         d["payment_method"] = o.payment_method
@@ -239,7 +244,7 @@ def order_dict(o, view):
         d["external_payment_id"] = o.external_payment_id
     if view == "courier_open" and o.offer_expires_at:
         d["offer_seconds_left"] = max(0, int((o.offer_expires_at - datetime.utcnow()).total_seconds()))
-        d["offer_key"] = o.offer_expires_at.isoformat()
+        d["offer_key"] = o.offer_expires_at.isoformat() if hasattr(o.offer_expires_at, "isoformat") else str(o.offer_expires_at)
     return d
 
 
