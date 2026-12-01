@@ -129,7 +129,7 @@
 
   <script>
     const brl = (n) => Number(n || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-    const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&", "<": "<", ">": ">", '"': """, "'": "'" }[c]));
+    const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     const safeSrc = (u) => {
       const s = String(u || "").trim();
       if (s.startsWith("data:image/")) return s;
@@ -287,7 +287,7 @@
 
       document.getElementById("dispatchList").innerHTML = data.couriers.map((c) => `
         <div class="row" style="padding:10px 0;border-bottom:1px solid #1f2937;">
-          <div><strong>${esc(c.name)}</strong> <span class="muted">• ${esc(c.vehicle || "Moto")}${c.distance_km != null ? " • " + c.distance_km + " km" : ""}${c.busy ? " • em entrega" : ""}</span></div>
+          <div><strong>${esc(c.name)}</strong> <span class="muted">• ${esc(c.vehicle || "Moto")}${c.distance_km != null ? ` • ${c.distance_km} km` : ""}${c.busy ? " • em entrega" : ""}</span></div>
           <button class="btn btn-green" type="button" data-call="${c.id}">Chamar</button>
         </div>
       `).join("");
