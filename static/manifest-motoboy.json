@@ -1,6 +1,6 @@
 {
   "name": "RotaSabor — Entregador",
-  "short_name": "RotaSabor Moto",
+  "short_name": "RS Entregador",
   "start_url": "/motoboy/entrar",
   "scope": "/",
   "display": "standalone",
