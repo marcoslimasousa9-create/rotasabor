@@ -21,14 +21,13 @@ app = Flask(__name__)
 # ---------------------------------------------------------------- configuração
 database_url = os.environ.get("DATABASE_URL", "sqlite:///rotasabor.db")
 for _prefix in ("postgres://", "postgresql://"):
-    if database_url.startswith(_prefix):  # driver psycopg (v3) do requirements.txt
+    if database_url.startswith(_prefix):
         database_url = "postgresql+psycopg://" + database_url[len(_prefix):]
         break
 
 ADMIN_USER = os.environ.get("ADMIN_USER", "admin")
 ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "")
 
-# Regras de comissão/taxa da plataforma e destino automático do recebedor admin
 PLATFORM_STORE_FEE_PCT = float(os.environ.get("PLATFORM_STORE_FEE_PCT", "10.0"))
 PLATFORM_COURIER_FEE_PCT = float(os.environ.get("PLATFORM_COURIER_FEE_PCT", "15.0"))
 PLATFORM_PAYOUT_DEST = os.environ.get("PLATFORM_PAYOUT_DEST", "")
@@ -222,7 +221,6 @@ class Order(db.Model):
 
 
 def order_dict(o, view):
-    """Cada perfil enxerga só o que precisa (view: admin | courier_open | courier_mine | customer | store)."""
     d = {
         k: getattr(o, k)
         for k in (
@@ -256,7 +254,7 @@ def order_dict(o, view):
     if view in ("admin", "courier_mine"):
         d["client_phone"] = o.client_phone
     if view in ("admin", "customer"):
-        d["delivery_code"] = o.delivery_code  # o entregador NUNCA recebe o código
+        d["delivery_code"] = o.delivery_code
     if view == "admin":
         d["platform_fee"] = o.platform_fee
         d["store_net_earning"] = o.store_net_earning
@@ -296,7 +294,6 @@ def _num(v, default=0.0):
 
 
 def clean(value, n=140):
-    """Texto vindo de usuário: remove caracteres que permitem injetar HTML/JS nas telas."""
     s = str(value or "").strip()[:n]
     s = re.sub(r"[<>]", "", s)
     s = re.sub(r"\s*&\s*", " e ", s)
@@ -499,6 +496,16 @@ def _new_product(est, d):
     return prod, None
 
 
+def _login_url_for_role(role):
+    if role == "store":
+        return "/loja/entrar"
+    if role == "courier":
+        return "/motoboy/entrar"
+    if role == "admin":
+        return "/admin/entrar"
+    return "/login"
+
+
 @app.before_request
 def _csrf_guard():
     if (
@@ -522,7 +529,6 @@ def _headers(resp):
 
 # ---------------------------------------------------------------------- schema
 def _ensure_schema():
-    """Cria tabelas e adiciona colunas que faltam em tabelas antigas."""
     db.create_all()
     insp = inspect(db.engine)
     pg = db.engine.dialect.name == "postgresql"
@@ -552,9 +558,9 @@ def _ensure_schema():
                         conn.execute(text(f'ALTER TABLE {table.name} ALTER COLUMN "{name}" DROP NOT NULL'))
 
 
-def _render_safe(template_name):
+def _render_safe(template_name, **context):
     try:
-        return render_template(template_name)
+        return render_template(template_name, **context)
     except TemplateNotFound:
         return f"Template '{template_name}' não encontrado.", 404
 
@@ -580,7 +586,25 @@ def home():
 
 @app.get("/login")
 def login_page():
-    return _render_safe("login.html")
+    return _render_safe("login.html", role_mode="all")
+
+
+@app.get("/loja/entrar")
+@app.get("/loja/login")
+def loja_login_page():
+    return _render_safe("login.html", role_mode="store")
+
+
+@app.get("/motoboy/entrar")
+@app.get("/motoboy/login")
+def motoboy_login_page():
+    return _render_safe("login.html", role_mode="courier")
+
+
+@app.get("/admin/entrar")
+@app.get("/painel/entrar")
+def admin_login_page():
+    return _render_safe("login.html", role_mode="admin")
 
 
 @app.get("/loja/cadastro")
@@ -599,7 +623,7 @@ def motoboy_cadastro_page():
 @app.get("/painel_gestao.html")
 def painel():
     if session.get("role") != "admin":
-        return redirect("/login")
+        return redirect("/admin/entrar")
     return _render_safe("painel_gestao.html")
 
 
@@ -607,7 +631,7 @@ def painel():
 @app.get("/loja.html")
 def loja_page():
     if session.get("role") != "store":
-        return redirect("/login")
+        return redirect("/loja/entrar")
     return _render_safe("loja.html")
 
 
@@ -625,7 +649,7 @@ def app_cliente():
 @app.get("/entregador")
 def app_motoboy():
     if session.get("role") != "courier":
-        return redirect("/login")
+        return redirect("/motoboy/entrar")
     return _render_safe("app_motoboy.html")
 
 
@@ -638,8 +662,11 @@ def login():
     d = request.get_json(silent=True) or {}
     ident = str(d.get("user") or "").strip()
     pwd = str(d.get("password") or "")
+    expected_role = str(d.get("expected_role") or "").strip()
 
     if ADMIN_PASSWORD and _same(ident.lower(), ADMIN_USER.lower()) and _same(pwd, ADMIN_PASSWORD):
+        if expected_role in ("store", "courier"):
+            return jsonify({"error": "Este acesso é exclusivo para outro perfil."}), 403
         session.clear()
         session.update(role="admin", uid=0, name="Admin")
         session.permanent = True
@@ -654,6 +681,8 @@ def login():
                 and c.active is not False
                 and check_password_hash(c.password_hash, pwd)
             ):
+                if expected_role in ("store", "admin"):
+                    return jsonify({"error": "Este portal não aceita login de motoboy."}), 403
                 session.clear()
                 session.update(role="courier", uid=c.id, name=c.full_name)
                 session.permanent = True
@@ -662,6 +691,8 @@ def login():
     if "@" in ident:
         e = Establishment.query.filter(db.func.lower(Establishment.email) == ident.lower()).first()
         if e and e.password_hash and e.active is not False and check_password_hash(e.password_hash, pwd):
+            if expected_role in ("courier", "admin"):
+                return jsonify({"error": "Este portal não aceita login de loja."}), 403
             session.clear()
             session.update(role="store", uid=e.id, name=e.store_name)
             session.permanent = True
@@ -752,8 +783,9 @@ def register_courier():
 
 @app.post("/api/logout")
 def logout():
+    prev_role = session.get("role")
     session.clear()
-    return jsonify({"ok": True})
+    return jsonify({"ok": True, "redirect": _login_url_for_role(prev_role)})
 
 
 @app.get("/api/me")
@@ -1336,7 +1368,6 @@ def store_profile():
 @app.patch("/api/store/profile")
 @role_required("store")
 def store_update_profile():
-    """A loja pode editar dados básicos da loja e promoção/foto de produtos, mas NUNCA a taxa de entrega."""
     e = current_store()
     if not e:
         return jsonify({"error": "Acesso não autorizado."}), 401
@@ -1452,138 +1483,4 @@ def store_products():
 @app.post("/api/store/products")
 @role_required("store")
 def store_create_product():
-    e = current_store()
-    if not e:
-        return jsonify({"error": "Acesso não autorizado."}), 401
-    prod, err = _new_product(e, request.get_json(silent=True) or {})
-    if err:
-        return jsonify({"error": err}), 400
-    return jsonify(prod.to_dict()), 201
-
-
-@app.patch("/api/store/products/<int:pid>")
-@role_required("store")
-def store_update_product(pid):
-    e = current_store()
-    if not e:
-        return jsonify({"error": "Acesso não autorizado."}), 401
-    p = db.get_or_404(Product, pid)
-    if p.establishment_id != e.id:
-        return jsonify({"error": "Este produto não é da sua loja."}), 403
-    d = request.get_json(silent=True) or {}
-
-    if "name" in d:
-        name = clean(d.get("name"))
-        if not name:
-            return jsonify({"error": "Informe o nome do produto."}), 400
-        p.name = name
-    if "description" in d:
-        p.description = clean(d.get("description"), 255)
-    if "price" in d:
-        price = _num(d.get("price"), -1)
-        if not 0.5 <= price <= 5000:
-            return jsonify({"error": "Preço inválido."}), 400
-        p.price = price
-
-    base_price = float(p.price or 0.0)
-    if "promo_price" in d:
-        raw_promo = d.get("promo_price")
-        if raw_promo is None or str(raw_promo).strip() == "":
-            p.promo_price = None
-        else:
-            p_val = _num(raw_promo, -1)
-            if not 0.5 <= p_val < base_price:
-                return jsonify({"error": "O preço promocional deve ser menor que o preço normal."}), 400
-            p.promo_price = p_val
-
-    if "promo_label" in d:
-        lbl = clean(d.get("promo_label"), 60)
-        p.promo_label = lbl if p.promo_price is not None else ""
-    elif p.promo_price is not None and not (p.promo_label or "").strip():
-        p.promo_label = "Promoção"
-
-    if "image_url" in d or "photo" in d:
-        img = clean_image_url(d.get("image_url") if "image_url" in d else d.get("photo"))
-        if img is None:
-            return jsonify({"error": "Imagem inválida ou muito grande."}), 400
-        p.image_url = img
-
-    p.featured = bool(p.promo_price is not None)
-    db.session.commit()
-    return jsonify(p.to_dict())
-
-
-@app.delete("/api/store/products/<int:pid>")
-@role_required("store")
-def store_delete_product(pid):
-    e = current_store()
-    if not e:
-        return jsonify({"error": "Acesso não autorizado."}), 401
-    p = db.get_or_404(Product, pid)
-    if p.establishment_id != e.id:
-        return jsonify({"error": "Este produto não é da sua loja."}), 403
-    db.session.delete(p)
-    db.session.commit()
-    return jsonify({"ok": True})
-
-
-@app.get("/api/store/couriers")
-@role_required("store")
-def store_couriers():
-    e = current_store()
-    if not e:
-        return jsonify({"error": "Acesso não autorizado."}), 401
-    busy = dict(
-        db.session.query(Order.courier_id, db.func.count(Order.id))
-        .filter(Order.status.in_(("Aceito pelo entregador", "Em rota")))
-        .group_by(Order.courier_id)
-        .all()
-    )
-    out = []
-    for c in Courier.query.filter(Courier.status == "Online").all():
-        if c.active is False or not _is_online(c):
-            continue
-        out.append({
-            "id": c.id,
-            "name": c.full_name,
-            "vehicle": c.vehicle,
-            "lat": round(c.lat, 3) if c.lat is not None else None,
-            "lng": round(c.lng, 3) if c.lng is not None else None,
-            "distance_km": _km(e.lat, e.lng, c.lat, c.lng),
-            "busy": busy.get(c.id, 0),
-        })
-    out.sort(key=lambda x: (x["distance_km"] is None, x["distance_km"] or 0))
-    return jsonify({"store": {"name": e.store_name, "lat": e.lat, "lng": e.lng}, "couriers": out})
-
-
-@app.post("/api/store/location")
-@role_required("store")
-def store_location():
-    e = current_store()
-    pos = _coords(request.get_json(silent=True) or {})
-    if not e or not pos:
-        return jsonify({"error": "Localização inválida."}), 400
-    e.lat, e.lng = pos
-    db.session.commit()
-    return jsonify({"ok": True})
-
-
-@app.post("/api/couriers/me/location")
-@role_required("courier")
-def courier_presence():
-    c = current_courier()
-    if not c:
-        return jsonify({"error": "Acesso não autorizado."}), 401
-    d = request.get_json(silent=True) or {}
-    if d.get("status") in ("Online", "Offline"):
-        c.status = d["status"]
-    pos = _coords(d)
-    if pos:
-        c.lat, c.lng = pos
-    c.last_seen = datetime.utcnow()
-    db.session.commit()
-    return jsonify({"ok": True})
-
-
-if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)))
+    e =
