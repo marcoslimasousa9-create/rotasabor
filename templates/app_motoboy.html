@@ -598,7 +598,7 @@
 
     function initMap() {
       map = L.map("map", { zoomControl: false }).setView(currentCoords, 15);
-      L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
         attribution: "© OpenStreetMap",
         maxZoom: 19,
       }).addTo(map);
@@ -612,13 +612,14 @@
       }).addTo(map);
 
       if (navigator.geolocation) {
-        navigator.geolocation.getCurrentPosition(
+        navigator.geolocation.watchPosition(
           (pos) => {
             currentCoords = [pos.coords.latitude, pos.coords.longitude];
-            map.setView(currentCoords, 15);
             marker.setLatLng(currentCoords);
+            map.setView(currentCoords, map.getZoom() || 15);
           },
-          () => {}
+          () => {},
+          { enableHighAccuracy: true, maximumAge: 10000, timeout: 10000 }
         );
       }
     }
