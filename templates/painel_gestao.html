@@ -35,6 +35,18 @@
       cursor: pointer;
       text-decoration: none;
     }
+    .btn-sm {
+      padding: 6px 10px;
+      font-size: 13px;
+    }
+    .btn-danger {
+      background: #7f1d1d;
+      border-color: #dc2626;
+      color: #fef2f2;
+    }
+    .btn-danger:hover {
+      background: #991b1b;
+    }
     .btn-primary { background: #2563eb; border-color: #2563eb; }
     .btn-success { background: #16a34a; border-color: #16a34a; width: 100%; padding: 13px; font-size: 16px; }
     .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 18px; }
@@ -74,6 +86,12 @@
       border-radius: 10px;
       padding: 12px;
       margin-bottom: 10px;
+    }
+    .row-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 8px;
     }
     .badge {
       display: inline-block;
@@ -223,6 +241,23 @@
       });
     });
 
+    async function deleteItem(url, confirmMsg, onSuccess) {
+      if (!confirm(confirmMsg)) return;
+      try {
+        const res = await fetch(url, { method: "DELETE" });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          alert(data.error || "Não foi possível excluir.");
+          return;
+        }
+        if (typeof onSuccess === "function") {
+          await onSuccess();
+        }
+      } catch (err) {
+        alert("Erro de conexão: " + (err.message || err));
+      }
+    }
+
     async function loadCouriers() {
       const box = document.getElementById("couriersList");
       try {
@@ -240,6 +275,9 @@
             </div>
             <div class="muted" style="margin:6px 0 0;">
               Tel: ${c.phone || "-"} • Veículo: ${c.vehicle || "-"} ${c.plate ? "• Placa: " + c.plate : ""}
+            </div>
+            <div class="row-actions">
+              <button class="btn btn-sm btn-danger" type="button" onclick="deleteItem('/api/couriers/${c.id}', 'Excluir entregador ${c.full_name}?', loadCouriers)">Excluir</button>
             </div>
           </div>
         `).join("");
@@ -300,7 +338,10 @@
           <div class="item-row">
             <strong>${s.store_name}</strong>
             <div class="muted" style="margin:4px 0 0;">${s.category} • Entrega: ${fmtBRL(s.default_delivery_fee)}</div>
-            <button class="btn" type="button" style="margin-top:8px;padding:6px 10px;font-size:13px;" onclick="storeAccess(${s.id})">Definir acesso (e-mail e senha)</button>
+            <div class="row-actions">
+              <button class="btn btn-sm" type="button" onclick="storeAccess(${s.id})">Definir acesso (e-mail e senha)</button>
+              <button class="btn btn-sm btn-danger" type="button" onclick="deleteItem('/api/establishments/${s.id}', 'Excluir estabelecimento ${s.store_name} e seus produtos?', async () => { await loadStores(); await loadProducts(); })">Excluir</button>
+            </div>
           </div>
         `).join("");
       } catch (_) {}
@@ -326,7 +367,8 @@
       }
       if (data.initial_password) alert("Loja salva! Senha de acesso (anote, aparece só agora): " + data.initial_password);
       document.getElementById("storeForm").reset();
-      loadStores();
+      await loadStores();
+      await loadProducts();
     });
 
     async function loadOrders() {
@@ -347,12 +389,18 @@
               <span class="badge">${o.status}</span>
             </div>
             <div class="muted" style="margin:4px 0 0;">Cliente: ${o.client_name} • Destino: ${o.client_address} • Taxa: ${fmtBRL(o.delivery_fee)}</div>
+            <div class="row-actions">
+              <button class="btn btn-sm btn-danger" type="button" onclick="deleteItem('/api/orders/${o.id}', 'Excluir pedido ${o.order_code}?', loadOrders)">Excluir</button>
+            </div>
           </div>
         `).join("");
         clientsBox.innerHTML = list.map((o) => `
           <div class="item-row">
             <strong>${o.client_name}</strong>
             <div class="muted" style="margin:4px 0 0;">Tel: ${o.client_phone} • Endereço: ${o.client_address}</div>
+            <div class="row-actions">
+              <button class="btn btn-sm btn-danger" type="button" onclick="deleteItem('/api/orders/${o.id}', 'Excluir registro do pedido ${o.order_code} de ${o.client_name}?', loadOrders)">Excluir</button>
+            </div>
           </div>
         `).join("");
       } catch (_) {}
@@ -368,6 +416,9 @@
         <div class="item-row">
           <strong>${p.name}</strong> • ${fmtBRL(p.price)}
           <div class="muted" style="margin:4px 0 0;">${names[p.establishment_id] || "Sem loja"}${p.description ? " • " + p.description : ""}</div>
+          <div class="row-actions">
+            <button class="btn btn-sm btn-danger" type="button" onclick="deleteItem('/api/products/${p.id}', 'Excluir produto ${p.name}?', loadProducts)">Excluir</button>
+          </div>
         </div>
       `).join("") || `<div class="muted">Nenhum produto cadastrado ainda.</div>`;
     }
@@ -402,4 +453,3 @@
   </script>
 </body>
 </html>
-
