@@ -185,39 +185,41 @@ def init_db():
         _ensure_column(conn, "orders", "courier_net_earning", "REAL DEFAULT 0.0")
 
         # Conta Central inicial
-        admin_user = conn.execute("SELECT id FROM users WHERE LOWER(username) = LOWER(?)", (ADMIN_USERNAME,)).fetchone()
-        if not admin_user:
-            conn.execute(
-                """
-                INSERT INTO users (role, username, phone, password_hash, full_name)
-                VALUES ('admin', ?, '00000000000', ?, 'Marcos Roberto Lima Sousa')
-                """,
-                (ADMIN_USERNAME, generate_password_hash(ADMIN_PASSWORD)),
-            )
+        conn.execute(
+            """
+            INSERT OR IGNORE INTO users (role, username, phone, password_hash, full_name)
+            VALUES ('admin', ?, '00000000000', ?, 'Marcos Roberto Lima Sousa')
+            """,
+            (ADMIN_USERNAME, generate_password_hash(ADMIN_PASSWORD)),
+        )
 
         # Conta Loja inicial
-        loja_user = conn.execute("SELECT id FROM users WHERE phone = ?", (STORE_PHONE,)).fetchone()
-        if not loja_user:
-            conn.execute(
-                """
-                INSERT INTO users (role, username, phone, password_hash, full_name)
-                VALUES ('loja', ?, ?, ?, 'LojaMarcos')
-                """,
-                (STORE_USERNAME, STORE_PHONE, generate_password_hash(STORE_PASSWORD)),
-            )
-            loja_user = conn.execute("SELECT id FROM users WHERE phone = ?", (STORE_PHONE,)).fetchone()
+        conn.execute(
+            """
+            INSERT OR IGNORE INTO users (role, username, phone, password_hash, full_name)
+            VALUES ('loja', ?, ?, ?, 'LojaMarcos')
+            """,
+            (STORE_USERNAME, STORE_PHONE, generate_password_hash(STORE_PASSWORD)),
+        )
+        loja_user = conn.execute(
+            "SELECT id FROM users WHERE phone = ? OR LOWER(username) = LOWER(?)",
+            (STORE_PHONE, STORE_USERNAME),
+        ).fetchone()
+        owner_id = loja_user["id"] if loja_user else None
 
         # Conta Motoboy inicial
-        moto_user = conn.execute("SELECT id FROM users WHERE phone = ?", (COURIER_PHONE,)).fetchone()
-        if not moto_user:
-            conn.execute(
-                """
-                INSERT INTO users (role, username, phone, password_hash, full_name)
-                VALUES ('motoboy', ?, ?, ?, 'Marcos Entregador')
-                """,
-                (COURIER_USERNAME, COURIER_PHONE, generate_password_hash(COURIER_PASSWORD)),
-            )
-            moto_user = conn.execute("SELECT id FROM users WHERE phone = ?", (COURIER_PHONE,)).fetchone()
+        conn.execute(
+            """
+            INSERT OR IGNORE INTO users (role, username, phone, password_hash, full_name)
+            VALUES ('motoboy', ?, ?, ?, 'Marcos Entregador')
+            """,
+            (COURIER_USERNAME, COURIER_PHONE, generate_password_hash(COURIER_PASSWORD)),
+        )
+        moto_user = conn.execute(
+            "SELECT id FROM users WHERE phone = ? OR LOWER(username) = LOWER(?)",
+            (COURIER_PHONE, COURIER_USERNAME),
+        ).fetchone()
+        moto_id = moto_user["id"] if moto_user else None
 
         store_count = conn.execute("SELECT COUNT(*) AS c FROM establishments").fetchone()["c"]
         if store_count == 0:
@@ -226,7 +228,7 @@ def init_db():
                 INSERT INTO establishments (owner_user_id, store_name, category, estimated_time, default_delivery_fee, is_open)
                 VALUES (?, ?, ?, ?, ?, 1)
                 """,
-                (loja_user["id"], "LojaMarcos", "Lanches e Refeições", "15-25 min", 6.0),
+                (owner_id, "LojaMarcos", "Lanches e Refeições", "15-25 min", 6.0),
             )
             st_id = cur.lastrowid
             default_addons = json.dumps(
@@ -259,7 +261,7 @@ def init_db():
                 INSERT INTO couriers (user_id, full_name, phone, vehicle, status)
                 VALUES (?, 'Marcos Entregador', ?, 'Moto', 'Offline')
                 """,
-                (moto_user["id"], COURIER_PHONE),
+                (moto_id, COURIER_PHONE),
             )
 
 
