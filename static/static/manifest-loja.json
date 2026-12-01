@@ -1,1 +1,24 @@
-
+{
+  "name": "RotaSabor — Loja",
+  "short_name": "RS Loja",
+  "start_url": "/loja/entrar",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0f141c",
+  "theme_color": "#0096ff",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='38' fill='%230096ff'/%3E%3Ctext x='96' y='118' font-size='78' font-family='Arial,sans-serif' font-weight='bold' text-anchor='middle' fill='%23ffffff'%3ERS%3C/text%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='96' fill='%230096ff'/%3E%3Ctext x='256' y='312' font-size='200' font-family='Arial,sans-serif' font-weight='bold' text-anchor='middle' fill='%23ffffff'%3ERS%3C/text%3E%3C/svg%3E",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
