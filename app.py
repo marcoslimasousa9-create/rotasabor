@@ -825,6 +825,16 @@ def store_access(eid):
     return jsonify({"initial_password": pwd, "email": est.email, "payout_info": est.payout_info or ""})
 
 
+@app.delete("/api/establishments/<int:eid>")
+@role_required("admin")
+def delete_establishment(eid):
+    est = db.get_or_404(Establishment, eid)
+    Product.query.filter_by(establishment_id=est.id).delete()
+    db.session.delete(est)
+    db.session.commit()
+    return jsonify({"ok": True})
+
+
 @app.get("/api/products")
 def list_products():
     rows = Product.query.order_by(Product.id.desc()).all()
@@ -842,6 +852,15 @@ def create_product():
     if err:
         return jsonify({"error": err}), 400
     return jsonify(prod.to_dict()), 201
+
+
+@app.delete("/api/products/<int:pid>")
+@role_required("admin")
+def delete_product(pid):
+    prod = db.get_or_404(Product, pid)
+    db.session.delete(prod)
+    db.session.commit()
+    return jsonify({"ok": True})
 
 
 # ------------------------------------------------------------------- entregadores
@@ -899,6 +918,17 @@ def reset_courier_password(cid):
     c.password_hash = generate_password_hash(pwd)
     db.session.commit()
     return jsonify({"initial_password": pwd})
+
+
+@app.delete("/api/couriers/<int:cid>")
+@role_required("admin")
+def delete_courier(cid):
+    c = db.get_or_404(Courier, cid)
+    Order.query.filter(Order.courier_id == c.id).update({"courier_id": None, "courier_accepted": False})
+    Order.query.filter(Order.offered_to == c.id).update({"offered_to": None, "offer_expires_at": None})
+    db.session.delete(c)
+    db.session.commit()
+    return jsonify({"ok": True})
 
 
 @app.patch("/api/couriers/me/payout")
@@ -1122,6 +1152,15 @@ def update_order(order_id):
         return jsonify({"error": "Ação não permitida."}), 400
     db.session.commit()
     return jsonify(order_dict(order, "courier_mine"))
+
+
+@app.delete("/api/orders/<int:order_id>")
+@role_required("admin")
+def delete_order(order_id):
+    order = db.get_or_404(Order, order_id)
+    db.session.delete(order)
+    db.session.commit()
+    return jsonify({"ok": True})
 
 
 # ------------------------------------------------------------------------ loja
