@@ -195,6 +195,15 @@ def init_db():
                 (st_id, "Marmita Executiva", "Arroz, feijão, carne grelhada e salada", 22.0, None, 2, default_addons),
             )
 
+        courier_count = conn.execute("SELECT COUNT(*) AS c FROM couriers").fetchone()["c"]
+        if courier_count == 0:
+            conn.execute(
+                """
+                INSERT INTO couriers (user_id, full_name, phone, vehicle, status)
+                VALUES (0, 'Entregador Central', '', 'Moto', 'Offline')
+                """
+            )
+
 
 def login_required(role=None):
     def decorator(fn):
@@ -286,7 +295,7 @@ def serialize_order(conn, row):
     }
 
 
-# ---------- Rotas da Central ----------
+# ---------- Rotas da Central e Aplicativos ----------
 
 @app.get("/")
 def home_redirect():
@@ -310,12 +319,18 @@ def page_loja():
     return render_template("loja.html")
 
 
+@app.get("/motoboy")
+@login_required("admin")
+def page_motoboy():
+    return render_template("app_motoboy.html")
+
+
 @app.get("/cliente")
 def page_cliente():
     return render_template("app_cliente.html")
 
 
-# ---------- Autenticação da Central ----------
+# ---------- Autenticação ----------
 
 @app.post("/api/login")
 def api_login():
@@ -487,6 +502,63 @@ def api_delete_product(product_id):
     return jsonify({"ok": True})
 
 
+# ---------- Entregadores ----------
+
+@app.get("/api/couriers")
+@login_required("admin")
+def api_couriers():
+    conn = get_db()
+    row = conn.execute("SELECT * FROM couriers LIMIT 1").fetchone()
+    if not row:
+        with conn:
+            cur = conn.execute(
+                """
+                INSERT INTO couriers (user_id, full_name, phone, vehicle, status)
+                VALUES (0, 'Entregador Central', '', 'Moto', 'Offline')
+                """
+            )
+            row = conn.execute("SELECT * FROM couriers WHERE id = ?", (cur.lastrowid,)).fetchone()
+    return jsonify([dict(row)] if row else [])
+
+
+@app.post("/api/couriers/me/location")
+@login_required("admin")
+def api_courier_location():
+    data = request.get_json(silent=True) or {}
+    conn = get_db()
+    c = conn.execute("SELECT * FROM couriers LIMIT 1").fetchone()
+    if not c:
+        return jsonify({"error": "Entregador não encontrado."}), 404
+
+    status = str(data.get("status") or c["status"] or "Offline").strip()
+    if status not in ("Online", "Offline"):
+        status = c["status"]
+
+    lat = data.get("lat", c["lat"])
+    lng = data.get("lng", c["lng"])
+    with conn:
+        conn.execute(
+            "UPDATE couriers SET status = ?, lat = ?, lng = ? WHERE id = ?",
+            (status, lat, lng, c["id"]),
+        )
+    return jsonify({"ok": True, "status": status})
+
+
+@app.patch("/api/couriers/me/payout")
+@login_required("admin")
+def api_courier_payout():
+    data = request.get_json(silent=True) or {}
+    payout_info = str(data.get("payout_info") or "").strip()
+    if not payout_info:
+        return jsonify({"error": "Informe a chave Pix."}), 400
+    conn = get_db()
+    c = conn.execute("SELECT * FROM couriers LIMIT 1").fetchone()
+    with conn:
+        if c:
+            conn.execute("UPDATE couriers SET payout_info = ? WHERE id = ?", (payout_info, c["id"]))
+    return jsonify({"ok": True})
+
+
 # ---------- Pedidos ----------
 
 @app.post("/api/orders")
@@ -608,8 +680,22 @@ def api_update_order(order_id):
     if not order:
         return jsonify({"error": "Pedido não encontrado."}), 404
 
+    c = conn.execute("SELECT id FROM couriers LIMIT 1").fetchone()
+    courier_id = c["id"] if c else None
+
     with conn:
-        if "status" in data:
+        if data.get("courier_accepted"):
+            conn.execute(
+                """
+                UPDATE orders
+                SET courier_id = ?, status = 'Aceito pelo entregador', offer_expires_at = ''
+                WHERE id = ?
+                """,
+                (courier_id, order_id),
+            )
+        elif data.get("decline"):
+            conn.execute("UPDATE orders SET offer_expires_at = '' WHERE id = ?", (order_id,))
+        elif "status" in data:
             new_status = str(data["status"]).strip()
             if new_status == "Em preparo":
                 expires_at = (_now_utc() + timedelta(seconds=35)).isoformat()
@@ -621,6 +707,14 @@ def api_update_order(order_id):
                     WHERE id = ?
                     """,
                     (offer_key, expires_at, order_id),
+                )
+            elif new_status == "Entregue":
+                provided_code = str(data.get("delivery_code") or "").strip()
+                if provided_code and provided_code != str(order["delivery_code"] or "").strip():
+                    return jsonify({"error": "Código de 4 dígitos incorreto."}), 400
+                conn.execute(
+                    "UPDATE orders SET status = 'Entregue', payment_status = 'Pago' WHERE id = ?",
+                    (order_id,),
                 )
             else:
                 conn.execute("UPDATE orders SET status = ? WHERE id = ?", (new_status, order_id))
