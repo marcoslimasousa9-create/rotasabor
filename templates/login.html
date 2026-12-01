@@ -17,20 +17,44 @@
     }
     .card {
       width: 100%;
-      max-width: 380px;
+      max-width: 390px;
       background: #171f2b;
       border: 1px solid #2a3648;
       border-radius: 16px;
       padding: 24px 20px;
       box-shadow: 0 14px 40px rgba(0, 0, 0, 0.45);
     }
-    h1 { font-size: 20px; margin-bottom: 6px; }
-    .sub { font-size: 13px; color: #9ca3af; margin-bottom: 20px; }
-    .field { margin-bottom: 14px; }
-    label { display: block; font-size: 13px; color: #cbd5e1; margin-bottom: 6px; }
-    input {
+    h1 { font-size: 20px; margin-bottom: 5px; }
+    .sub { font-size: 13px; color: #9ca3af; margin-bottom: 16px; }
+    .mode-switch {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      background: #0f141c;
+      padding: 4px;
+      border-radius: 10px;
+      border: 1px solid #2a3648;
+      margin-bottom: 18px;
+    }
+    .mode-btn {
+      padding: 8px;
+      border: none;
+      border-radius: 7px;
+      background: transparent;
+      color: #9ca3af;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .mode-btn.active {
+      background: #16a34a;
+      color: #ffffff;
+    }
+    .field { margin-bottom: 13px; }
+    label { display: block; font-size: 13px; color: #cbd5e1; margin-bottom: 5px; }
+    input, select {
       width: 100%;
-      padding: 11px 12px;
+      padding: 10px 12px;
       border-radius: 9px;
       border: 1px solid #2a3648;
       background: #0f141c;
@@ -56,6 +80,7 @@
       font-size: 13px;
       min-height: 18px;
     }
+    .hidden { display: none; }
   </style>
 </head>
 <body>
@@ -63,61 +88,142 @@
     <h1 id="portalHeading">RotaSabor</h1>
     <p class="sub" id="roleHint">Acesso exclusivo</p>
 
+    <div class="mode-switch">
+      <button type="button" class="mode-btn active" id="tabLogin">Entrar</button>
+      <button type="button" class="mode-btn" id="tabRegister">Cadastrar</button>
+    </div>
+
+    <!-- Formulário de Login -->
     <form id="loginForm">
       <div class="field">
-        <label for="usernameInput" id="userLabel">Usuário</label>
-        <input id="usernameInput" type="text" autocomplete="username" required />
+        <label for="loginUser" id="loginUserLabel">Usuário</label>
+        <input id="loginUser" type="text" autocomplete="username" required />
       </div>
       <div class="field">
-        <label for="passwordInput">Senha</label>
-        <input id="passwordInput" type="password" autocomplete="current-password" required />
+        <label for="loginPass">Senha</label>
+        <input id="loginPass" type="password" autocomplete="current-password" required />
       </div>
       <button class="btn-submit" type="submit">Entrar</button>
-      <div id="errBox" class="err"></div>
     </form>
+
+    <!-- Formulário de Cadastro -->
+    <form id="registerForm" class="hidden">
+      <div class="field">
+        <label for="regName" id="regNameLabel">Nome completo</label>
+        <input id="regName" type="text" required />
+      </div>
+      <div class="field" id="extraFieldWrap">
+        <label for="regExtra" id="regExtraLabel">Nome do estabelecimento</label>
+        <input id="regExtra" type="text" />
+      </div>
+      <div class="field">
+        <label for="regPhone">Celular / WhatsApp</label>
+        <input id="regPhone" type="text" placeholder="17999990000" required />
+      </div>
+      <div class="field">
+        <label for="regUser">Nome de usuário</label>
+        <input id="regUser" type="text" autocomplete="username" required />
+      </div>
+      <div class="field">
+        <label for="regPass">Criar senha</label>
+        <input id="regPass" type="password" autocomplete="new-password" required />
+      </div>
+      <button class="btn-submit" type="submit">Criar conta e entrar</button>
+    </form>
+
+    <div id="msgBox" class="err"></div>
   </div>
 
   <script>
     const fixedRole = "{{ (fixed_role or 'central')|lower }}";
     const portalHeading = document.getElementById("portalHeading");
     const roleHint = document.getElementById("roleHint");
-    const userLabel = document.getElementById("userLabel");
-    const usernameInput = document.getElementById("usernameInput");
-    const passwordInput = document.getElementById("passwordInput");
-    const errBox = document.getElementById("errBox");
+    const loginUserLabel = document.getElementById("loginUserLabel");
+    const loginUser = document.getElementById("loginUser");
+    const loginPass = document.getElementById("loginPass");
+    const tabLogin = document.getElementById("tabLogin");
+    const tabRegister = document.getElementById("tabRegister");
+    const loginForm = document.getElementById("loginForm");
+    const registerForm = document.getElementById("registerForm");
+    const msgBox = document.getElementById("msgBox");
+    const extraFieldWrap = document.getElementById("extraFieldWrap");
+    const regExtraLabel = document.getElementById("regExtraLabel");
+    const regExtra = document.getElementById("regExtra");
 
     if (fixedRole === "motoboy") {
       portalHeading.textContent = "RotaSabor — Entregador";
-      roleHint.textContent = "Acesso exclusivo do aplicativo do Entregador.";
-      userLabel.textContent = "Usuário ou celular do entregador";
-      usernameInput.value = "motoboy";
+      roleHint.textContent = "Entre ou cadastre-se no aplicativo do Entregador.";
+      loginUserLabel.textContent = "Usuário ou celular do entregador";
+      loginUser.value = "motoboy";
+      regExtraLabel.textContent = "Veículo (ex.: Moto)";
+      regExtra.value = "Moto";
     } else if (fixedRole === "loja") {
       portalHeading.textContent = "RotaSabor — Loja";
-      roleHint.textContent = "Acesso exclusivo do aplicativo da Loja.";
-      userLabel.textContent = "Usuário ou celular da loja";
-      usernameInput.value = "loja";
+      roleHint.textContent = "Entre ou cadastre-se no aplicativo da Loja.";
+      loginUserLabel.textContent = "Usuário ou celular da loja";
+      loginUser.value = "loja";
+      regExtraLabel.textContent = "Nome do estabelecimento";
+      regExtra.placeholder = "Ex.: Lanches do Centro";
     } else {
       portalHeading.textContent = "RotaSabor — Central";
-      roleHint.textContent = "Acesso exclusivo da Central.";
-      userLabel.textContent = "Usuário administrador";
-      usernameInput.value = "admin";
+      roleHint.textContent = "Entre ou cadastre uma nova conta na Central.";
+      loginUserLabel.textContent = "Usuário administrador";
+      loginUser.value = "admin";
+      extraFieldWrap.classList.add("hidden");
     }
 
-    document.getElementById("loginForm").addEventListener("submit", async (e) => {
+    function setMode(mode) {
+      msgBox.textContent = "";
+      const isReg = mode === "register";
+      tabLogin.classList.toggle("active", !isReg);
+      tabRegister.classList.toggle("active", isReg);
+      loginForm.classList.toggle("hidden", isReg);
+      registerForm.classList.toggle("hidden", !isReg);
+    }
+
+    tabLogin.addEventListener("click", () => setMode("login"));
+    tabRegister.addEventListener("click", () => setMode("register"));
+
+    loginForm.addEventListener("submit", async (e) => {
       e.preventDefault();
-      errBox.textContent = "";
+      msgBox.textContent = "";
       const res = await fetch("/api/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           role: fixedRole,
-          username: usernameInput.value.trim(),
-          password: passwordInput.value,
+          username: loginUser.value.trim(),
+          password: loginPass.value,
         }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        errBox.textContent = data.error || "Usuário ou senha inválidos.";
+        msgBox.textContent = data.error || "Usuário ou senha inválidos.";
+        return;
+      }
+      window.location.href = data.redirect || "/painel";
+    });
+
+    registerForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      msgBox.textContent = "";
+      const payload = {
+        role: fixedRole,
+        full_name: document.getElementById("regName").value.trim(),
+        phone: document.getElementById("regPhone").value.trim(),
+        username: document.getElementById("regUser").value.trim(),
+        password: document.getElementById("regPass").value,
+        extra_name: fixedRole === "loja" ? regExtra.value.trim() : "",
+        vehicle: fixedRole === "motoboy" ? (regExtra.value.trim() || "Moto") : "Moto",
+      };
+      const res = await fetch("/api/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        msgBox.textContent = data.error || "Não foi possível criar a conta.";
         return;
       }
       window.location.href = data.redirect || "/painel";
