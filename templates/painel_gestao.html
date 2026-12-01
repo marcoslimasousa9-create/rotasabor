@@ -112,7 +112,7 @@
       <div class="nav-links">
         <a class="btn" href="/cliente" target="_blank">App Cliente</a>
         <a class="btn" href="/motoboy" target="_blank">App Motoboy</a>
-        <button class="btn" type="button" onclick="fetch('/api/logout', { method: 'POST' }).then(() => { location.href = '/login'; })">Sair</button>
+        <button class="btn" type="button" onclick="fetch('/api/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).then(() => { location.href = '/login'; })">Sair</button>
         <button class="btn btn-primary" type="button" id="refreshAllBtn">Atualizar Tudo</button>
       </div>
     </div>
@@ -244,7 +244,11 @@
     async function deleteItem(url, confirmMsg, onSuccess) {
       if (!confirm(confirmMsg)) return;
       try {
-        const res = await fetch(url, { method: "DELETE" });
+        const res = await fetch(url, {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({})
+        });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
           alert(data.error || "Não foi possível excluir.");
