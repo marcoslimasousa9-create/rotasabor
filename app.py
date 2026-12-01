@@ -9,8 +9,8 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY", "rotasabor-dev-secret-change-in-prod")
-# Troca "admin123" pela senha da tua central ou configura ADMIN_PASSWORD no Render
-ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "admin123")
+ADMIN_USERNAME = os.environ.get("ADMIN_USERNAME", "admin")
+ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "Marcos1987@")
 
 DB_PATH = os.environ.get("DATABASE_PATH", os.path.join(os.path.dirname(__file__), "rotasabor.db"))
 
@@ -395,7 +395,7 @@ def api_login():
     password = str(data.get("password") or "")
     expected_role = (data.get("expected_role") or "").strip().lower()
 
-    if raw_identifier.lower() in ("admin", "central") and password == ADMIN_PASSWORD:
+    if raw_identifier.lower() in (ADMIN_USERNAME.lower(), "admin", "central") and password == ADMIN_PASSWORD:
         session["user_id"] = 0
         session["role"] = "admin"
         redirect_map = {"store": "/loja", "courier": "/motoboy", "admin": "/loja"}
