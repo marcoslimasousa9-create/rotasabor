@@ -2,533 +2,277 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>RotaSabor — Painel da Loja</title>
-  <link rel="icon" type="image/svg+xml" href="/static/icon.svg" />
-  <link rel="manifest" href="/manifest.json?role=store" />
-  <meta name="theme-color" content="#0f172a" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0096ff" />
+  <link rel="manifest" href="/static/manifest-loja.json" />
+  <title>RotaSabor — Loja</title>
   <style>
-    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-    body {
-      margin: 0;
-      min-height: 100vh;
-      background: #0b1120;
-      color: #f8fafc;
-      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-      font-size: 15px;
+    :root {
+      --bg: #0f141c;
+      --card: #171f2b;
+      --card-elev: #1e2838;
+      --border: #2a3648;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --green: #16a34a;
+      --blue: #0096ff;
+      --red: #dc2626;
     }
-    header {
-      position: sticky;
-      top: 0;
-      z-index: 20;
-      background: #0f172a;
-      border-bottom: 1px solid #1f2937;
-      padding: 12px 16px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); min-height: 100vh; padding: 18px 16px 48px; }
+    .container { max-width: 980px; margin: 0 auto; }
+    .topbar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 12px; background: var(--card); border: 1px solid var(--border);
+      border-radius: 14px; padding: 14px 18px; margin-bottom: 18px;
     }
-    header h1 { margin: 0; font-size: 18px; }
-    .muted { color: #94a3b8; font-size: 13px; }
-    main {
-      max-width: 1120px;
-      margin: 0 auto;
-      padding: 16px 16px calc(48px + env(safe-area-inset-bottom, 16px));
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 16px;
-      align-items: start;
-    }
-    @media (max-width: 900px) {
-      main { grid-template-columns: 1fr; }
-    }
-    .full { grid-column: 1 / -1; }
-    .card {
-      background: #111827;
-      border: 1px solid #1f2937;
-      border-radius: 16px;
-      padding: 16px;
-    }
-    .card h2 { margin: 0 0 10px; font-size: 17px; }
-    label { display: block; font-size: 13px; font-weight: 700; color: #cbd5e1; margin: 10px 0 4px; }
-    input, select, textarea {
-      width: 100%;
-      padding: 10px 12px;
-      border-radius: 10px;
-      border: 1px solid #334155;
-      background: #1e293b;
-      color: #f8fafc;
-      font-size: 15px;
-    }
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    @media (max-width: 600px) {
-      .grid-2 { grid-template-columns: 1fr; }
-    }
+    .topbar h1 { font-size: 20px; }
+    .topbar p { font-size: 13px; color: var(--muted); margin-top: 2px; }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; }
     .btn {
-      border: 1px solid #334155;
-      background: #1e293b;
-      color: #f8fafc;
-      padding: 10px 14px;
-      border-radius: 10px;
-      font-size: 14px;
-      font-weight: 800;
-      cursor: pointer;
+      padding: 9px 14px; border-radius: 9px; border: 1px solid var(--border);
+      background: var(--card-elev); color: var(--text); font-size: 13px; font-weight: 700; cursor: pointer;
     }
-    .btn-green { background: #16a34a; border-color: #16a34a; color: #ffffff; }
-    .btn-blue { background: #2563eb; border-color: #2563eb; color: #ffffff; }
-    .btn-red { background: #ef4444; border-color: #ef4444; color: #ffffff; }
-    .btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 8px; }
-    .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .item-box {
-      background: #0f172a;
-      border: 1px solid #1f2937;
-      border-radius: 12px;
-      padding: 12px;
-      margin-top: 10px;
+    .btn-primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+    .btn-green { background: var(--green); border-color: var(--green); color: #fff; }
+    .btn-danger { background: var(--red); border-color: var(--red); color: #fff; }
+    .panel {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 14px; padding: 16px; margin-bottom: 18px;
     }
+    .panel h2 { font-size: 16px; margin-bottom: 12px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+    .field { margin-bottom: 12px; }
+    label { display: block; font-size: 13px; color: #cbd5e1; margin-bottom: 5px; }
+    input {
+      width: 100%; padding: 10px 12px; border-radius: 9px;
+      border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 14px;
+    }
+    .item-row {
+      background: var(--card-elev); border: 1px solid var(--border);
+      border-radius: 12px; padding: 12px 14px; margin-bottom: 10px;
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
+    }
+    .item-row:last-child { margin-bottom: 0; }
+    .muted { color: var(--muted); font-size: 13px; margin-top: 3px; }
     .badge {
-      display: inline-block;
-      padding: 3px 9px;
-      border-radius: 999px;
-      font-size: 12px;
-      font-weight: 800;
-      background: #1e293b;
-      color: #38bdf8;
+      padding: 4px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700;
+      background: rgba(0, 150, 255, 0.2); color: #7dd3fc;
     }
-    .badge.promo { background: #422006; color: #fde047; }
-    .addon-row {
-      display: grid;
-      grid-template-columns: 1.6fr 1fr auto;
-      gap: 8px;
-      align-items: center;
-      margin-top: 8px;
-    }
-    .msg-ok { color: #86efac; font-size: 13px; margin-top: 8px; }
-    .msg-err { color: #fca5a5; font-size: 13px; margin-top: 8px; }
   </style>
 </head>
 <body>
-  <header>
-    <div>
-      <h1 id="storeHeaderTitle">RotaSabor — Loja</h1>
-      <div class="muted" id="storeHeaderSub">Gerencie cardápio, promoções, complementos e pedidos.</div>
-    </div>
-    <button class="btn btn-red btn-sm" type="button" id="logoutBtn">Sair</button>
-  </header>
-
-  <main>
-    <!-- Dados da loja -->
-    <section class="card">
-      <h2>Configurações da loja</h2>
-      <form id="storeForm">
-        <label for="stName">Nome do estabelecimento</label>
-        <input id="stName" type="text" required />
-
-        <div class="grid-2">
-          <div>
-            <label for="stCat">Categoria</label>
-            <input id="stCat" type="text" placeholder="Ex: Lanches, Açaí, Marmitas" />
-          </div>
-          <div>
-            <label for="stTime">Tempo estimado</label>
-            <input id="stTime" type="text" placeholder="Ex: 15-25 min" />
-          </div>
-        </div>
-
-        <label for="stFee">Taxa de entrega padrão (R$)</label>
-        <input id="stFee" type="number" step="0.01" min="0" value="0" />
-
-        <button class="btn btn-blue" style="width:100%;margin-top:14px;" type="submit">Salvar loja</button>
-        <div id="storeMsg"></div>
-      </form>
-    </section>
-
-    <!-- Cadastro e edição de produto com promoção e complementos -->
-    <section class="card">
-      <div class="row">
-        <h2 id="prodFormTitle">Novo item do cardápio</h2>
-        <button class="btn btn-sm hidden" type="button" id="cancelEditBtn">Cancelar edição</button>
+  <div class="container">
+    <header class="topbar">
+      <div>
+        <h1>RotaSabor — Painel da Loja</h1>
+        <p id="storeSubtitle">Gerencie seu cardápio, taxa de entrega e pedidos.</p>
       </div>
+      <div class="actions">
+        <button class="btn btn-primary" type="button" id="refreshBtn">Atualizar</button>
+        <button class="btn btn-danger" type="button" id="logoutBtn">Sair</button>
+      </div>
+    </header>
 
-      <form id="productForm">
-        <input type="hidden" id="editProdId" />
-
-        <label for="prodName">Nome do item</label>
-        <input id="prodName" type="text" required placeholder="Ex: Copo de 500ml ou X-Burger" />
-
-        <label for="prodDesc">Descrição</label>
-        <input id="prodDesc" type="text" placeholder="Ex: acompanha ingredientes selecionados" />
-
-        <label for="prodImg">URL da foto (opcional)</label>
-        <input id="prodImg" type="url" placeholder="https://..." />
-
+    <section class="panel">
+      <h2>Dados do estabelecimento</h2>
+      <form id="storeForm">
         <div class="grid-2">
-          <div>
-            <label for="prodPrice">Preço normal (R$)</label>
-            <input id="prodPrice" type="number" step="0.01" min="0" required placeholder="25.00" />
+          <div class="field">
+            <label for="storeName">Nome da loja</label>
+            <input id="storeName" type="text" required />
           </div>
-          <div>
-            <label for="prodPromo">Preço promocional (opcional)</label>
-            <input id="prodPromo" type="number" step="0.01" min="0" placeholder="Ex: 19.90" />
+          <div class="field">
+            <label for="storeCategory">Categoria</label>
+            <input id="storeCategory" type="text" />
           </div>
-        </div>
-
-        <div class="grid-2">
-          <div>
-            <label for="prodMaxAddons">Máx. de complementos</label>
-            <input id="prodMaxAddons" type="number" min="0" max="10" value="3" />
+          <div class="field">
+            <label for="storeTime">Tempo estimado</label>
+            <input id="storeTime" type="text" placeholder="20-30 min" />
           </div>
-          <div>
-            <label for="prodActive">Disponibilidade</label>
-            <select id="prodActive">
-              <option value="1">Disponível na vitrine</option>
-              <option value="0">Pausado / Indisponível</option>
-            </select>
+          <div class="field">
+            <label for="storeFee">Taxa de entrega (R$)</label>
+            <input id="storeFee" type="number" step="0.5" min="0" />
           </div>
         </div>
-
-        <div style="margin-top:12px;">
-          <div class="row">
-            <label style="margin:0;">Complementos (grátis ou com adicional)</label>
-            <button class="btn btn-sm" type="button" id="addAddonRowBtn">+ Complemento</button>
-          </div>
-          <div id="addonsBuilder"></div>
-        </div>
-
-        <button class="btn btn-green" style="width:100%;margin-top:16px;" type="submit" id="saveProdBtn">
-          Salvar item
-        </button>
-        <div id="prodMsg"></div>
+        <button class="btn btn-primary" type="submit">Salvar dados da loja</button>
       </form>
     </section>
 
-    <!-- Lista de produtos da loja -->
-    <section class="card">
-      <h2>Itens cadastrados</h2>
-      <div id="productsList"></div>
+    <section class="panel">
+      <h2>Novo item no cardápio</h2>
+      <form id="productForm">
+        <div class="grid-2">
+          <div class="field">
+            <label for="prodName">Nome do item</label>
+            <input id="prodName" type="text" required placeholder="Ex.: X-Bacon" />
+          </div>
+          <div class="field">
+            <label for="prodPrice">Preço normal (R$)</label>
+            <input id="prodPrice" type="number" step="0.5" min="0" required />
+          </div>
+          <div class="field">
+            <label for="prodPromo">Preço promocional (opcional)</label>
+            <input id="prodPromo" type="number" step="0.5" min="0" />
+          </div>
+          <div class="field">
+            <label for="prodDesc">Descrição</label>
+            <input id="prodDesc" type="text" placeholder="Ingredientes ou detalhes" />
+          </div>
+        </div>
+        <button class="btn btn-green" type="submit">Adicionar item</button>
+      </form>
+      <div id="productsBox" style="margin-top:16px;" class="muted">Carregando cardápio...</div>
     </section>
 
-    <!-- Pedidos da loja -->
-    <section class="card">
+    <section class="panel">
       <h2>Pedidos recebidos</h2>
-      <div id="ordersList"></div>
+      <div id="ordersBox" class="muted">Carregando pedidos...</div>
     </section>
-  </main>
+  </div>
 
   <script>
-    const J = { "Content-Type": "application/json" };
-    let storeData = null;
-    let productsList = [];
-    let ordersList = [];
-
-    function brl(v) {
+    function fmtBRL(v) {
       return Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
     }
 
-    function el(tag, cls, text) {
-      const n = document.createElement(tag);
-      if (cls) n.className = cls;
-      if (text !== undefined && text !== null) n.textContent = String(text);
-      return n;
-    }
+    async function loadStoreData() {
+      const [stRes, prRes, orRes] = await Promise.all([
+        fetch("/api/establishments"),
+        fetch("/api/products"),
+        fetch("/api/orders"),
+      ]);
 
-    async function api(url, opts) {
-      const res = await fetch(url, opts);
-      if (res.status === 401) {
-        location.href = "/loja/entrar";
-        throw new Error("unauthorized");
+      const stores = stRes.ok ? await stRes.json() : [];
+      const products = prRes.ok ? await prRes.json() : [];
+      const orders = orRes.ok ? await orRes.json() : [];
+
+      if (stores.length) {
+        const s = stores[0];
+        document.getElementById("storeName").value = s.store_name || "";
+        document.getElementById("storeCategory").value = s.category || "";
+        document.getElementById("storeTime").value = s.estimated_time || "";
+        document.getElementById("storeFee").value = s.default_delivery_fee ?? 0;
+        document.getElementById("storeSubtitle").textContent = `${s.store_name} • ${s.estimated_time || "20-30 min"} • Taxa: ${fmtBRL(s.default_delivery_fee)}`;
       }
-      return res;
-    }
 
-    function addAddonInputRow(name = "", extra = 0) {
-      const wrap = document.getElementById("addonsBuilder");
-      const row = el("div", "addon-row");
-
-      const nameInp = el("input");
-      nameInp.type = "text";
-      nameInp.placeholder = "Ex: Leite condensado";
-      nameInp.value = name;
-      nameInp.className = "ad-name";
-
-      const extraInp = el("input");
-      extraInp.type = "number";
-      extraInp.step = "0.01";
-      extraInp.min = "0";
-      extraInp.placeholder = "+R$";
-      extraInp.value = Number(extra || 0);
-      extraInp.className = "ad-extra";
-
-      const delBtn = el("button", "btn btn-sm btn-red", "✕");
-      delBtn.type = "button";
-      delBtn.addEventListener("click", () => row.remove());
-
-      row.appendChild(nameInp);
-      row.appendChild(extraInp);
-      row.appendChild(delBtn);
-      wrap.appendChild(row);
-    }
-
-    function collectAddonsFromForm() {
-      const rows = Array.from(document.querySelectorAll("#addonsBuilder .addon-row"));
-      const out = [];
-      rows.forEach((r) => {
-        const n = (r.querySelector(".ad-name")?.value || "").trim();
-        const ex = Number(r.querySelector(".ad-extra")?.value || 0);
-        if (n) out.push({ name: n, extra: ex > 0 ? ex : 0 });
-      });
-      return out;
-    }
-
-    function resetProductForm() {
-      document.getElementById("editProdId").value = "";
-      document.getElementById("prodFormTitle").textContent = "Novo item do cardápio";
-      document.getElementById("cancelEditBtn").classList.add("hidden");
-      document.getElementById("productForm").reset();
-      document.getElementById("prodMaxAddons").value = "3";
-      document.getElementById("addonsBuilder").innerHTML = "";
-      addAddonInputRow("Adicional da casa", 0);
-      document.getElementById("prodMsg").textContent = "";
-    }
-
-    function startEditProduct(p) {
-      document.getElementById("editProdId").value = String(p.id);
-      document.getElementById("prodFormTitle").textContent = "Editar item: " + (p.name || "");
-      document.getElementById("cancelEditBtn").classList.remove("hidden");
-      document.getElementById("prodName").value = p.name || "";
-      document.getElementById("prodDesc").value = p.description || "";
-      document.getElementById("prodImg").value = p.image_url || "";
-      document.getElementById("prodPrice").value = p.price != null ? p.price : "";
-      document.getElementById("prodPromo").value = p.promo_price != null ? p.promo_price : "";
-      document.getElementById("prodMaxAddons").value = p.max_addons != null ? p.max_addons : 3;
-      document.getElementById("prodActive").value = p.is_active === 0 ? "0" : "1";
-
-      const builder = document.getElementById("addonsBuilder");
-      builder.innerHTML = "";
-      const list = Array.isArray(p.addons) ? p.addons : [];
-      if (list.length) {
-        list.forEach((a) => addAddonInputRow(a.name || "", a.extra || 0));
+      const prodBox = document.getElementById("productsBox");
+      if (!products.length) {
+        prodBox.innerHTML = '<div class="muted">Nenhum item cadastrado.</div>';
       } else {
-        addAddonInputRow("", 0);
+        prodBox.innerHTML = products
+          .map(
+            (p) => `
+              <div class="item-row">
+                <div>
+                  <strong>${p.name}</strong>
+                  <div class="muted">${p.description || ""} • Preço: ${fmtBRL(p.effective_price ?? p.price)}</div>
+                </div>
+                <div class="actions">
+                  <button class="btn" type="button" onclick="toggleProduct(${p.id}, ${p.is_active ? 0 : 1})">${p.is_active ? "Pausar" : "Ativar"}</button>
+                  <button class="btn btn-danger" type="button" onclick="deleteProduct(${p.id})">Excluir</button>
+                </div>
+              </div>
+            `
+          )
+          .join("");
       }
-      document.getElementById("prodMsg").textContent = "";
-      document.getElementById("productForm").scrollIntoView({ behavior: "smooth" });
+
+      const ordersBox = document.getElementById("ordersBox");
+      if (!orders.length) {
+        ordersBox.innerHTML = '<div class="muted">Nenhum pedido recebido.</div>';
+      } else {
+        ordersBox.innerHTML = orders
+          .map((o) => {
+            const total = Number(o.items_total || 0) + Number(o.delivery_fee || 0);
+            const canPrep = o.status === "Novo";
+            return `
+              <div class="item-row">
+                <div>
+                  <strong>${o.order_code} • ${o.client_name}</strong>
+                  <div class="muted">${o.client_address} • Total: ${fmtBRL(total)} • Pagamento: ${o.payment_method} (${o.payment_status})</div>
+                </div>
+                <div class="actions">
+                  <span class="badge">${o.status}</span>
+                  ${canPrep ? `<button class="btn btn-green" type="button" onclick="advanceOrder(${o.id}, 'Em preparo')">Preparar e chamar entregador</button>` : ""}
+                </div>
+              </div>
+            `;
+          })
+          .join("");
+      }
     }
 
-    document.getElementById("addAddonRowBtn").addEventListener("click", () => addAddonInputRow("", 0));
-    document.getElementById("cancelEditBtn").addEventListener("click", resetProductForm);
+    async function toggleProduct(id, nextActive) {
+      await fetch(`/api/products/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ is_active: nextActive }),
+      });
+      loadStoreData();
+    }
 
-    document.getElementById("logoutBtn").addEventListener("click", async () => {
-      const res = await fetch("/api/logout", { method: "POST" });
-      const d = await res.json().catch(() => ({}));
-      location.href = d.redirect || "/loja/entrar";
-    });
+    async function deleteProduct(id) {
+      await fetch(`/api/products/${id}`, { method: "DELETE" });
+      loadStoreData();
+    }
+
+    async function advanceOrder(id, status) {
+      await fetch(`/api/orders/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+      });
+      loadStoreData();
+    }
 
     document.getElementById("storeForm").addEventListener("submit", async (e) => {
       e.preventDefault();
-      const msg = document.getElementById("storeMsg");
-      msg.className = "";
-      msg.textContent = "";
-
-      const payload = {
-        store_name: document.getElementById("stName").value.trim(),
-        category: document.getElementById("stCat").value.trim(),
-        estimated_time: document.getElementById("stTime").value.trim(),
-        default_delivery_fee: Number(document.getElementById("stFee").value || 0)
-      };
-
-      const res = await api("/api/establishments/me", {
+      await fetch("/api/establishments/me", {
         method: "PATCH",
-        headers: J,
-        body: JSON.stringify(payload)
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          store_name: document.getElementById("storeName").value.trim(),
+          category: document.getElementById("storeCategory").value.trim(),
+          estimated_time: document.getElementById("storeTime").value.trim(),
+          default_delivery_fee: Number(document.getElementById("storeFee").value || 0),
+        }),
       });
-      const d = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        msg.className = "msg-err";
-        msg.textContent = d.error || "Erro ao salvar dados da loja.";
-        return;
-      }
-      msg.className = "msg-ok";
-      msg.textContent = "Dados da loja atualizados.";
-      loadStoreAndProducts();
+      loadStoreData();
     });
 
     document.getElementById("productForm").addEventListener("submit", async (e) => {
       e.preventDefault();
-      const msg = document.getElementById("prodMsg");
-      msg.className = "";
-      msg.textContent = "";
-
-      const editId = document.getElementById("editProdId").value.trim();
-      const promoRaw = document.getElementById("prodPromo").value.trim();
-      const payload = {
-        name: document.getElementById("prodName").value.trim(),
-        description: document.getElementById("prodDesc").value.trim(),
-        image_url: document.getElementById("prodImg").value.trim(),
-        price: Number(document.getElementById("prodPrice").value || 0),
-        promo_price: promoRaw !== "" ? Number(promoRaw) : null,
-        max_addons: Number(document.getElementById("prodMaxAddons").value || 0),
-        addons: collectAddonsFromForm(),
-        is_active: Number(document.getElementById("prodActive").value)
-      };
-
-      const url = editId ? ("/api/products/" + editId) : "/api/products";
-      const method = editId ? "PATCH" : "POST";
-
-      const res = await api(url, {
-        method,
-        headers: J,
-        body: JSON.stringify(payload)
+      const promoRaw = document.getElementById("prodPromo").value;
+      await fetch("/api/products", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: document.getElementById("prodName").value.trim(),
+          price: Number(document.getElementById("prodPrice").value || 0),
+          promo_price: promoRaw === "" ? null : Number(promoRaw),
+          description: document.getElementById("prodDesc").value.trim(),
+        }),
       });
-      const d = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        msg.className = "msg-err";
-        msg.textContent = d.error || "Erro ao salvar item.";
-        return;
-      }
-      resetProductForm();
-      msg.className = "msg-ok";
-      msg.textContent = "Item salvo com sucesso.";
-      loadStoreAndProducts();
+      e.target.reset();
+      loadStoreData();
     });
 
-    function renderProducts() {
-      const box = document.getElementById("productsList");
-      box.innerHTML = "";
-      if (!productsList.length) {
-        box.appendChild(el("div", "muted", "Nenhum item cadastrado ainda."));
-        return;
-      }
+    document.getElementById("refreshBtn").addEventListener("click", loadStoreData);
+    document.getElementById("logoutBtn").addEventListener("click", async () => {
+      const res = await fetch("/api/logout", { method: "POST" });
+      const data = await res.json().catch(() => ({}));
+      window.location.href = data.redirect || "/loja/entrar";
+    });
 
-      productsList.forEach((p) => {
-        const card = el("div", "item-box");
-        const top = el("div", "row");
-        top.appendChild(el("strong", "", p.name || ""));
-
-        const hasPromo = p.promo_price != null && Number(p.promo_price) > 0 && Number(p.promo_price) < Number(p.price);
-        if (hasPromo) {
-          card.appendChild(el("span", "badge promo", "Promoção: " + brl(p.promo_price)));
-        }
-
-        const priceTxt = hasPromo
-          ? (brl(p.promo_price) + " (de " + brl(p.price) + ")")
-          : brl(p.price);
-        top.appendChild(el("span", "badge", priceTxt));
-        card.appendChild(top);
-
-        if (p.description) {
-          card.appendChild(el("div", "muted", p.description));
-        }
-        const addonsCount = Array.isArray(p.addons) ? p.addons.length : 0;
-        card.appendChild(
-          el(
-            "div",
-            "muted",
-            "Complementos: " + addonsCount + " (máx. " + (p.max_addons != null ? p.max_addons : 3) + ") • " +
-              (p.is_active === 0 ? "Pausado" : "Ativo")
-          )
-        );
-
-        const acts = el("div", "row");
-        acts.style.marginTop = "10px";
-
-        const editBtn = el("button", "btn btn-sm btn-blue", "Editar");
-        editBtn.type = "button";
-        editBtn.addEventListener("click", () => startEditProduct(p));
-
-        const delBtn = el("button", "btn btn-sm btn-red", "Excluir");
-        delBtn.type = "button";
-        delBtn.addEventListener("click", async () => {
-          await api("/api/products/" + p.id, { method: "DELETE" });
-          loadStoreAndProducts();
-        });
-
-        acts.appendChild(editBtn);
-        acts.appendChild(delBtn);
-        card.appendChild(acts);
-        box.appendChild(card);
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("/sw.js").catch(() => {});
       });
     }
 
-    function renderOrders() {
-      const box = document.getElementById("ordersList");
-      box.innerHTML = "";
-      if (!ordersList.length) {
-        box.appendChild(el("div", "muted", "Nenhum pedido recebido até o momento."));
-        return;
-      }
-
-      ordersList.forEach((o) => {
-        const card = el("div", "item-box");
-        const top = el("div", "row");
-        top.appendChild(el("strong", "", (o.order_code || "") + " • " + (o.client_name || "")));
-        top.appendChild(el("span", "badge", o.status || ""));
-        card.appendChild(top);
-
-        const total = Number(o.items_total || 0) + Number(o.delivery_fee || 0);
-        card.appendChild(el("div", "muted", "Total: " + brl(total) + " • " + (o.payment_method || "")));
-        if (o.client_address) {
-          card.appendChild(el("div", "muted", "Endereço: " + o.client_address));
-        }
-
-        if (o.status === "Novo") {
-          const prepBtn = el("button", "btn btn-sm btn-green", "Aceitar e preparar");
-          prepBtn.type = "button";
-          prepBtn.style.marginTop = "8px";
-          prepBtn.addEventListener("click", async () => {
-            await api("/api/orders/" + o.id, {
-              method: "PATCH",
-              headers: J,
-              body: JSON.stringify({ status: "Em preparo" })
-            });
-            loadOrders();
-          });
-          card.appendChild(prepBtn);
-        }
-
-        box.appendChild(card);
-      });
-    }
-
-    async function loadStoreAndProducts() {
-      try {
-        const [eRes, pRes] = await Promise.all([api("/api/establishments"), api("/api/products")]);
-        if (eRes.ok) {
-          const eList = await eRes.json();
-          const st = Array.isArray(eList) ? eList[0] : null;
-          if (st) {
-            storeData = st;
-            document.getElementById("storeHeaderTitle").textContent = "RotaSabor — " + (st.store_name || "Loja");
-            document.getElementById("stName").value = st.store_name || "";
-            document.getElementById("stCat").value = st.category || "";
-            document.getElementById("stTime").value = st.estimated_time || "";
-            document.getElementById("stFee").value = st.default_delivery_fee != null ? st.default_delivery_fee : 0;
-          }
-        }
-        if (pRes.ok) {
-          const pData = await pRes.json();
-          productsList = Array.isArray(pData) ? pData : [];
-          renderProducts();
-        }
-      } catch (_) {}
-    }
-
-    async function loadOrders() {
-      try {
-        const res = await api("/api/orders");
-        if (!res.ok) return;
-        const data = await res.json();
-        ordersList = Array.isArray(data) ? data : [];
-        renderOrders();
-      } catch (_) {}
-    }
-
-    resetProductForm();
-    loadStoreAndProducts();
-    loadOrders();
-    setInterval(loadOrders, 6000);
+    loadStoreData();
+    setInterval(loadStoreData, 8000);
   </script>
 </body>
 </html>
