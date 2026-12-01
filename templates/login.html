@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#16a34a" />
+  <link id="dynamicManifest" rel="manifest" href="/static/manifest-central.json" />
   <title>{{ portal_title or "RotaSabor — Acesso" }}</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
@@ -137,6 +139,7 @@
     const defaultUser = "{{ default_user or 'MarcosRLS1987' }}";
     const defaultPass = "{{ default_pass or 'Marcos1987@' }}";
 
+    const manifestLink = document.getElementById("dynamicManifest");
     const portalHeading = document.getElementById("portalHeading");
     const roleHint = document.getElementById("roleHint");
     const loginUserLabel = document.getElementById("loginUserLabel");
@@ -155,22 +158,31 @@
     loginPass.value = defaultPass;
 
     if (fixedRole === "motoboy") {
+      manifestLink.href = "/static/manifest-motoboy.json";
       portalHeading.textContent = "RotaSabor — Entregador";
       roleHint.textContent = "Entre ou cadastre-se no aplicativo do Entregador.";
       loginUserLabel.textContent = "Usuário do entregador";
       regExtraLabel.textContent = "Veículo (ex.: Moto)";
       regExtra.value = "Moto";
     } else if (fixedRole === "loja") {
+      manifestLink.href = "/static/manifest-loja.json";
       portalHeading.textContent = "RotaSabor — Loja";
       roleHint.textContent = "Entre ou cadastre-se no aplicativo da Loja.";
       loginUserLabel.textContent = "Usuário da loja";
       regExtraLabel.textContent = "Nome do estabelecimento";
       regExtra.placeholder = "Ex.: Lanches do Centro";
     } else {
+      manifestLink.href = "/static/manifest-central.json";
       portalHeading.textContent = "RotaSabor — Central";
       roleHint.textContent = "Entre ou cadastre uma nova conta na Central.";
       loginUserLabel.textContent = "Usuário da Central";
       extraFieldWrap.classList.add("hidden");
+    }
+
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("/sw.js").catch(() => {});
+      });
     }
 
     function setMode(mode) {
