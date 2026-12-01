@@ -261,12 +261,11 @@ def login_required(allowed_roles=None):
             if uid is None:
                 if request.path.startswith("/api/"):
                     return jsonify({"error": "Não autenticado."}), 401
-                target_login = "/admin/entrar"
-                if allowed_roles == ["motoboy"]:
-                    target_login = "/entrar?perfil=motoboy"
-                elif allowed_roles == ["loja"]:
-                    target_login = "/entrar?perfil=loja"
-                return redirect(target_login)
+                if request.path.startswith("/motoboy") or allowed_roles == ["motoboy"]:
+                    return redirect("/motoboy/entrar")
+                if request.path.startswith("/loja") or allowed_roles == ["loja"]:
+                    return redirect("/loja/entrar")
+                return redirect("/central/entrar")
 
             if allowed_roles and urole not in allowed_roles and urole != "admin":
                 if request.path.startswith("/api/"):
@@ -349,7 +348,7 @@ def serialize_order(conn, row):
     }
 
 
-# ---------- Rotas dos 4 Aplicativos ----------
+# ---------- Rotas dos 4 Aplicativos e Seus Logins Exclusivos ----------
 
 @app.get("/")
 def home_redirect():
@@ -357,15 +356,28 @@ def home_redirect():
 
 
 @app.get("/admin/entrar")
-def page_admin_entrar():
-    perfil = request.args.get("perfil", "central")
-    return render_template("login.html", portal_role=perfil, portal_title="RotaSabor — Acesso")
+@app.get("/central/entrar")
+def page_central_entrar():
+    return render_template("login.html", fixed_role="central", portal_title="RotaSabor — Central")
+
+
+@app.get("/loja/entrar")
+def page_loja_entrar():
+    return render_template("login.html", fixed_role="loja", portal_title="RotaSabor — Loja")
+
+
+@app.get("/motoboy/entrar")
+@app.get("/entregador/entrar")
+def page_motoboy_entrar():
+    return render_template("login.html", fixed_role="motoboy", portal_title="RotaSabor — Entregador")
 
 
 @app.get("/entrar")
-def page_entrar():
-    perfil = request.args.get("perfil", "central")
-    return render_template("login.html", portal_role=perfil, portal_title="RotaSabor — Acesso")
+def page_entrar_fallback():
+    perfil = str(request.args.get("perfil") or "central").strip().lower()
+    if perfil not in ("central", "loja", "motoboy"):
+        perfil = "central"
+    return render_template("login.html", fixed_role=perfil, portal_title="RotaSabor — Acesso")
 
 
 @app.get("/central")
@@ -408,7 +420,6 @@ def api_login():
     password = str(data.get("password") or "")
     requested_role = str(data.get("role") or "").strip().lower()
 
-    # 1) Conta Central
     if raw_identifier.lower() in {ADMIN_USERNAME.lower(), "central"} and password == ADMIN_PASSWORD:
         if requested_role and requested_role not in ("central", "admin"):
             return jsonify({"error": "Esta credencial pertence à conta Central."}), 403
@@ -416,7 +427,6 @@ def api_login():
         session["role"] = "admin"
         return jsonify({"ok": True, "role": "admin", "redirect": "/painel"})
 
-    # 2) Conta por utilizador ou telefone (Loja / Motoboy)
     conn = get_db()
     digits = "".join(ch for ch in raw_identifier if ch.isdigit())
     user = conn.execute(
@@ -438,11 +448,11 @@ def api_login():
 def api_logout():
     role = session.get("role")
     session.clear()
-    dest = "/admin/entrar"
+    dest = "/central/entrar"
     if role == "motoboy":
-        dest = "/entrar?perfil=motoboy"
+        dest = "/motoboy/entrar"
     elif role == "loja":
-        dest = "/entrar?perfil=loja"
+        dest = "/loja/entrar"
     return jsonify({"ok": True, "redirect": dest})
 
 
