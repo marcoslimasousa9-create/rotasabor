@@ -10,16 +10,19 @@ from werkzeug.security import check_password_hash, generate_password_hash
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY", "rotasabor-dev-secret-change-in-prod")
 
-ADMIN_USERNAME = os.environ.get("ADMIN_USERNAME", "admin")
-ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "Marcos1987@")
+DEFAULT_USERNAME = os.environ.get("DEFAULT_USERNAME", "MarcosRLS1987")
+DEFAULT_PASSWORD = os.environ.get("DEFAULT_PASSWORD", "Marcos1987@")
 
-STORE_USERNAME = os.environ.get("STORE_USERNAME", "loja")
+ADMIN_USERNAME = os.environ.get("ADMIN_USERNAME", DEFAULT_USERNAME)
+ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", DEFAULT_PASSWORD)
+
+STORE_USERNAME = os.environ.get("STORE_USERNAME", DEFAULT_USERNAME)
 STORE_PHONE = os.environ.get("STORE_PHONE", "17999990001")
-STORE_PASSWORD = os.environ.get("STORE_PASSWORD", "Loja1987@")
+STORE_PASSWORD = os.environ.get("STORE_PASSWORD", DEFAULT_PASSWORD)
 
-COURIER_USERNAME = os.environ.get("COURIER_USERNAME", "motoboy")
+COURIER_USERNAME = os.environ.get("COURIER_USERNAME", DEFAULT_USERNAME)
 COURIER_PHONE = os.environ.get("COURIER_PHONE", "17999990002")
-COURIER_PASSWORD = os.environ.get("COURIER_PASSWORD", "Moto1987@")
+COURIER_PASSWORD = os.environ.get("COURIER_PASSWORD", DEFAULT_PASSWORD)
 
 DB_PATH = os.environ.get("DATABASE_PATH", os.path.join(os.path.dirname(__file__), "rotasabor.db"))
 
@@ -187,7 +190,7 @@ def init_db():
             conn.execute(
                 """
                 INSERT INTO users (role, username, phone, password_hash, full_name)
-                VALUES ('admin', ?, '00000000000', ?, 'Administrador Central')
+                VALUES ('admin', ?, '00000000000', ?, 'Marcos Roberto Lima Sousa')
                 """,
                 (ADMIN_USERNAME, generate_password_hash(ADMIN_PASSWORD)),
             )
@@ -198,7 +201,7 @@ def init_db():
             conn.execute(
                 """
                 INSERT INTO users (role, username, phone, password_hash, full_name)
-                VALUES ('loja', ?, ?, ?, 'Gestor LojaMarcos')
+                VALUES ('loja', ?, ?, ?, 'LojaMarcos')
                 """,
                 (STORE_USERNAME, STORE_PHONE, generate_password_hash(STORE_PASSWORD)),
             )
@@ -210,7 +213,7 @@ def init_db():
             conn.execute(
                 """
                 INSERT INTO users (role, username, phone, password_hash, full_name)
-                VALUES ('motoboy', ?, ?, ?, 'Entregador RotaSabor')
+                VALUES ('motoboy', ?, ?, ?, 'Marcos Entregador')
                 """,
                 (COURIER_USERNAME, COURIER_PHONE, generate_password_hash(COURIER_PASSWORD)),
             )
@@ -254,7 +257,7 @@ def init_db():
             conn.execute(
                 """
                 INSERT INTO couriers (user_id, full_name, phone, vehicle, status)
-                VALUES (?, 'Entregador RotaSabor', ?, 'Moto', 'Offline')
+                VALUES (?, 'Marcos Entregador', ?, 'Moto', 'Offline')
                 """,
                 (moto_user["id"], COURIER_PHONE),
             )
@@ -369,18 +372,36 @@ def home_redirect():
 @app.get("/admin/entrar")
 @app.get("/central/entrar")
 def page_central_entrar():
-    return render_template("login.html", fixed_role="central", portal_title="RotaSabor — Central")
+    return render_template(
+        "login.html",
+        fixed_role="central",
+        default_user=DEFAULT_USERNAME,
+        default_pass=DEFAULT_PASSWORD,
+        portal_title="RotaSabor — Central",
+    )
 
 
 @app.get("/loja/entrar")
 def page_loja_entrar():
-    return render_template("login.html", fixed_role="loja", portal_title="RotaSabor — Loja")
+    return render_template(
+        "login.html",
+        fixed_role="loja",
+        default_user=DEFAULT_USERNAME,
+        default_pass=DEFAULT_PASSWORD,
+        portal_title="RotaSabor — Loja",
+    )
 
 
 @app.get("/motoboy/entrar")
 @app.get("/entregador/entrar")
 def page_motoboy_entrar():
-    return render_template("login.html", fixed_role="motoboy", portal_title="RotaSabor — Entregador")
+    return render_template(
+        "login.html",
+        fixed_role="motoboy",
+        default_user=DEFAULT_USERNAME,
+        default_pass=DEFAULT_PASSWORD,
+        portal_title="RotaSabor — Entregador",
+    )
 
 
 @app.get("/entrar")
@@ -388,7 +409,13 @@ def page_entrar_fallback():
     perfil = str(request.args.get("perfil") or "central").strip().lower()
     if perfil not in ("central", "loja", "motoboy"):
         perfil = "central"
-    return render_template("login.html", fixed_role=perfil, portal_title="RotaSabor — Acesso")
+    return render_template(
+        "login.html",
+        fixed_role=perfil,
+        default_user=DEFAULT_USERNAME,
+        default_pass=DEFAULT_PASSWORD,
+        portal_title="RotaSabor — Acesso",
+    )
 
 
 @app.get("/central")
@@ -431,9 +458,15 @@ def api_login():
     password = str(data.get("password") or "")
     requested_role = str(data.get("role") or "").strip().lower()
 
-    if raw_identifier.lower() in {ADMIN_USERNAME.lower(), "central"} and password == ADMIN_PASSWORD:
-        if requested_role and requested_role not in ("central", "admin"):
-            return jsonify({"error": "Esta credencial pertence à conta Central."}), 403
+    if raw_identifier.lower() == DEFAULT_USERNAME.lower() and password == DEFAULT_PASSWORD:
+        if requested_role == "motoboy":
+            session["user_id"] = 0
+            session["role"] = "motoboy"
+            return jsonify({"ok": True, "role": "motoboy", "redirect": "/motoboy"})
+        if requested_role == "loja":
+            session["user_id"] = 0
+            session["role"] = "loja"
+            return jsonify({"ok": True, "role": "loja", "redirect": "/loja"})
         session["user_id"] = 0
         session["role"] = "admin"
         return jsonify({"ok": True, "role": "admin", "redirect": "/painel"})
