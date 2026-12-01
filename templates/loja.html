@@ -156,7 +156,7 @@
     async function api(url, opts) {
       const res = await fetch(url, opts);
       if (res.status === 401) {
-        location.href = "/login";
+        location.href = "/loja/entrar";
         throw new Error("login");
       }
       return res;
@@ -185,8 +185,9 @@
     });
 
     document.getElementById("logoutBtn").addEventListener("click", async () => {
-      await fetch("/api/logout", { method: "POST" });
-      location.href = "/login";
+      const res = await fetch("/api/logout", { method: "POST" });
+      const d = await res.json().catch(() => ({}));
+      location.href = d.redirect || "/loja/entrar";
     });
 
     document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () => {
