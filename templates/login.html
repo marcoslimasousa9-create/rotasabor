@@ -17,39 +17,15 @@
     }
     .card {
       width: 100%;
-      max-width: 390px;
+      max-width: 380px;
       background: #171f2b;
       border: 1px solid #2a3648;
       border-radius: 16px;
-      padding: 22px 20px;
+      padding: 24px 20px;
       box-shadow: 0 14px 40px rgba(0, 0, 0, 0.45);
     }
-    h1 { font-size: 20px; margin-bottom: 4px; }
-    .sub { font-size: 13px; color: #9ca3af; margin-bottom: 16px; }
-    .role-tabs {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 6px;
-      background: #0f141c;
-      padding: 4px;
-      border-radius: 10px;
-      border: 1px solid #2a3648;
-      margin-bottom: 16px;
-    }
-    .role-btn {
-      padding: 8px 6px;
-      border: none;
-      border-radius: 7px;
-      background: transparent;
-      color: #9ca3af;
-      font-size: 12.5px;
-      font-weight: 700;
-      cursor: pointer;
-    }
-    .role-btn.active {
-      background: #16a34a;
-      color: #ffffff;
-    }
+    h1 { font-size: 20px; margin-bottom: 6px; }
+    .sub { font-size: 13px; color: #9ca3af; margin-bottom: 20px; }
     .field { margin-bottom: 14px; }
     label { display: block; font-size: 13px; color: #cbd5e1; margin-bottom: 6px; }
     input {
@@ -71,7 +47,7 @@
       font-size: 15px;
       font-weight: 700;
       cursor: pointer;
-      margin-top: 4px;
+      margin-top: 6px;
     }
     .btn-submit:hover { background: #15803d; }
     .err {
@@ -80,30 +56,16 @@
       font-size: 13px;
       min-height: 18px;
     }
-    .client-link {
-      display: block;
-      text-align: center;
-      margin-top: 16px;
-      color: #7dd3fc;
-      font-size: 13px;
-      text-decoration: none;
-    }
   </style>
 </head>
 <body>
   <div class="card">
-    <h1>RotaSabor</h1>
-    <p class="sub" id="roleHint">Acesso da Central administrativa</p>
-
-    <div class="role-tabs">
-      <button type="button" class="role-btn" data-role="central">Central</button>
-      <button type="button" class="role-btn" data-role="loja">Loja</button>
-      <button type="button" class="role-btn" data-role="motoboy">Motoboy</button>
-    </div>
+    <h1 id="portalHeading">RotaSabor</h1>
+    <p class="sub" id="roleHint">Acesso exclusivo</p>
 
     <form id="loginForm">
       <div class="field">
-        <label for="usernameInput" id="userLabel">Usuário administrador</label>
+        <label for="usernameInput" id="userLabel">Usuário</label>
         <input id="usernameInput" type="text" autocomplete="username" required />
       </div>
       <div class="field">
@@ -113,45 +75,33 @@
       <button class="btn-submit" type="submit">Entrar</button>
       <div id="errBox" class="err"></div>
     </form>
-
-    <a class="client-link" href="/cliente">Abrir app do Cliente (sem login)</a>
   </div>
 
   <script>
-    const initialRole = "{{ (portal_role or 'central')|lower }}";
-    let currentRole = ["central", "loja", "motoboy"].includes(initialRole) ? initialRole : "central";
-
+    const fixedRole = "{{ (fixed_role or 'central')|lower }}";
+    const portalHeading = document.getElementById("portalHeading");
     const roleHint = document.getElementById("roleHint");
     const userLabel = document.getElementById("userLabel");
     const usernameInput = document.getElementById("usernameInput");
     const passwordInput = document.getElementById("passwordInput");
     const errBox = document.getElementById("errBox");
 
-    function applyRole(role) {
-      currentRole = role;
-      document.querySelectorAll(".role-btn").forEach((b) => {
-        b.classList.toggle("active", b.dataset.role === role);
-      });
-      errBox.textContent = "";
-      passwordInput.value = "";
-      if (role === "motoboy") {
-        roleHint.textContent = "Acesso exclusivo do aplicativo do Motoboy";
-        userLabel.textContent = "Usuário ou celular do motoboy";
-        usernameInput.value = "motoboy";
-      } else if (role === "loja") {
-        roleHint.textContent = "Acesso exclusivo do painel da Loja";
-        userLabel.textContent = "Usuário ou celular da loja";
-        usernameInput.value = "loja";
-      } else {
-        roleHint.textContent = "Acesso exclusivo da Central";
-        userLabel.textContent = "Usuário administrador";
-        usernameInput.value = "admin";
-      }
+    if (fixedRole === "motoboy") {
+      portalHeading.textContent = "RotaSabor — Entregador";
+      roleHint.textContent = "Acesso exclusivo do aplicativo do Entregador.";
+      userLabel.textContent = "Usuário ou celular do entregador";
+      usernameInput.value = "motoboy";
+    } else if (fixedRole === "loja") {
+      portalHeading.textContent = "RotaSabor — Loja";
+      roleHint.textContent = "Acesso exclusivo do aplicativo da Loja.";
+      userLabel.textContent = "Usuário ou celular da loja";
+      usernameInput.value = "loja";
+    } else {
+      portalHeading.textContent = "RotaSabor — Central";
+      roleHint.textContent = "Acesso exclusivo da Central.";
+      userLabel.textContent = "Usuário administrador";
+      usernameInput.value = "admin";
     }
-
-    document.querySelectorAll(".role-btn").forEach((btn) => {
-      btn.addEventListener("click", () => applyRole(btn.dataset.role));
-    });
 
     document.getElementById("loginForm").addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -160,7 +110,7 @@
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          role: currentRole,
+          role: fixedRole,
           username: usernameInput.value.trim(),
           password: passwordInput.value,
         }),
@@ -172,8 +122,6 @@
       }
       window.location.href = data.redirect || "/painel";
     });
-
-    applyRole(currentRole);
   </script>
 </body>
 </html>
