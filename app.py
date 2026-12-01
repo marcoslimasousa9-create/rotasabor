@@ -4,13 +4,22 @@ import sqlite3
 import uuid
 from datetime import datetime, timedelta, timezone
 from functools import wraps
-from flask import Flask, jsonify, redirect, render_template, request, session
+from flask import Flask, jsonify, redirect, render_template, request, send_from_directory, session
 from werkzeug.security import check_password_hash, generate_password_hash
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY", "rotasabor-dev-secret-change-in-prod")
+
 ADMIN_USERNAME = os.environ.get("ADMIN_USERNAME", "admin")
 ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "Marcos1987@")
+
+STORE_USERNAME = os.environ.get("STORE_USERNAME", "loja")
+STORE_PHONE = os.environ.get("STORE_PHONE", "17999990001")
+STORE_PASSWORD = os.environ.get("STORE_PASSWORD", "Loja1987@")
+
+COURIER_USERNAME = os.environ.get("COURIER_USERNAME", "motoboy")
+COURIER_PHONE = os.environ.get("COURIER_PHONE", "17999990002")
+COURIER_PASSWORD = os.environ.get("COURIER_PASSWORD", "Moto1987@")
 
 DB_PATH = os.environ.get("DATABASE_PATH", os.path.join(os.path.dirname(__file__), "rotasabor.db"))
 
@@ -67,6 +76,14 @@ def _ensure_column(conn, table, column, ddl):
         conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}")
 
 
+def _role_home(role):
+    if role == "motoboy":
+        return "/motoboy"
+    if role == "loja":
+        return "/loja"
+    return "/painel"
+
+
 def init_db():
     conn = get_db()
     with conn:
@@ -75,6 +92,7 @@ def init_db():
             CREATE TABLE IF NOT EXISTS users (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 role TEXT NOT NULL,
+                username TEXT UNIQUE,
                 phone TEXT UNIQUE NOT NULL,
                 password_hash TEXT NOT NULL,
                 full_name TEXT DEFAULT '',
@@ -155,6 +173,7 @@ def init_db():
             """
         )
 
+        _ensure_column(conn, "users", "username", "TEXT")
         _ensure_column(conn, "products", "promo_price", "REAL")
         _ensure_column(conn, "products", "max_addons", "INTEGER DEFAULT 3")
         _ensure_column(conn, "products", "addons_json", "TEXT DEFAULT '[]'")
@@ -162,14 +181,38 @@ def init_db():
         _ensure_column(conn, "orders", "offer_expires_at", "TEXT DEFAULT ''")
         _ensure_column(conn, "orders", "courier_net_earning", "REAL DEFAULT 0.0")
 
+        # Conta Loja
+        loja_user = conn.execute("SELECT id FROM users WHERE phone = ?", (STORE_PHONE,)).fetchone()
+        if not loja_user:
+            conn.execute(
+                """
+                INSERT INTO users (role, username, phone, password_hash, full_name)
+                VALUES ('loja', ?, ?, ?, 'Gestor LojaMarcos')
+                """,
+                (STORE_USERNAME, STORE_PHONE, generate_password_hash(STORE_PASSWORD)),
+            )
+            loja_user = conn.execute("SELECT id FROM users WHERE phone = ?", (STORE_PHONE,)).fetchone()
+
+        # Conta Motoboy
+        moto_user = conn.execute("SELECT id FROM users WHERE phone = ?", (COURIER_PHONE,)).fetchone()
+        if not moto_user:
+            conn.execute(
+                """
+                INSERT INTO users (role, username, phone, password_hash, full_name)
+                VALUES ('motoboy', ?, ?, ?, 'Entregador RotaSabor')
+                """,
+                (COURIER_USERNAME, COURIER_PHONE, generate_password_hash(COURIER_PASSWORD)),
+            )
+            moto_user = conn.execute("SELECT id FROM users WHERE phone = ?", (COURIER_PHONE,)).fetchone()
+
         store_count = conn.execute("SELECT COUNT(*) AS c FROM establishments").fetchone()["c"]
         if store_count == 0:
             cur = conn.execute(
                 """
-                INSERT INTO establishments (store_name, category, estimated_time, default_delivery_fee, is_open)
-                VALUES (?, ?, ?, ?, 1)
+                INSERT INTO establishments (owner_user_id, store_name, category, estimated_time, default_delivery_fee, is_open)
+                VALUES (?, ?, ?, ?, ?, 1)
                 """,
-                ("LojaMarcos", "Lanches e Refeições", "15-25 min", 6.0),
+                (loja_user["id"], "LojaMarcos", "Lanches e Refeições", "15-25 min", 6.0),
             )
             st_id = cur.lastrowid
             default_addons = json.dumps(
@@ -200,12 +243,16 @@ def init_db():
             conn.execute(
                 """
                 INSERT INTO couriers (user_id, full_name, phone, vehicle, status)
-                VALUES (0, 'Entregador Central', '', 'Moto', 'Offline')
-                """
+                VALUES (?, 'Entregador RotaSabor', ?, 'Moto', 'Offline')
+                """,
+                (moto_user["id"], COURIER_PHONE),
             )
 
 
-def login_required(role=None):
+def login_required(allowed_roles=None):
+    if isinstance(allowed_roles, str):
+        allowed_roles = [allowed_roles]
+
     def decorator(fn):
         @wraps(fn)
         def wrapper(*args, **kwargs):
@@ -214,11 +261,18 @@ def login_required(role=None):
             if uid is None:
                 if request.path.startswith("/api/"):
                     return jsonify({"error": "Não autenticado."}), 401
-                return redirect("/admin/entrar")
-            if role and urole != role and urole != "admin":
+                target_login = "/admin/entrar"
+                if allowed_roles == ["motoboy"]:
+                    target_login = "/entrar?perfil=motoboy"
+                elif allowed_roles == ["loja"]:
+                    target_login = "/entrar?perfil=loja"
+                return redirect(target_login)
+
+            if allowed_roles and urole not in allowed_roles and urole != "admin":
                 if request.path.startswith("/api/"):
-                    return jsonify({"error": "Acesso negado."}), 403
-                return redirect("/admin/entrar")
+                    return jsonify({"error": "Acesso negado para este perfil."}), 403
+                return redirect(_role_home(urole))
+
             return fn(*args, **kwargs)
 
         return wrapper
@@ -295,32 +349,40 @@ def serialize_order(conn, row):
     }
 
 
-# ---------- Rotas da Central e Aplicativos ----------
+# ---------- Rotas dos 4 Aplicativos ----------
 
 @app.get("/")
 def home_redirect():
-    return redirect("/admin/entrar")
+    return redirect("/cliente")
 
 
 @app.get("/admin/entrar")
 def page_admin_entrar():
-    return render_template("login.html", portal_role="admin", portal_title="RotaSabor — Central")
+    perfil = request.args.get("perfil", "central")
+    return render_template("login.html", portal_role=perfil, portal_title="RotaSabor — Acesso")
 
 
+@app.get("/entrar")
+def page_entrar():
+    perfil = request.args.get("perfil", "central")
+    return render_template("login.html", portal_role=perfil, portal_title="RotaSabor — Acesso")
+
+
+@app.get("/central")
 @app.get("/painel")
-@login_required("admin")
-def page_painel():
+@login_required(["admin"])
+def page_central():
     return render_template("loja.html")
 
 
 @app.get("/loja")
-@login_required("admin")
+@login_required(["loja", "admin"])
 def page_loja():
     return render_template("loja.html")
 
 
 @app.get("/motoboy")
-@login_required("admin")
+@login_required(["motoboy", "admin"])
 def page_motoboy():
     return render_template("app_motoboy.html")
 
@@ -330,36 +392,58 @@ def page_cliente():
     return render_template("app_cliente.html")
 
 
-# ---------- Autenticação ----------
+@app.get("/sw.js")
+def service_worker():
+    resp = send_from_directory(os.path.join(app.root_path, "static"), "sw.js", mimetype="application/javascript")
+    resp.headers["Service-Worker-Allowed"] = "/"
+    return resp
+
+
+# ---------- Autenticação das 3 Contas ----------
 
 @app.post("/api/login")
 def api_login():
     data = request.get_json(silent=True) or {}
     raw_identifier = str(data.get("username") or data.get("phone") or data.get("user") or "").strip()
     password = str(data.get("password") or "")
+    requested_role = str(data.get("role") or "").strip().lower()
 
-    valid_users = {ADMIN_USERNAME.lower(), "admin", "central"}
-    if raw_identifier.lower() in valid_users and password == ADMIN_PASSWORD:
+    # 1) Conta Central
+    if raw_identifier.lower() in {ADMIN_USERNAME.lower(), "central"} and password == ADMIN_PASSWORD:
+        if requested_role and requested_role not in ("central", "admin"):
+            return jsonify({"error": "Esta credencial pertence à conta Central."}), 403
         session["user_id"] = 0
         session["role"] = "admin"
-        return jsonify({"ok": True, "redirect": "/loja"})
+        return jsonify({"ok": True, "role": "admin", "redirect": "/painel"})
 
-    phone = "".join(ch for ch in raw_identifier if ch.isdigit())
-    if phone:
-        conn = get_db()
-        user = conn.execute("SELECT * FROM users WHERE phone = ?", (phone,)).fetchone()
-        if user and check_password_hash(user["password_hash"], password):
-            session["user_id"] = user["id"]
-            session["role"] = user["role"]
-            return jsonify({"ok": True, "redirect": "/loja"})
+    # 2) Conta por utilizador ou telefone (Loja / Motoboy)
+    conn = get_db()
+    digits = "".join(ch for ch in raw_identifier if ch.isdigit())
+    user = conn.execute(
+        "SELECT * FROM users WHERE LOWER(username) = LOWER(?) OR phone = ?",
+        (raw_identifier, digits or raw_identifier),
+    ).fetchone()
+
+    if user and check_password_hash(user["password_hash"], password):
+        if requested_role and user["role"] != requested_role and user["role"] != "admin":
+            return jsonify({"error": f"Esta conta não é do perfil {requested_role}."}), 403
+        session["user_id"] = user["id"]
+        session["role"] = user["role"]
+        return jsonify({"ok": True, "role": user["role"], "redirect": _role_home(user["role"])})
 
     return jsonify({"error": "Usuário ou senha inválidos."}), 401
 
 
 @app.post("/api/logout")
 def api_logout():
+    role = session.get("role")
     session.clear()
-    return jsonify({"ok": True, "redirect": "/admin/entrar"})
+    dest = "/admin/entrar"
+    if role == "motoboy":
+        dest = "/entrar?perfil=motoboy"
+    elif role == "loja":
+        dest = "/entrar?perfil=loja"
+    return jsonify({"ok": True, "redirect": dest})
 
 
 # ---------- Estabelecimentos e Produtos ----------
@@ -372,7 +456,7 @@ def api_establishments():
 
 
 @app.patch("/api/establishments/me")
-@login_required("admin")
+@login_required(["loja", "admin"])
 def api_update_establishment_me():
     data = request.get_json(silent=True) or {}
     conn = get_db()
@@ -404,7 +488,7 @@ def api_update_establishment_me():
 @app.get("/api/products")
 def api_products():
     conn = get_db()
-    if session.get("role") == "admin":
+    if session.get("role") in ("admin", "loja"):
         rows = conn.execute("SELECT * FROM products ORDER BY id DESC").fetchall()
         return jsonify([serialize_product(r) for r in rows])
     rows = conn.execute("SELECT * FROM products WHERE is_active = 1 ORDER BY id DESC").fetchall()
@@ -412,7 +496,7 @@ def api_products():
 
 
 @app.post("/api/products")
-@login_required("admin")
+@login_required(["loja", "admin"])
 def api_create_product():
     data = request.get_json(silent=True) or {}
     name = str(data.get("name") or "").strip()
@@ -449,7 +533,7 @@ def api_create_product():
 
 
 @app.patch("/api/products/<int:product_id>")
-@login_required("admin")
+@login_required(["loja", "admin"])
 def api_update_product(product_id):
     conn = get_db()
     prod = conn.execute("SELECT * FROM products WHERE id = ?", (product_id,)).fetchone()
@@ -494,7 +578,7 @@ def api_update_product(product_id):
 
 
 @app.delete("/api/products/<int:product_id>")
-@login_required("admin")
+@login_required(["loja", "admin"])
 def api_delete_product(product_id):
     conn = get_db()
     with conn:
@@ -505,7 +589,7 @@ def api_delete_product(product_id):
 # ---------- Entregadores ----------
 
 @app.get("/api/couriers")
-@login_required("admin")
+@login_required(["motoboy", "loja", "admin"])
 def api_couriers():
     conn = get_db()
     row = conn.execute("SELECT * FROM couriers LIMIT 1").fetchone()
@@ -514,7 +598,7 @@ def api_couriers():
             cur = conn.execute(
                 """
                 INSERT INTO couriers (user_id, full_name, phone, vehicle, status)
-                VALUES (0, 'Entregador Central', '', 'Moto', 'Offline')
+                VALUES (0, 'Entregador RotaSabor', '', 'Moto', 'Offline')
                 """
             )
             row = conn.execute("SELECT * FROM couriers WHERE id = ?", (cur.lastrowid,)).fetchone()
@@ -522,7 +606,7 @@ def api_couriers():
 
 
 @app.post("/api/couriers/me/location")
-@login_required("admin")
+@login_required(["motoboy", "admin"])
 def api_courier_location():
     data = request.get_json(silent=True) or {}
     conn = get_db()
@@ -545,7 +629,7 @@ def api_courier_location():
 
 
 @app.patch("/api/couriers/me/payout")
-@login_required("admin")
+@login_required(["motoboy", "admin"])
 def api_courier_payout():
     data = request.get_json(silent=True) or {}
     payout_info = str(data.get("payout_info") or "").strip()
@@ -664,7 +748,7 @@ def api_track_orders():
 
 
 @app.get("/api/orders")
-@login_required("admin")
+@login_required(["motoboy", "loja", "admin"])
 def api_list_orders():
     conn = get_db()
     rows = conn.execute("SELECT * FROM orders ORDER BY id DESC").fetchall()
@@ -672,7 +756,7 @@ def api_list_orders():
 
 
 @app.patch("/api/orders/<int:order_id>")
-@login_required("admin")
+@login_required(["motoboy", "loja", "admin"])
 def api_update_order(order_id):
     data = request.get_json(silent=True) or {}
     conn = get_db()
