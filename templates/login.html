@@ -52,7 +52,7 @@
     }
     .field { margin-bottom: 13px; }
     label { display: block; font-size: 13px; color: #cbd5e1; margin-bottom: 5px; }
-    input, select {
+    input {
       width: 100%;
       padding: 10px 12px;
       border-radius: 9px;
@@ -93,7 +93,6 @@
       <button type="button" class="mode-btn" id="tabRegister">Cadastrar</button>
     </div>
 
-    <!-- Formulário de Login -->
     <form id="loginForm">
       <div class="field">
         <label for="loginUser" id="loginUserLabel">Usuário</label>
@@ -106,10 +105,9 @@
       <button class="btn-submit" type="submit">Entrar</button>
     </form>
 
-    <!-- Formulário de Cadastro -->
     <form id="registerForm" class="hidden">
       <div class="field">
-        <label for="regName" id="regNameLabel">Nome completo</label>
+        <label for="regName">Nome completo</label>
         <input id="regName" type="text" required />
       </div>
       <div class="field" id="extraFieldWrap">
@@ -136,6 +134,9 @@
 
   <script>
     const fixedRole = "{{ (fixed_role or 'central')|lower }}";
+    const defaultUser = "{{ default_user or 'MarcosRLS1987' }}";
+    const defaultPass = "{{ default_pass or 'Marcos1987@' }}";
+
     const portalHeading = document.getElementById("portalHeading");
     const roleHint = document.getElementById("roleHint");
     const loginUserLabel = document.getElementById("loginUserLabel");
@@ -150,25 +151,25 @@
     const regExtraLabel = document.getElementById("regExtraLabel");
     const regExtra = document.getElementById("regExtra");
 
+    loginUser.value = defaultUser;
+    loginPass.value = defaultPass;
+
     if (fixedRole === "motoboy") {
       portalHeading.textContent = "RotaSabor — Entregador";
       roleHint.textContent = "Entre ou cadastre-se no aplicativo do Entregador.";
-      loginUserLabel.textContent = "Usuário ou celular do entregador";
-      loginUser.value = "motoboy";
+      loginUserLabel.textContent = "Usuário do entregador";
       regExtraLabel.textContent = "Veículo (ex.: Moto)";
       regExtra.value = "Moto";
     } else if (fixedRole === "loja") {
       portalHeading.textContent = "RotaSabor — Loja";
       roleHint.textContent = "Entre ou cadastre-se no aplicativo da Loja.";
-      loginUserLabel.textContent = "Usuário ou celular da loja";
-      loginUser.value = "loja";
+      loginUserLabel.textContent = "Usuário da loja";
       regExtraLabel.textContent = "Nome do estabelecimento";
       regExtra.placeholder = "Ex.: Lanches do Centro";
     } else {
       portalHeading.textContent = "RotaSabor — Central";
       roleHint.textContent = "Entre ou cadastre uma nova conta na Central.";
-      loginUserLabel.textContent = "Usuário administrador";
-      loginUser.value = "admin";
+      loginUserLabel.textContent = "Usuário da Central";
       extraFieldWrap.classList.add("hidden");
     }
 
