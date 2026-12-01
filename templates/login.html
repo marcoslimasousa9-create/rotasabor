@@ -17,7 +17,7 @@
     label { display: block; font-size: 13px; font-weight: 700; color: #cbd5e1; margin: 12px 0 5px; }
     input { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #334155; background: #1e293b; color: #f8fafc; font-size: 16px; }
     .btn { width: 100%; margin-top: 16px; padding: 12px 16px; border-radius: 10px; border: 1px solid #16a34a; background: #16a34a; color: #f8fafc; font-size: 16px; font-weight: 800; cursor: pointer; text-decoration: none; display: inline-block; text-align: center; }
-    .btn-sec { background: #1e293b; border-color: #334155; margin-top: 8px; font-size: 14px; padding: 10px 12px; }
+    .btn-sec { background: #1e293b; border-color: #334155; margin-top: 0; font-size: 14px; padding: 10px 12px; }
     .msg { margin-top: 12px; font-size: 14px; color: #fca5a5; min-height: 20px; }
     .footer-links { margin-top: 14px; padding-top: 12px; border-top: 1px solid #1f2937; display: flex; flex-direction: column; gap: 8px; }
     .hidden { display: none !important; }
@@ -45,7 +45,7 @@
       <div class="msg" id="msgBox"></div>
     </form>
 
-    <div class="footer-links" id="extraLinks">
+    <div class="footer-links hidden" id="extraLinks">
       <a class="btn btn-sec hidden" id="storeRegLink" href="/loja/cadastro">Cadastrar nova loja</a>
       <a class="btn btn-sec hidden" id="courierRegLink" href="/motoboy/cadastro">Cadastrar novo motoboy</a>
       <a class="btn btn-sec hidden" id="clientLink" href="/cliente">Abrir app do cliente</a>
@@ -53,8 +53,9 @@
   </div>
 
   <script>
-    const mode = document.body.dataset.mode || "all";
-    let activeRole = (mode === "store" || mode === "courier" || mode === "admin") ? mode : "admin";
+    const mode = String(document.body.dataset.mode || "all").trim();
+    const isDedicated = (mode === "store" || mode === "courier" || mode === "admin");
+    let activeRole = isDedicated ? mode : "admin";
 
     const titleEl = document.getElementById("portalTitle");
     const subEl = document.getElementById("portalSubtitle");
@@ -74,48 +75,47 @@
       clientLink.classList.add("hidden");
       extraLinks.classList.add("hidden");
 
+      if (isDedicated) {
+        tabsBox.remove();
+      }
+
       if (activeRole === "store") {
-        titleEl.textContent = "RotaSabor — Portal da Loja";
-        subEl.textContent = "Acesso exclusivo para estabelecimentos parceiros.";
+        titleEl.textContent = "RotaSabor — Loja";
+        subEl.textContent = "Acesso e cadastro exclusivo para lojas.";
         userLabel.textContent = "E-mail da loja";
         userInput.placeholder = "loja@exemplo.com";
-        if (mode === "all") {
-          storeRegLink.classList.remove("hidden");
-          extraLinks.classList.remove("hidden");
-        }
+        storeRegLink.classList.remove("hidden");
+        extraLinks.classList.remove("hidden");
       } else if (activeRole === "courier") {
-        titleEl.textContent = "RotaSabor — App do Motoboy";
-        subEl.textContent = "Acesso exclusivo para entregadores cadastrados.";
+        titleEl.textContent = "RotaSabor — Motoboy";
+        subEl.textContent = "Acesso e cadastro exclusivo para motoboys.";
         userLabel.textContent = "Telefone com DDD";
         userInput.placeholder = "Ex: 17999999999";
-        if (mode === "all") {
-          courierRegLink.classList.remove("hidden");
-          extraLinks.classList.remove("hidden");
-        }
+        courierRegLink.classList.remove("hidden");
+        extraLinks.classList.remove("hidden");
       } else {
-        titleEl.textContent = "RotaSabor — Central de Gestão";
-        subEl.textContent = "Acesso restrito à administração da plataforma.";
+        titleEl.textContent = "RotaSabor — Central";
+        subEl.textContent = "Acesso exclusivo da central.";
         userLabel.textContent = "Usuário administrador";
         userInput.placeholder = "admin";
-        if (mode === "all") {
+        if (!isDedicated) {
           storeRegLink.classList.remove("hidden");
           courierRegLink.classList.remove("hidden");
           clientLink.classList.remove("hidden");
           extraLinks.classList.remove("hidden");
         }
       }
-      if (mode !== "all") {
-        tabsBox.classList.add("hidden");
-      }
     }
 
-    tabsBox.addEventListener("click", (e) => {
-      const btn = e.target.closest("button.tab");
-      if (!btn || mode !== "all") return;
-      activeRole = btn.dataset.role;
-      msgBox.textContent = "";
-      applyRoleUI();
-    });
+    if (!isDedicated && tabsBox) {
+      tabsBox.addEventListener("click", (e) => {
+        const btn = e.target.closest("button.tab");
+        if (!btn) return;
+        activeRole = btn.dataset.role;
+        msgBox.textContent = "";
+        applyRoleUI();
+      });
+    }
 
     document.getElementById("loginForm").addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -126,7 +126,7 @@
         body: JSON.stringify({
           user: userInput.value.trim(),
           password: document.getElementById("passInput").value,
-          expected_role: mode !== "all" ? mode : activeRole
+          expected_role: isDedicated ? mode : activeRole
         })
       });
       const data = await res.json().catch(() => ({}));
