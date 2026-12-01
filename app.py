@@ -9,6 +9,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY", "rotasabor-dev-secret-change-in-prod")
+# Troca "admin123" pela senha da tua central ou configura ADMIN_PASSWORD no Render
 ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "admin123")
 
 DB_PATH = os.environ.get("DATABASE_PATH", os.path.join(os.path.dirname(__file__), "rotasabor.db"))
@@ -201,7 +202,7 @@ def login_required(role=None):
         def wrapper(*args, **kwargs):
             uid = session.get("user_id")
             urole = session.get("role")
-            if not uid:
+            if uid is None:
                 if request.path.startswith("/api/"):
                     return jsonify({"error": "Não autenticado."}), 401
                 target = {
@@ -304,7 +305,7 @@ def page_cliente():
 
 @app.get("/painel")
 def page_painel_redirect():
-    if session.get("user_id") and session.get("role") in ("store", "admin"):
+    if session.get("user_id") is not None and session.get("role") in ("store", "admin"):
         return redirect("/loja")
     return redirect("/loja/entrar")
 
