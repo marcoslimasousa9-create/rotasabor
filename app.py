@@ -4,7 +4,7 @@ import sqlite3
 import uuid
 from datetime import datetime, timedelta, timezone
 from functools import wraps
-from flask import Flask, jsonify, redirect, render_template, request, session, url_for
+from flask import Flask, jsonify, redirect, render_template, request, session
 from werkzeug.security import check_password_hash, generate_password_hash
 
 app = Flask(__name__)
@@ -299,6 +299,13 @@ def home_redirect():
 @app.get("/cliente")
 def page_cliente():
     return render_template("app_cliente.html")
+
+
+@app.get("/painel")
+def page_painel_redirect():
+    if session.get("user_id") and session.get("role") in ("store", "admin"):
+        return redirect("/loja")
+    return redirect("/loja/entrar")
 
 
 @app.get("/loja/entrar")
