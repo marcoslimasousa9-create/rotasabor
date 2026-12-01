@@ -1,1 +1,225 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RotaSabor — Central Administrativa</title>
+  <style>
+    :root {
+      --bg: #0f141c;
+      --card: #171f2b;
+      --card-elev: #1e2838;
+      --border: #2a3648;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --green: #16a34a;
+      --blue: #0096ff;
+      --red: #dc2626;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); min-height: 100vh; padding: 18px 16px 40px; }
+    .container { max-width: 1120px; margin: 0 auto; }
+    .topbar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 12px; background: var(--card); border: 1px solid var(--border);
+      border-radius: 14px; padding: 14px 18px; margin-bottom: 18px;
+    }
+    .topbar h1 { font-size: 20px; }
+    .topbar p { font-size: 13px; color: var(--muted); margin-top: 2px; }
+    .nav-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .btn {
+      padding: 9px 14px; border-radius: 9px; border: 1px solid var(--border);
+      background: var(--card-elev); color: var(--text); font-size: 13px; font-weight: 600;
+      text-decoration: none; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .btn-primary { background: var(--green); border-color: var(--green); color: #fff; }
+    .btn-blue { background: var(--blue); border-color: var(--blue); color: #fff; }
+    .btn-danger { background: var(--red); border-color: var(--red); color: #fff; }
 
+    .kpi-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px; margin-bottom: 18px;
+    }
+    .kpi {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 14px 16px;
+    }
+    .kpi span { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    .kpi strong { font-size: 20px; color: #f9fafb; }
+
+    .grid-2 {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 16px; margin-bottom: 18px;
+    }
+    .panel {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 14px; padding: 16px;
+    }
+    .panel h2 { font-size: 16px; margin-bottom: 12px; }
+    .list-item {
+      background: var(--card-elev); border: 1px solid var(--border);
+      border-radius: 10px; padding: 12px; margin-bottom: 10px;
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
+    }
+    .list-item:last-child { margin-bottom: 0; }
+    .meta { font-size: 12.5px; color: var(--muted); margin-top: 3px; }
+    .badge {
+      padding: 4px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700;
+      background: rgba(0, 150, 255, 0.18); color: #7dd3fc;
+    }
+    .badge.online { background: rgba(22, 163, 74, 0.22); color: #86efac; }
+    .empty { color: var(--muted); font-size: 13.5px; padding: 8px 0; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="topbar">
+      <div>
+        <h1>RotaSabor — Central Administrativa</h1>
+        <p>Visão geral da operação, lojas, entregadores e pedidos em tempo real.</p>
+      </div>
+      <div class="nav-actions">
+        <a class="btn btn-blue" href="/loja">Abrir App Loja</a>
+        <a class="btn" href="/motoboy">Abrir App Entregador</a>
+        <a class="btn" href="/cliente">Abrir App Cliente</a>
+        <button id="refreshBtn" class="btn btn-primary" type="button">Atualizar</button>
+        <button id="logoutBtn" class="btn btn-danger" type="button">Sair</button>
+      </div>
+    </header>
+
+    <section class="kpi-grid">
+      <div class="kpi">
+        <span>Total de pedidos</span>
+        <strong id="kpiTotalOrders">0</strong>
+      </div>
+      <div class="kpi">
+        <span>Pedidos ativos</span>
+        <strong id="kpiActiveOrders">0</strong>
+      </div>
+      <div class="kpi">
+        <span>Volume movimentado</span>
+        <strong id="kpiVolume">R$ 0,00</strong>
+      </div>
+      <div class="kpi">
+        <span>Entregadores cadastrados</span>
+        <strong id="kpiCouriers">0</strong>
+      </div>
+    </section>
+
+    <div class="grid-2">
+      <section class="panel">
+        <h2>Estabelecimentos cadastrados</h2>
+        <div id="storesBox" class="empty">Carregando...</div>
+      </section>
+
+      <section class="panel">
+        <h2>Entregadores e status operacional</h2>
+        <div id="couriersBox" class="empty">Carregando...</div>
+      </section>
+    </div>
+
+    <section class="panel">
+      <h2>Pedidos recentes na operação</h2>
+      <div id="ordersBox" class="empty">Carregando...</div>
+    </section>
+  </div>
+
+  <script>
+    function fmtBRL(v) {
+      return Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+    }
+
+    async function loadCentralData() {
+      const [stRes, coRes, orRes] = await Promise.all([
+        fetch("/api/establishments"),
+        fetch("/api/couriers"),
+        fetch("/api/orders"),
+      ]);
+
+      const stores = stRes.ok ? await stRes.json() : [];
+      const couriers = coRes.ok ? await coRes.json() : [];
+      const orders = orRes.ok ? await orRes.json() : [];
+
+      const activeOrders = orders.filter((o) => o.status !== "Entregue");
+      const totalVolume = orders.reduce(
+        (acc, o) => acc + Number(o.items_total || 0) + Number(o.delivery_fee || 0),
+        0
+      );
+
+      document.getElementById("kpiTotalOrders").textContent = String(orders.length);
+      document.getElementById("kpiActiveOrders").textContent = String(activeOrders.length);
+      document.getElementById("kpiVolume").textContent = fmtBRL(totalVolume);
+      document.getElementById("kpiCouriers").textContent = String(couriers.length);
+
+      const storesBox = document.getElementById("storesBox");
+      if (!stores.length) {
+        storesBox.innerHTML = '<div class="empty">Nenhum estabelecimento cadastrado.</div>';
+      } else {
+        storesBox.innerHTML = stores
+          .map(
+            (s) => `
+              <div class="list-item">
+                <div>
+                  <strong>${s.store_name}</strong>
+                  <div class="meta">${s.category || "Lanches"} • Tempo: ${s.estimated_time || "20-30 min"} • Taxa: ${fmtBRL(s.default_delivery_fee)}</div>
+                </div>
+                <span class="badge online">${s.is_open ? "Ativo" : "Fechado"}</span>
+              </div>
+            `
+          )
+          .join("");
+      }
+
+      const couriersBox = document.getElementById("couriersBox");
+      if (!couriers.length) {
+        couriersBox.innerHTML = '<div class="empty">Nenhum entregador cadastrado.</div>';
+      } else {
+        couriersBox.innerHTML = couriers
+          .map((c) => {
+            const online = c.status === "Online";
+            return `
+              <div class="list-item">
+                <div>
+                  <strong>${c.full_name || "Entregador"}</strong>
+                  <div class="meta">${c.vehicle || "Moto"} • Celular: ${c.phone || "—"} • Pix: ${c.payout_info || "Não informado"}</div>
+                </div>
+                <span class="badge ${online ? "online" : ""}">${c.status || "Offline"}</span>
+              </div>
+            `;
+          })
+          .join("");
+      }
+
+      const ordersBox = document.getElementById("ordersBox");
+      if (!orders.length) {
+        ordersBox.innerHTML = '<div class="empty">Nenhum pedido registrado até o momento.</div>';
+      } else {
+        ordersBox.innerHTML = orders
+          .map((o) => {
+            const total = Number(o.items_total || 0) + Number(o.delivery_fee || 0);
+            return `
+              <div class="list-item">
+                <div>
+                  <strong>${o.order_code} • ${o.store_name}</strong>
+                  <div class="meta">Cliente: ${o.client_name} (${o.client_phone}) • Endereço: ${o.client_address} • Total: ${fmtBRL(total)} • Pagamento: ${o.payment_method} (${o.payment_status})</div>
+                </div>
+                <span class="badge">${o.status}</span>
+              </div>
+            `;
+          })
+          .join("");
+      }
+    }
+
+    document.getElementById("refreshBtn").addEventListener("click", loadCentralData);
+    document.getElementById("logoutBtn").addEventListener("click", async () => {
+      const res = await fetch("/api/logout", { method: "POST" });
+      const data = await res.json().catch(() => ({}));
+      window.location.href = data.redirect || "/central/entrar";
+    });
+
+    loadCentralData();
+    setInterval(loadCentralData, 8000);
+  </script>
+</body>
+</html>
