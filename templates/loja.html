@@ -126,16 +126,7 @@
   </div>
 
   <script>
-    const brl = (n) => Number(n || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-    const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&", "<": "<", ">": ">", '"': """, "'": "'" }[c]));
-    const safeSrc = (u) => {
-      const s = String(u || "").trim();
-      if (s.startsWith("data:image/")) return s;
-      if (s.startsWith("https://") || s.startsWith("http://") || s.startsWith("/")) return esc(s);
-      return "";
-    };
     const J = { "Content-Type": "application/json" };
-
     let orders = [];
     let productsCache = [];
     let storeDeliveryFee = 0;
@@ -144,9 +135,30 @@
     let audioCtx = null;
     let knownNew = null;
 
+    function brl(n) {
+      return Number(n || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+    }
+
+    function safeSrc(u) {
+      const s = String(u || "").trim();
+      if (s.startsWith("data:image/")) return s;
+      if (s.startsWith("https://") || s.startsWith("http://") || s.startsWith("/")) return s;
+      return "";
+    }
+
+    function el(tag, cls, text) {
+      const node = document.createElement(tag);
+      if (cls) node.className = cls;
+      if (text !== undefined && text !== null) node.textContent = String(text);
+      return node;
+    }
+
     async function api(url, opts) {
       const res = await fetch(url, opts);
-      if (res.status === 401) { location.href = "/login"; throw new Error("login"); }
+      if (res.status === 401) {
+        location.href = "/login";
+        throw new Error("login");
+      }
       return res;
     }
 
@@ -181,7 +193,10 @@
       document.querySelectorAll(".tab").forEach((x) => x.classList.toggle("on", x === b));
       document.getElementById("tab-orders").classList.toggle("hidden", b.dataset.tab !== "orders");
       document.getElementById("tab-products").classList.toggle("hidden", b.dataset.tab !== "products");
-      if (b.dataset.tab === "products") { loadProfileFee(); loadProducts(); }
+      if (b.dataset.tab === "products") {
+        loadProfileFee();
+        loadProducts();
+      }
     }));
 
     document.getElementById("showAllBtn").addEventListener("click", (e) => {
@@ -193,53 +208,111 @@
     function minutesAgo(iso) {
       if (!iso) return "";
       const m = Math.max(0, Math.round((Date.now() - new Date(iso + "Z").getTime()) / 60000));
-      return m < 1 ? "agora" : `há ${m} min`;
-    }
-
-    function actionsFor(o) {
-      const b = (act, label, cls) => `<button class="btn ${cls}" type="button" data-act="${act}" data-id="${o.id}">${label}</button>`;
-      if (o.status === "Aguardando loja") return b("preparing", "Iniciar preparo", "") + b("dispatch", "Chamar motoboy", "btn-green") + b("cancel", "Recusar", "btn-red");
-      if (o.status === "Em preparo") return b("dispatch", "Chamar motoboy", "btn-green") + b("cancel", "Cancelar", "btn-red");
-      if (o.status === "Aguardando entregador") return b("dispatch", "Chamar motoboy", "btn-yellow") + b("cancel", "Cancelar", "btn-red");
-      return "";
+      return m < 1 ? "agora" : "há " + m + " min";
     }
 
     function infoFor(o) {
       if (o.status === "Aguardando entregador") {
-        if (o.offer && o.offer.seconds_left > 0) return `📨 Oferta enviada para ${esc(o.offer.to)} — expira em ${o.offer.seconds_left}s`;
-        if (o.offer) return `⏱️ ${esc(o.offer.to)} não respondeu. Chame outro motoboy.`;
-        return o.offer_note ? `↩️ ${esc(o.offer_note)}. Chame outro motoboy.` : "Pronto! Escolha um motoboy para a entrega.";
+        if (o.offer && o.offer.seconds_left > 0) {
+          return "📨 Oferta enviada para " + (o.offer.to || "motoboy") + " — expira em " + o.offer.seconds_left + "s";
+        }
+        if (o.offer) {
+          return "⏱️ " + (o.offer.to || "Motoboy") + " não respondeu. Chame outro motoboy.";
+        }
+        return o.offer_note ? ("↩️ " + o.offer_note + ". Chame outro motoboy.") : "Pronto! Escolha um motoboy para a entrega.";
       }
-      if (o.status === "Aceito pelo entregador") return `🛵 ${esc(o.courier_name || "Motoboy")} está a caminho da loja.`;
-      if (o.status === "Em rota") return `🛵 ${esc(o.courier_name || "Motoboy")} saiu para entrega.`;
+      if (o.status === "Aceito pelo entregador") return "🛵 " + (o.courier_name || "Motoboy") + " está a caminho da loja.";
+      if (o.status === "Em rota") return "🛵 " + (o.courier_name || "Motoboy") + " saiu para entrega.";
       if (o.status === "Entregue") return "✅ Entregue.";
       return "";
     }
 
+    function makeActionBtn(act, label, cls, orderId) {
+      const btn = el("button", cls ? ("btn " + cls) : "btn", label);
+      btn.type = "button";
+      btn.dataset.act = act;
+      btn.dataset.id = String(orderId);
+      return btn;
+    }
+
     function renderOrders() {
       const grid = document.getElementById("ordersGrid");
+      grid.innerHTML = "";
       const list = orders.filter((o) => showAll || !["Entregue", "Cancelado"].includes(o.status));
-      grid.innerHTML = list.map((o) => `
-        <div class="card ${o.status === "Aguardando loja" ? "new" : ""}">
-          <div class="row"><span class="code">${esc(o.order_code)}</span><span class="badge">${esc(o.status)}</span></div>
-          <div class="muted">${esc(o.client_name)} • ${minutesAgo(o.created_at)}</div>
-          <ul>${(o.items || []).map((i) => `<li><strong>${i.qty}x</strong> ${esc(i.name)}</li>`).join("")}</ul>
-          <div class="row"><span class="muted">${esc(o.payment_method || "")}</span><strong>${brl(Number(o.items_total) + Number(o.delivery_fee))}</strong></div>
-          <div class="muted" style="margin-top:6px;">${infoFor(o)}</div>
-          <div class="actions">${actionsFor(o)}</div>
-        </div>
-      `).join("") || `<div class="empty">Nenhum pedido no momento.</div>`;
+      if (!list.length) {
+        grid.appendChild(el("div", "empty", "Nenhum pedido no momento."));
+        return;
+      }
+
+      list.forEach((o) => {
+        const card = el("div", o.status === "Aguardando loja" ? "card new" : "card");
+
+        const topRow = el("div", "row");
+        topRow.appendChild(el("span", "code", o.order_code || ""));
+        topRow.appendChild(el("span", "badge", o.status || ""));
+        card.appendChild(topRow);
+
+        const who = el("div", "muted", (o.client_name || "") + " • " + minutesAgo(o.created_at));
+        card.appendChild(who);
+
+        const ul = el("ul");
+        (o.items || []).forEach((i) => {
+          const li = el("li");
+          const strong = el("strong", "", (i.qty || 1) + "x ");
+          li.appendChild(strong);
+          li.appendChild(document.createTextNode(i.name || ""));
+          ul.appendChild(li);
+        });
+        card.appendChild(ul);
+
+        const payRow = el("div", "row");
+        payRow.appendChild(el("span", "muted", o.payment_method || ""));
+        payRow.appendChild(el("strong", "", brl(Number(o.items_total || 0) + Number(o.delivery_fee || 0))));
+        card.appendChild(payRow);
+
+        const infoText = infoFor(o);
+        if (infoText) {
+          const infoDiv = el("div", "muted", infoText);
+          infoDiv.style.marginTop = "6px";
+          card.appendChild(infoDiv);
+        }
+
+        const actions = el("div", "actions");
+        if (o.status === "Aguardando loja") {
+          actions.appendChild(makeActionBtn("preparing", "Iniciar preparo", "", o.id));
+          actions.appendChild(makeActionBtn("dispatch", "Chamar motoboy", "btn-green", o.id));
+          actions.appendChild(makeActionBtn("cancel", "Recusar", "btn-red", o.id));
+        } else if (o.status === "Em preparo") {
+          actions.appendChild(makeActionBtn("dispatch", "Chamar motoboy", "btn-green", o.id));
+          actions.appendChild(makeActionBtn("cancel", "Cancelar", "btn-red", o.id));
+        } else if (o.status === "Aguardando entregador") {
+          actions.appendChild(makeActionBtn("dispatch", "Chamar motoboy", "btn-yellow", o.id));
+          actions.appendChild(makeActionBtn("cancel", "Cancelar", "btn-red", o.id));
+        }
+        card.appendChild(actions);
+        grid.appendChild(card);
+      });
     }
 
     document.getElementById("ordersGrid").addEventListener("click", async (e) => {
       const btn = e.target.closest("button[data-act]");
       if (!btn) return;
-      if (btn.dataset.act === "dispatch") { openDispatch(Number(btn.dataset.id)); return; }
+      if (btn.dataset.act === "dispatch") {
+        openDispatch(Number(btn.dataset.id));
+        return;
+      }
       if (btn.dataset.act === "cancel" && !confirm("Cancelar este pedido?")) return;
       btn.disabled = true;
       try {
-        const res = await api(`/api/store/orders/${btn.dataset.id}`, { method: "PATCH", headers: J, body: JSON.stringify({ action: btn.dataset.act }) });
-        if (!res.ok) { const d = await res.json().catch(() => ({})); alert(d.error || "Não foi possível atualizar."); }
+        const res = await api("/api/store/orders/" + btn.dataset.id, {
+          method: "PATCH",
+          headers: J,
+          body: JSON.stringify({ action: btn.dataset.act })
+        });
+        if (!res.ok) {
+          const d = await res.json().catch(() => ({}));
+          alert(d.error || "Não foi possível atualizar.");
+        }
       } catch (_) {}
       loadOrders();
     });
@@ -257,9 +330,10 @@
       const res = await api("/api/store/couriers");
       if (!res.ok) return;
       const data = await res.json();
-      const hasLoc = data.store.lat != null;
-      document.getElementById("dispatchInfo").textContent = data.couriers.length
-        ? `${data.couriers.length} motoboy(s) online. ${hasLoc ? "Os mais próximos aparecem primeiro." : "Defina a localização da loja para ver as distâncias."}`
+      const hasLoc = data.store && data.store.lat != null;
+      const couriers = data.couriers || [];
+      document.getElementById("dispatchInfo").textContent = couriers.length
+        ? (couriers.length + " motoboy(s) online. " + (hasLoc ? "Os mais próximos aparecem primeiro." : "Defina a localização da loja para ver as distâncias."))
         : "Nenhum motoboy online agora.";
       document.getElementById("setLocBtn").classList.toggle("hidden", hasLoc);
 
@@ -271,30 +345,57 @@
       if (dMap) {
         dLayer.clearLayers();
         const pts = [];
-        if (hasLoc) { L.marker([data.store.lat, data.store.lng]).addTo(dLayer).bindTooltip("Sua loja"); pts.push([data.store.lat, data.store.lng]); }
-        data.couriers.forEach((c) => {
+        if (hasLoc) {
+          L.marker([data.store.lat, data.store.lng]).addTo(dLayer).bindTooltip("Sua loja");
+          pts.push([data.store.lat, data.store.lng]);
+        }
+        couriers.forEach((c) => {
           if (c.lat == null) return;
-          L.circleMarker([c.lat, c.lng], { radius: 10, color: "#16a34a", fillColor: "#22c55e", fillOpacity: 0.9 }).addTo(dLayer).bindTooltip(esc(c.name), { permanent: true, direction: "top" });
+          L.circleMarker([c.lat, c.lng], { radius: 10, color: "#16a34a", fillColor: "#22c55e", fillOpacity: 0.9 })
+            .addTo(dLayer)
+            .bindTooltip(String(c.name || "Motoboy"), { permanent: true, direction: "top" });
           pts.push([c.lat, c.lng]);
         });
         if (dFirst) {
           dFirst = false;
-          setTimeout(() => { dMap.invalidateSize(); if (pts.length) dMap.fitBounds(pts, { padding: [40, 40], maxZoom: 16 }); }, 200);
+          setTimeout(() => {
+            dMap.invalidateSize();
+            if (pts.length) dMap.fitBounds(pts, { padding: [40, 40], maxZoom: 16 });
+          }, 200);
         }
       }
 
-      document.getElementById("dispatchList").innerHTML = data.couriers.map((c) => `
-        <div class="row" style="padding:10px 0;border-bottom:1px solid #1f2937;">
-          <div><strong>${esc(c.name)}</strong> <span class="muted">• ${esc(c.vehicle || "Moto")}${c.distance_km != null ? ` • ${c.distance_km} km` : ""}${c.busy ? " • em entrega" : ""}</span></div>
-          <button class="btn btn-green" type="button" data-call="${c.id}">Chamar</button>
-        </div>
-      `).join("");
+      const listEl = document.getElementById("dispatchList");
+      listEl.innerHTML = "";
+      couriers.forEach((c) => {
+        const row = el("div", "row");
+        row.style.padding = "10px 0";
+        row.style.borderBottom = "1px solid #1f2937";
+        const left = el("div");
+        left.appendChild(el("strong", "", c.name || "Motoboy"));
+        const detail = " • " + (c.vehicle || "Moto") + (c.distance_km != null ? (" • " + c.distance_km + " km") : "") + (c.busy ? " • em entrega" : "");
+        left.appendChild(el("span", "muted", detail));
+        const callBtn = el("button", "btn btn-green", "Chamar");
+        callBtn.type = "button";
+        callBtn.dataset.call = String(c.id);
+        row.appendChild(left);
+        row.appendChild(callBtn);
+        listEl.appendChild(row);
+      });
     }
 
     async function sendDispatch(body) {
-      const res = await api(`/api/store/orders/${dOrderId}`, { method: "PATCH", headers: J, body: JSON.stringify(body) });
+      const res = await api("/api/store/orders/" + dOrderId, {
+        method: "PATCH",
+        headers: J,
+        body: JSON.stringify(body)
+      });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { alert(d.error || "Não foi possível chamar."); refreshDispatch(); return; }
+      if (!res.ok) {
+        alert(d.error || "Não foi possível chamar.");
+        refreshDispatch();
+        return;
+      }
       document.getElementById("dispatchModal").classList.remove("open");
       loadOrders();
     }
@@ -306,29 +407,38 @@
     document.getElementById("dispatchAll").addEventListener("click", () => sendDispatch({ action: "broadcast" }));
     document.getElementById("dispatchClose").addEventListener("click", () => document.getElementById("dispatchModal").classList.remove("open"));
     document.getElementById("setLocBtn").addEventListener("click", () => {
-      if (!navigator.geolocation) { alert("Este aparelho não permite localização."); return; }
+      if (!navigator.geolocation) {
+        alert("Este aparelho não permite localização.");
+        return;
+      }
       navigator.geolocation.getCurrentPosition(async (p) => {
-        await api("/api/store/location", { method: "POST", headers: J, body: JSON.stringify({ lat: p.coords.latitude, lng: p.coords.longitude }) });
+        await api("/api/store/location", {
+          method: "POST",
+          headers: J,
+          body: JSON.stringify({ lat: p.coords.latitude, lng: p.coords.longitude })
+        });
         dFirst = true;
         refreshDispatch();
       }, () => alert("Permita a localização no navegador e tente de novo."), { enableHighAccuracy: true, timeout: 10000 });
     });
-    setInterval(() => { if (document.getElementById("dispatchModal").classList.contains("open")) refreshDispatch(); }, 10000);
+    setInterval(() => {
+      if (document.getElementById("dispatchModal").classList.contains("open")) refreshDispatch();
+    }, 10000);
 
     async function loadOrders() {
       try {
         const res = await api("/api/store/orders");
         if (!res.ok) return;
         const data = await res.json();
-        orders = data.orders;
+        orders = Array.isArray(data.orders) ? data.orders : [];
         if (typeof data.default_delivery_fee === "number") {
           storeDeliveryFee = data.default_delivery_fee;
-          document.getElementById("deliveryFeeInfo").textContent = `Taxa de entrega definida pela central: ${brl(storeDeliveryFee)} (somente a central altera)`;
+          document.getElementById("deliveryFeeInfo").textContent = "Taxa de entrega definida pela central: " + brl(storeDeliveryFee) + " (somente a central altera)";
         }
-        document.getElementById("storeName").textContent = data.store;
+        document.getElementById("storeName").textContent = data.store || "Painel da Loja";
         const waiting = orders.filter((o) => o.status === "Aguardando loja").length;
-        document.getElementById("statusLine").textContent = waiting ? `${waiting} pedido(s) novo(s) aguardando` : "Sem pedidos novos";
-        document.title = waiting ? `(${waiting}) Pedido novo — RotaSabor` : "RotaSabor — Painel da Loja";
+        document.getElementById("statusLine").textContent = waiting ? (waiting + " pedido(s) novo(s) aguardando") : "Sem pedidos novos";
+        document.title = waiting ? ("(" + waiting + ") Pedido novo — RotaSabor") : "RotaSabor — Painel da Loja";
         if (knownNew !== null && waiting > knownNew) beep();
         knownNew = waiting;
         renderOrders();
@@ -341,7 +451,7 @@
         if (!res.ok) return;
         const p = await res.json();
         storeDeliveryFee = Number(p.default_delivery_fee || 0);
-        document.getElementById("deliveryFeeInfo").textContent = `Taxa de entrega definida pela central: ${brl(storeDeliveryFee)} (somente a central altera)`;
+        document.getElementById("deliveryFeeInfo").textContent = "Taxa de entrega definida pela central: " + brl(storeDeliveryFee) + " (somente a central altera)";
       } catch (_) {}
     }
 
@@ -378,28 +488,69 @@
       const res = await api("/api/store/products");
       const list = res.ok ? await res.json() : [];
       productsCache = Array.isArray(list) ? list : [];
-      document.getElementById("productsList").innerHTML = productsCache.map((p) => {
+      const container = document.getElementById("productsList");
+      container.innerHTML = "";
+      if (!productsCache.length) {
+        container.appendChild(el("div", "empty", "Nenhum produto cadastrado ainda."));
+        return;
+      }
+
+      productsCache.forEach((p) => {
         const hasPromo = p.promo_price != null && Number(p.promo_price) > 0 && Number(p.promo_price) < Number(p.price);
         const imgSrc = safeSrc(p.image_url);
-        const priceHtml = hasPromo
-          ? `<span class="strike">${brl(p.price)}</span><strong>${brl(p.promo_price)}</strong><span class="promo-badge">${esc(p.promo_label || "Promoção")}</span>`
-          : `<strong>${brl(p.price)}</strong>`;
-        return `
-          <div class="row" style="padding:10px 0;border-bottom:1px solid #1f2937;align-items:flex-start;">
-            <div style="display:flex;gap:10px;align-items:flex-start;">
-              ${imgSrc ? `<img class="prod-img" src="${imgSrc}" alt="${esc(p.name)}" />` : ""}
-              <div>
-                <div><strong>${esc(p.name)}</strong> • ${priceHtml}</div>
-                <div class="muted">${esc(p.description || "")}</div>
-              </div>
-            </div>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;">
-              <button class="btn btn-sm" type="button" data-promo="${p.id}">Promoção</button>
-              <button class="btn btn-sm btn-red" type="button" data-del="${p.id}">Remover</button>
-            </div>
-          </div>
-        `;
-      }).join("") || `<div class="empty">Nenhum produto cadastrado ainda.</div>`;
+
+        const row = el("div", "row");
+        row.style.padding = "10px 0";
+        row.style.borderBottom = "1px solid #1f2937";
+        row.style.alignItems = "flex-start";
+
+        const left = el("div");
+        left.style.display = "flex";
+        left.style.gap = "10px";
+        left.style.alignItems = "flex-start";
+
+        if (imgSrc) {
+          const img = el("img", "prod-img");
+          img.src = imgSrc;
+          img.alt = p.name || "";
+          left.appendChild(img);
+        }
+
+        const info = el("div");
+        const titleLine = el("div");
+        titleLine.appendChild(el("strong", "", p.name || ""));
+        titleLine.appendChild(document.createTextNode(" • "));
+        if (hasPromo) {
+          titleLine.appendChild(el("span", "strike", brl(p.price)));
+          titleLine.appendChild(el("strong", "", brl(p.promo_price)));
+          titleLine.appendChild(el("span", "promo-badge", p.promo_label || "Promoção"));
+        } else {
+          titleLine.appendChild(el("strong", "", brl(p.price)));
+        }
+        info.appendChild(titleLine);
+        info.appendChild(el("div", "muted", p.description || ""));
+        left.appendChild(info);
+
+        const btns = el("div");
+        btns.style.display = "flex";
+        btns.style.gap = "6px";
+        btns.style.flexWrap = "wrap";
+
+        const promoBtn = el("button", "btn btn-sm", "Promoção");
+        promoBtn.type = "button";
+        promoBtn.dataset.promo = String(p.id);
+
+        const delBtn = el("button", "btn btn-sm btn-red", "Remover");
+        delBtn.type = "button";
+        delBtn.dataset.del = String(p.id);
+
+        btns.appendChild(promoBtn);
+        btns.appendChild(delBtn);
+
+        row.appendChild(left);
+        row.appendChild(btns);
+        container.appendChild(row);
+      });
     }
 
     document.getElementById("productsList").addEventListener("click", async (e) => {
@@ -407,24 +558,27 @@
       if (promoBtn) {
         const prod = productsCache.find((x) => Number(x.id) === Number(promoBtn.dataset.promo));
         if (!prod) return;
-        const val = prompt(`Preço promocional para "${prod.name}" (preço atual ${brl(prod.price)}; deixe vazio para remover promoção):`, prod.promo_price ?? "");
+        const val = prompt('Preço promocional para "' + prod.name + '" (preço atual ' + brl(prod.price) + '; deixe vazio para remover promoção):', prod.promo_price ?? "");
         if (val === null) return;
         const lbl = val.trim() ? prompt("Etiqueta da promoção:", prod.promo_label || "Promoção") : "";
         if (val.trim() && lbl === null) return;
-        const res = await api(`/api/store/products/${prod.id}`, {
+        const res = await api("/api/store/products/" + prod.id, {
           method: "PATCH",
           headers: J,
           body: JSON.stringify({ promo_price: val.trim(), promo_label: (lbl || "").trim() })
         });
         const d = await res.json().catch(() => ({}));
-        if (!res.ok) { alert(d.error || "Não foi possível atualizar a promoção."); return; }
+        if (!res.ok) {
+          alert(d.error || "Não foi possível atualizar a promoção.");
+          return;
+        }
         loadProducts();
         return;
       }
 
       const btn = e.target.closest("button[data-del]");
       if (!btn || !confirm("Remover este produto?")) return;
-      await api(`/api/store/products/${btn.dataset.del}`, { method: "DELETE", headers: J, body: "{}" });
+      await api("/api/store/products/" + btn.dataset.del, { method: "DELETE", headers: J, body: "{}" });
       loadProducts();
     });
 
@@ -434,16 +588,19 @@
         method: "POST",
         headers: J,
         body: JSON.stringify({
-          name: pName.value.trim(),
-          price: pPrice.value,
-          promo_price: pPromoPrice.value.trim(),
-          promo_label: pPromoLabel.value.trim(),
-          image_url: pImageUrl.value.trim(),
-          description: pDesc.value.trim()
+          name: document.getElementById("pName").value.trim(),
+          price: document.getElementById("pPrice").value,
+          promo_price: document.getElementById("pPromoPrice").value.trim(),
+          promo_label: document.getElementById("pPromoLabel").value.trim(),
+          image_url: document.getElementById("pImageUrl").value.trim(),
+          description: document.getElementById("pDesc").value.trim()
         })
       });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { alert(d.error || "Erro ao salvar produto."); return; }
+      if (!res.ok) {
+        alert(d.error || "Erro ao salvar produto.");
+        return;
+      }
       e.target.reset();
       updatePreview();
       loadProducts();
