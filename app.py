@@ -178,6 +178,10 @@ class Order(db.Model):
     platform_fee = db.Column(db.Float, default=0.0)
     store_net_earning = db.Column(db.Float, default=0.0)
     courier_net_earning = db.Column(db.Float, default=0.0)
+    store_payout_paid = db.Column(db.Boolean, default=False)
+    store_payout_at = db.Column(db.DateTime, nullable=True)
+    courier_payout_paid = db.Column(db.Boolean, default=False)
+    courier_payout_at = db.Column(db.DateTime, nullable=True)
     courier_id = db.Column(db.Integer, db.ForeignKey("couriers.id"), nullable=True)
     courier_accepted = db.Column(db.Boolean, default=False)
     status = db.Column(db.String(60), default="Aguardando entregador")
@@ -238,6 +242,8 @@ def order_dict(o, view):
     if view == "admin":
         d["platform_fee"] = o.platform_fee
         d["store_net_earning"] = o.store_net_earning
+        d["store_payout_paid"] = bool(o.store_payout_paid)
+        d["courier_payout_paid"] = bool(o.courier_payout_paid)
         d["split_status"] = o.split_status
         d["external_payment_id"] = o.external_payment_id
     if view == "courier_open" and o.offer_expires_at:
@@ -731,27 +737,52 @@ def admin_finance():
     gross_sales = round(sum(float(o.items_total or 0.0) for o in valid_orders), 2)
     gross_delivery_fees = round(sum(float(o.delivery_fee or 0.0) for o in valid_orders), 2)
     platform_total = round(sum(float(o.platform_fee or 0.0) for o in valid_orders), 2)
-    stores_total = round(sum(float(o.store_net_earning or 0.0) for o in valid_orders), 2)
-    couriers_total = round(sum(float(o.courier_net_earning or 0.0) for o in valid_orders), 2)
 
-    stores_info = [
-        {
-            "id": e.id,
-            "store_name": e.store_name,
-            "email": e.email,
-            "payout_info": e.payout_info or "",
-        }
+    stores_total = round(sum(float(o.store_net_earning or 0.0) for o in valid_orders), 2)
+    stores_pending = round(
+        sum(float(o.store_net_earning or 0.0) for o in valid_orders if not o.store_payout_paid), 2
+    )
+    stores_paid = round(stores_total - stores_pending, 2)
+
+    couriers_total = round(sum(float(o.courier_net_earning or 0.0) for o in valid_orders), 2)
+    couriers_pending = round(
+        sum(float(o.courier_net_earning or 0.0) for o in valid_orders if not o.courier_payout_paid), 2
+    )
+    couriers_paid = round(couriers_total - couriers_pending, 2)
+
+    stores_map = {
+        e.id: {"id": e.id, "store_name": e.store_name, "email": e.email, "payout_info": e.payout_info or ""}
         for e in Establishment.query.order_by(Establishment.id.desc()).all()
-    ]
-    couriers_info = [
-        {
-            "id": c.id,
-            "full_name": c.full_name,
-            "phone": c.phone,
-            "payout_info": c.payout_info or "",
-        }
+    }
+    couriers_map = {
+        c.id: {"id": c.id, "full_name": c.full_name, "phone": c.phone, "payout_info": c.payout_info or ""}
         for c in Courier.query.order_by(Courier.id.desc()).all()
-    ]
+    }
+
+    recent_orders = []
+    for o in Order.query.order_by(Order.id.desc()).limit(100).all():
+        st = stores_map.get(o.store_id, {})
+        cr = couriers_map.get(o.courier_id, {})
+        recent_orders.append({
+            "id": o.id,
+            "order_code": o.order_code,
+            "store_id": o.store_id,
+            "store_name": o.store_name,
+            "store_payout_info": st.get("payout_info", ""),
+            "courier_id": o.courier_id,
+            "courier_name": cr.get("full_name", "-"),
+            "courier_payout_info": cr.get("payout_info", ""),
+            "items_total": o.items_total,
+            "delivery_fee": o.delivery_fee,
+            "platform_fee": o.platform_fee,
+            "store_net_earning": o.store_net_earning,
+            "courier_net_earning": o.courier_net_earning,
+            "payment_method": o.payment_method,
+            "payment_status": o.payment_status,
+            "status": o.status,
+            "store_payout_paid": bool(o.store_payout_paid),
+            "courier_payout_paid": bool(o.courier_payout_paid),
+        })
 
     return jsonify({
         "config": cfg.to_dict(),
@@ -761,10 +792,42 @@ def admin_finance():
             "gross_delivery_fees": gross_delivery_fees,
             "platform_earnings": platform_total,
             "stores_net_earnings": stores_total,
+            "stores_pending": stores_pending,
+            "stores_paid": stores_paid,
             "couriers_net_earnings": couriers_total,
+            "couriers_pending": couriers_pending,
+            "couriers_paid": couriers_paid,
         },
-        "stores": stores_info,
-        "couriers": couriers_info,
+        "stores": list(stores_map.values()),
+        "couriers": list(couriers_map.values()),
+        "orders": recent_orders,
+    })
+
+
+@app.post("/api/admin/orders/<int:order_id>/payout")
+@role_required("admin")
+def admin_toggle_payout(order_id):
+    o = db.get_or_404(Order, order_id)
+    d = request.get_json(silent=True) or {}
+    target = d.get("target")
+    paid = bool(d.get("paid"))
+    now = datetime.utcnow()
+
+    if target == "store":
+        o.store_payout_paid = paid
+        o.store_payout_at = now if paid else None
+    elif target == "courier":
+        o.courier_payout_paid = paid
+        o.courier_payout_at = now if paid else None
+    else:
+        return jsonify({"error": "Alvo de repasse inválido."}), 400
+
+    db.session.commit()
+    return jsonify({
+        "ok": True,
+        "id": o.id,
+        "store_payout_paid": bool(o.store_payout_paid),
+        "courier_payout_paid": bool(o.courier_payout_paid),
     })
 
 
@@ -1381,3 +1444,609 @@ def courier_presence():
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)))
+```[cite: 11]
+
+---
+
+### 2. `painel_gestao.html` completo
+
+```html
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RotaSabor — Gestão e Monitoramento</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #0b1120;
+      color: #f8fafc;
+      padding: 20px;
+    }
+    .wrap { max-width: 1180px; margin: 0 auto; }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .header h1 { margin: 0; font-size: 24px; }
+    .nav-links { display: flex; gap: 10px; flex-wrap: wrap; }
+    .btn {
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #f8fafc;
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: none;
+    }
+    .btn-sm {
+      padding: 6px 10px;
+      font-size: 13px;
+    }
+    .btn-danger {
+      background: #7f1d1d;
+      border-color: #dc2626;
+      color: #fef2f2;
+    }
+    .btn-danger:hover {
+      background: #991b1b;
+    }
+    .btn-primary { background: #2563eb; border-color: #2563eb; }
+    .btn-success { background: #16a34a; border-color: #16a34a; width: 100%; padding: 13px; font-size: 16px; }
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 18px; }
+    .tab-btn {
+      border: 1px solid #334155;
+      background: #111827;
+      color: #cbd5e1;
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .tab-btn.active { background: #2563eb; color: #ffffff; border-color: #2563eb; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 18px; }
+    .card {
+      background: #111827;
+      border: 1px solid #1f2937;
+      border-radius: 14px;
+      padding: 18px;
+    }
+    .card h2 { margin: 0 0 6px; font-size: 20px; }
+    .muted { color: #94a3b8; font-size: 14px; margin-bottom: 14px; }
+    label { display: block; font-size: 14px; font-weight: 600; color: #cbd5e1; margin-top: 12px; margin-bottom: 5px; }
+    input, select {
+      width: 100%;
+      padding: 11px 12px;
+      border-radius: 10px;
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #f8fafc;
+      font-size: 15px;
+    }
+    .submit-wrap { margin-top: 16px; }
+    .item-row {
+      border: 1px solid #1f2937;
+      background: #0f172a;
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+    .row-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+    }
+    .badge {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+      background: #1e293b;
+      color: #38bdf8;
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="header">
+      <h1>RotaSabor — Gestão</h1>
+      <div class="nav-links">
+        <a class="btn" href="/cliente" target="_blank">App Cliente</a>
+        <a class="btn" href="/motoboy" target="_blank">App Motoboy</a>
+        <button class="btn" type="button" onclick="fetch('/api/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).then(() => { location.href = '/login'; })">Sair</button>
+        <button class="btn btn-primary" type="button" id="refreshAllBtn">Atualizar Tudo</button>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn" data-section="sec-clients" type="button">1. Clientes</button>
+      <button class="tab-btn" data-section="sec-stores" type="button">2. Estabelecimentos</button>
+      <button class="tab-btn active" data-section="sec-couriers" type="button">3. Entregadores</button>
+      <button class="tab-btn" data-section="sec-orders" type="button">4. Entregas</button>
+      <button class="tab-btn" data-section="sec-products" type="button">5. Produtos</button>
+      <button class="tab-btn" data-section="sec-finance" type="button">6. Financeiro</button>
+    </div>
+
+    <section id="sec-clients" class="card hidden">
+      <h2>Clientes e Pedidos</h2>
+      <div class="muted">Acompanhe os clientes que realizaram pedidos no sistema.</div>
+      <div id="clientsList">Carregando...</div>
+    </section>
+
+    <section id="sec-stores" class="grid-2 hidden">
+      <div class="card">
+        <h2>Cadastrar Estabelecimento</h2>
+        <div class="muted">Adicione restaurantes, lanchonetes e lojas.</div>
+        <form id="storeForm">
+          <label for="storeName">Nome do estabelecimento</label>
+          <input type="text" id="storeName" placeholder="Ex: Pizzaria Central" required />
+          <label for="storeCategory">Categoria</label>
+          <input type="text" id="storeCategory" value="Lanches & Refeições" />
+          <label for="storeEmail">E-mail de acesso da loja (login)</label>
+          <input type="email" id="storeEmail" placeholder="loja@email.com" />
+          <label for="storeFee">Taxa de entrega padrão (R$)</label>
+          <input type="number" step="0.01" id="storeFee" value="8.00" />
+          <div class="submit-wrap">
+            <button class="btn btn-success" type="submit">Salvar Estabelecimento</button>
+          </div>
+        </form>
+      </div>
+      <div class="card">
+        <h2>Estabelecimentos Cadastrados</h2>
+        <div class="muted">Lojas ativas na plataforma.</div>
+        <div id="storesList">Carregando...</div>
+      </div>
+    </section>
+
+    <section id="sec-couriers" class="grid-2">
+      <div class="card">
+        <h2>Cadastrar Entregador</h2>
+        <div class="muted">Cadastre motoboys e acompanhe status e localização GPS.</div>
+        <form id="courierForm">
+          <label for="courierName">Nome do entregador</label>
+          <input type="text" id="courierName" placeholder="Nome completo" required />
+
+          <label for="courierPhone">Telefone / WhatsApp</label>
+          <input type="text" id="courierPhone" placeholder="17999999999" required />
+
+          <label for="courierCpf">CPF (opcional)</label>
+          <input type="text" id="courierCpf" placeholder="000.000.000-00" />
+
+          <label for="courierVehicle">Veículo</label>
+          <input type="text" id="courierVehicle" value="Moto 125cc" />
+
+          <label for="courierPlate">Placa</label>
+          <input type="text" id="courierPlate" placeholder="ABC1D23" />
+
+          <label for="courierStatus">Status inicial</label>
+          <select id="courierStatus">
+            <option value="Online">Online</option>
+            <option value="Offline">Offline</option>
+          </select>
+
+          <div class="submit-wrap">
+            <button class="btn btn-success" type="submit">Salvar Entregador</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>Entregadores Cadastrados</h2>
+        <div class="muted">Equipe cadastrada e última posição GPS enviada pelo app do entregador.</div>
+        <div id="couriersList">Carregando...</div>
+      </div>
+    </section>
+
+    <section id="sec-products" class="grid-2 hidden">
+      <div class="card">
+        <h2>Cadastrar Produto</h2>
+        <div class="muted">Itens que aparecem no app do cliente.</div>
+        <form id="productForm">
+          <label for="prodStore">Estabelecimento</label>
+          <select id="prodStore" required></select>
+          <label for="prodName">Nome do produto</label>
+          <input type="text" id="prodName" required />
+          <label for="prodPrice">Preço (R$)</label>
+          <input type="number" step="0.01" min="0.5" id="prodPrice" required />
+          <label for="prodDesc">Descrição</label>
+          <input type="text" id="prodDesc" />
+          <div class="submit-wrap">
+            <button class="btn btn-success" type="submit">Salvar Produto</button>
+          </div>
+        </form>
+      </div>
+      <div class="card">
+        <h2>Produtos Cadastrados</h2>
+        <div class="muted">Só estes itens podem ser pedidos pelos clientes.</div>
+        <div id="productsList">Carregando...</div>
+      </div>
+    </section>
+
+    <section id="sec-orders" class="card hidden">
+      <h2>Entregas em Tempo Real</h2>
+      <div class="muted">Acompanhe o andamento das solicitações e entregas.</div>
+      <div id="ordersList">Carregando...</div>
+    </section>
+
+    <section id="sec-finance" class="hidden">
+      <div class="grid-2" style="margin-bottom:18px;">
+        <div class="card">
+          <h2>Taxas e Destino da Central</h2>
+          <div class="muted">Defina quanto a central cobra da loja e do entregador.</div>
+          <form id="financeConfigForm">
+            <label for="storeFeePct">Comissão da central sobre produtos da loja (%)</label>
+            <input type="number" step="0.1" min="0" max="100" id="storeFeePct" required />
+
+            <label for="courierFeePct">Taxa da central sobre a entrega (%)</label>
+            <input type="number" step="0.1" min="0" max="100" id="courierFeePct" required />
+
+            <label for="payoutDest">Chave Pix / conta de destino da central</label>
+            <input type="text" id="payoutDest" placeholder="Ex: pix@rotasabor.com ou chave" />
+
+            <div class="submit-wrap">
+              <button class="btn btn-success" type="submit">Salvar Taxas</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <h2>Resumo Financeiro e Repasses</h2>
+          <div class="muted">Valores calculados nos pedidos ativos (exclui cancelados).</div>
+          <div id="financeSummary">Carregando...</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Acerto de Contas por Pedido (Lojas e Entregadores)</h2>
+        <div class="muted">Confira o que cada parte recebe e marque quando o repasse for feito.</div>
+        <div id="financeOrdersList">Carregando...</div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const fmtBRL = (v) => Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        const target = btn.dataset.section;
+        ["sec-clients", "sec-stores", "sec-couriers", "sec-products", "sec-orders", "sec-finance"].forEach((id) => {
+          document.getElementById(id).classList.toggle("hidden", id !== target);
+        });
+      });
+    });
+
+    async function deleteItem(url, confirmMsg, onSuccess) {
+      if (!confirm(confirmMsg)) return;
+      try {
+        const res = await fetch(url, {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({})
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          alert(data.error || "Não foi possível excluir.");
+          return;
+        }
+        if (typeof onSuccess === "function") {
+          await onSuccess();
+        }
+      } catch (err) {
+        alert("Erro de conexão: " + (err.message || err));
+      }
+    }
+
+    async function loadCouriers() {
+      const box = document.getElementById("couriersList");
+      try {
+        const res = await fetch("/api/couriers");
+        const list = res.ok ? await res.json() : [];
+        if (!Array.isArray(list) || !list.length) {
+          box.innerHTML = `<div class="muted">Nenhum entregador cadastrado ainda.</div>`;
+          return;
+        }
+        box.innerHTML = list.map((c) => `
+          <div class="item-row">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+              <strong>${c.full_name}</strong>
+              <span class="badge">${c.status || "Offline"}</span>
+            </div>
+            <div class="muted" style="margin:6px 0 0;">
+              Tel: ${c.phone || "-"} • Veículo: ${c.vehicle || "-"} ${c.plate ? "• Placa: " + c.plate : ""}
+            </div>
+            <div class="row-actions">
+              <button class="btn btn-sm btn-danger" type="button" onclick="deleteItem('/api/couriers/${c.id}', 'Excluir entregador ${c.full_name}?', loadCouriers)">Excluir</button>
+            </div>
+          </div>
+        `).join("");
+      } catch (_) {
+        box.innerHTML = `<div class="muted">Erro ao carregar entregadores.</div>`;
+      }
+    }
+
+    document.getElementById("courierForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const payload = {
+        full_name: document.getElementById("courierName").value.trim(),
+        phone: document.getElementById("courierPhone").value.trim(),
+        cpf: document.getElementById("courierCpf").value.trim(),
+        vehicle: document.getElementById("courierVehicle").value.trim(),
+        plate: document.getElementById("courierPlate").value.trim().toUpperCase(),
+        status: document.getElementById("courierStatus").value
+      };
+
+      try {
+        const res = await fetch("/api/couriers", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          alert(data.error || "Não foi possível salvar o entregador.");
+          return;
+        }
+        document.getElementById("courierForm").reset();
+        document.getElementById("courierVehicle").value = "Moto 125cc";
+        await loadCouriers();
+        alert("Entregador salvo! Login: o telefone dele. Senha de acesso (anote, aparece só agora): " + data.initial_password);
+      } catch (err) {
+        alert("Erro de conexão: " + (err.message || err));
+      }
+    });
+
+    async function storeAccess(id) {
+      const email = prompt("E-mail de acesso da loja:");
+      if (!email) return;
+      const res = await fetch(`/api/establishments/${id}/access`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email }) });
+      const d = await res.json().catch(() => ({}));
+      alert(res.ok ? "Senha da loja (anote, aparece só agora): " + d.initial_password : (d.error || "Erro ao salvar."));
+    }
+
+    async function loadStores() {
+      const box = document.getElementById("storesList");
+      try {
+        const res = await fetch("/api/establishments");
+        const list = res.ok ? await res.json() : [];
+        if (!Array.isArray(list) || !list.length) {
+          box.innerHTML = `<div class="muted">Nenhum estabelecimento cadastrado ainda.</div>`;
+          return;
+        }
+        box.innerHTML = list.map((s) => `
+          <div class="item-row">
+            <strong>${s.store_name}</strong>
+            <div class="muted" style="margin:4px 0 0;">${s.category} • Entrega: ${fmtBRL(s.default_delivery_fee)}</div>
+            <div class="row-actions">
+              <button class="btn btn-sm" type="button" onclick="storeAccess(${s.id})">Definir acesso (e-mail e senha)</button>
+              <button class="btn btn-sm btn-danger" type="button" onclick="deleteItem('/api/establishments/${s.id}', 'Excluir estabelecimento ${s.store_name} e seus produtos?', async () => { await loadStores(); await loadProducts(); })">Excluir</button>
+            </div>
+          </div>
+        `).join("");
+      } catch (_) {}
+    }
+
+    document.getElementById("storeForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const payload = {
+        store_name: document.getElementById("storeName").value.trim(),
+        category: document.getElementById("storeCategory").value.trim(),
+        default_delivery_fee: parseFloat(document.getElementById("storeFee").value || "0"),
+        email: document.getElementById("storeEmail").value.trim()
+      };
+      const res = await fetch("/api/establishments", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        alert(data.error || "Erro ao salvar estabelecimento.");
+        return;
+      }
+      if (data.initial_password) alert("Loja salva! Senha de acesso (anote, aparece só agora): " + data.initial_password);
+      document.getElementById("storeForm").reset();
+      await loadStores();
+      await loadProducts();
+    });
+
+    async function loadOrders() {
+      const ordersBox = document.getElementById("ordersList");
+      const clientsBox = document.getElementById("clientsList");
+      try {
+        const res = await fetch("/api/orders");
+        const list = res.ok ? await res.json() : [];
+        if (!Array.isArray(list) || !list.length) {
+          ordersBox.innerHTML = `<div class="muted">Nenhuma entrega registrada.</div>`;
+          clientsBox.innerHTML = `<div class="muted">Nenhum cliente registrado.</div>`;
+          return;
+        }
+        ordersBox.innerHTML = list.map((o) => `
+          <div class="item-row">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+              <strong>${o.order_code} • ${o.store_name}</strong>
+              <span class="badge">${o.status}</span>
+            </div>
+            <div class="muted" style="margin:4px 0 0;">Cliente: ${o.client_name} • Destino: ${o.client_address} • Taxa: ${fmtBRL(o.delivery_fee)}</div>
+            <div class="row-actions">
+              <button class="btn btn-sm btn-danger" type="button" onclick="deleteItem('/api/orders/${o.id}', 'Excluir pedido ${o.order_code}?', loadOrders)">Excluir</button>
+            </div>
+          </div>
+        `).join("");
+        clientsBox.innerHTML = list.map((o) => `
+          <div class="item-row">
+            <strong>${o.client_name}</strong>
+            <div class="muted" style="margin:4px 0 0;">Tel: ${o.client_phone} • Endereço: ${o.client_address}</div>
+            <div class="row-actions">
+              <button class="btn btn-sm btn-danger" type="button" onclick="deleteItem('/api/orders/${o.id}', 'Excluir registro do pedido ${o.order_code} de ${o.client_name}?', loadOrders)">Excluir</button>
+            </div>
+          </div>
+        `).join("");
+      } catch (_) {}
+    }
+
+    async function loadProducts() {
+      const [pr, sr] = await Promise.all([fetch("/api/products"), fetch("/api/establishments")]);
+      const prods = pr.ok ? await pr.json() : [];
+      const stores = sr.ok ? await sr.json() : [];
+      document.getElementById("prodStore").innerHTML = stores.map((s) => `<option value="${s.id}">${s.store_name}</option>`).join("");
+      const names = Object.fromEntries(stores.map((s) => [s.id, s.store_name]));
+      document.getElementById("productsList").innerHTML = prods.map((p) => `
+        <div class="item-row">
+          <strong>${p.name}</strong> • ${fmtBRL(p.price)}
+          <div class="muted" style="margin:4px 0 0;">${names[p.establishment_id] || "Sem loja"}${p.description ? " • " + p.description : ""}</div>
+          <div class="row-actions">
+            <button class="btn btn-sm btn-danger" type="button" onclick="deleteItem('/api/products/${p.id}', 'Excluir produto ${p.name}?', loadProducts)">Excluir</button>
+          </div>
+        </div>
+      `).join("") || `<div class="muted">Nenhum produto cadastrado ainda.</div>`;
+    }
+
+    document.getElementById("productForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const res = await fetch("/api/products", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          establishment_id: Number(document.getElementById("prodStore").value),
+          name: document.getElementById("prodName").value.trim(),
+          price: document.getElementById("prodPrice").value,
+          description: document.getElementById("prodDesc").value.trim()
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { alert(data.error || "Erro ao salvar produto."); return; }
+      e.target.reset();
+      loadProducts();
+    });
+
+    async function loadFinance() {
+      const sumBox = document.getElementById("financeSummary");
+      const listBox = document.getElementById("financeOrdersList");
+      try {
+        const res = await fetch("/api/admin/finance");
+        if (!res.ok) return;
+        const data = await res.json();
+        const cfg = data.config || {};
+        const t = data.totals || {};
+
+        document.getElementById("storeFeePct").value = cfg.store_fee_pct ?? 10;
+        document.getElementById("courierFeePct").value = cfg.courier_fee_pct ?? 15;
+        document.getElementById("payoutDest").value = cfg.payout_dest || "";
+
+        sumBox.innerHTML = `
+          <div class="item-row">
+            <div><strong>Produtos (bruto):</strong> ${fmtBRL(t.gross_sales)} • <strong>Entregas (bruto):</strong> ${fmtBRL(t.gross_delivery_fees)}</div>
+            <div class="muted" style="margin:4px 0 0;"><strong>Lucro / taxas da central:</strong> ${fmtBRL(t.platform_earnings)}</div>
+          </div>
+          <div class="item-row">
+            <div><strong>A repassar às lojas (pendente):</strong> ${fmtBRL(t.stores_pending)}</div>
+            <div class="muted" style="margin:4px 0 0;">Já pago às lojas: ${fmtBRL(t.stores_paid)} (Total líquido lojas: ${fmtBRL(t.stores_net_earnings)})</div>
+          </div>
+          <div class="item-row">
+            <div><strong>A repassar aos entregadores (pendente):</strong> ${fmtBRL(t.couriers_pending)}</div>
+            <div class="muted" style="margin:4px 0 0;">Já pago aos entregadores: ${fmtBRL(t.couriers_paid)} (Total líquido entregadores: ${fmtBRL(t.couriers_net_earnings)})</div>
+          </div>
+        `;
+
+        const orders = data.orders || [];
+        if (!orders.length) {
+          listBox.innerHTML = `<div class="muted">Nenhum pedido financeiro registrado.</div>`;
+          return;
+        }
+
+        listBox.innerHTML = orders.map((o) => `
+          <div class="item-row">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <strong>${o.order_code} • ${o.store_name}</strong>
+              <span class="badge">Pgto: ${o.payment_method} (${o.payment_status}) • ${o.status}</span>
+            </div>
+            <div class="muted" style="margin:6px 0 0;">
+              Produtos: ${fmtBRL(o.items_total)} • Entrega: ${fmtBRL(o.delivery_fee)} • <strong>Central: ${fmtBRL(o.platform_fee)}</strong>
+            </div>
+            <div class="muted" style="margin:4px 0 0;">
+              <strong>Loja (${o.store_payout_info || "sem Pix/conta"}):</strong> ${fmtBRL(o.store_net_earning)} —
+              <span class="badge">${o.store_payout_paid ? "Repasse Loja: PAGO" : "Repasse Loja: PENDENTE"}</span>
+            </div>
+            <div class="muted" style="margin:4px 0 0;">
+              <strong>Entregador ${o.courier_name || "-"} (${o.courier_payout_info || "sem Pix/conta"}):</strong> ${fmtBRL(o.courier_net_earning)} —
+              <span class="badge">${o.courier_payout_paid ? "Repasse Entregador: PAGO" : "Repasse Entregador: PENDENTE"}</span>
+            </div>
+            <div class="row-actions">
+              <button class="btn btn-sm" type="button" onclick="togglePayout(${o.id}, 'store', ${!o.store_payout_paid})">
+                ${o.store_payout_paid ? "Marcar Loja Pendente" : "Marcar Loja Paga"}
+              </button>
+              <button class="btn btn-sm" type="button" onclick="togglePayout(${o.id}, 'courier', ${!o.courier_payout_paid})">
+                ${o.courier_payout_paid ? "Marcar Entregador Pendente" : "Marcar Entregador Pago"}
+              </button>
+            </div>
+          </div>
+        `).join("");
+      } catch (_) {}
+    }
+
+    async function togglePayout(orderId, target, paid) {
+      const res = await fetch(`/api/admin/orders/${orderId}/payout`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ target, paid })
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        alert(d.error || "Erro ao atualizar repasse.");
+        return;
+      }
+      await loadFinance();
+    }
+
+    document.getElementById("financeConfigForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const payload = {
+        store_fee_pct: parseFloat(document.getElementById("storeFeePct").value || "0"),
+        courier_fee_pct: parseFloat(document.getElementById("courierFeePct").value || "0"),
+        payout_dest: document.getElementById("payoutDest").value.trim()
+      };
+      const res = await fetch("/api/admin/config", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        alert(d.error || "Erro ao salvar taxas.");
+        return;
+      }
+      alert("Taxas e destino da central salvos!");
+      await loadFinance();
+    });
+
+    function refreshAll() {
+      loadProducts();
+      loadCouriers();
+      loadStores();
+      loadOrders();
+      loadFinance();
+    }
+
+    document.getElementById("refreshAllBtn").addEventListener("click", refreshAll);
+    refreshAll();
+  </script>
+</body>
+</html>
+```[cite: 12]
+
+Basta substituir os dois ficheiros no teu projeto, enviar para o repositório/Render e aguardar o *deploy* para usares a aba **6. Financeiro**[cite: 11, 12]. Se surgir algum erro ou quiseres mexer em mais alguma parte, avisa.
