@@ -424,7 +424,7 @@ def page_entrar_fallback():
 @app.get("/painel")
 @login_required(["admin"])
 def page_central():
-    return render_template("loja.html")
+    return render_template("central.html")
 
 
 @app.get("/loja")
