@@ -205,16 +205,11 @@ def login_required(role=None):
             if uid is None:
                 if request.path.startswith("/api/"):
                     return jsonify({"error": "Não autenticado."}), 401
-                target = {
-                    "store": "/loja/entrar",
-                    "courier": "/motoboy/entrar",
-                    "admin": "/admin/entrar",
-                }.get(role, "/loja/entrar")
-                return redirect(target)
+                return redirect("/admin/entrar")
             if role and urole != role and urole != "admin":
                 if request.path.startswith("/api/"):
-                    return jsonify({"error": "Acesso negado para este perfil."}), 403
-                return redirect("/cliente")
+                    return jsonify({"error": "Acesso negado."}), 403
+                return redirect("/admin/entrar")
             return fn(*args, **kwargs)
 
         return wrapper
@@ -291,11 +286,28 @@ def serialize_order(conn, row):
     }
 
 
-# ---------- Rotas de páginas ----------
+# ---------- Rotas da Central ----------
 
 @app.get("/")
 def home_redirect():
-    return redirect("/cliente")
+    return redirect("/admin/entrar")
+
+
+@app.get("/admin/entrar")
+def page_admin_entrar():
+    return render_template("login.html", portal_role="admin", portal_title="RotaSabor — Central")
+
+
+@app.get("/painel")
+@login_required("admin")
+def page_painel():
+    return render_template("loja.html")
+
+
+@app.get("/loja")
+@login_required("admin")
+def page_loja():
+    return render_template("loja.html")
 
 
 @app.get("/cliente")
@@ -303,125 +315,36 @@ def page_cliente():
     return render_template("app_cliente.html")
 
 
-@app.get("/painel")
-def page_painel_redirect():
-    if session.get("user_id") is not None and session.get("role") in ("store", "admin"):
-        return redirect("/loja")
-    return redirect("/loja/entrar")
-
-
-@app.get("/loja/entrar")
-def page_loja_entrar():
-    return render_template("login.html", portal_role="store", portal_title="RotaSabor — Loja")
-
-
-@app.get("/motoboy/entrar")
-def page_motoboy_entrar():
-    return render_template("login.html", portal_role="courier", portal_title="RotaSabor — Motoboy")
-
-
-@app.get("/admin/entrar")
-def page_admin_entrar():
-    return render_template("login.html", portal_role="admin", portal_title="RotaSabor — Admin")
-
-
-@app.get("/loja")
-@login_required("store")
-def page_loja():
-    return render_template("loja.html")
-
-
-@app.get("/motoboy")
-@login_required("courier")
-def page_motoboy():
-    return render_template("app_motoboy.html")
-
-
-# ---------- Autenticação ----------
-
-@app.post("/api/register")
-def api_register():
-    data = request.get_json(silent=True) or {}
-    role = (data.get("role") or "").strip().lower()
-    phone = "".join(ch for ch in str(data.get("phone") or "") if ch.isdigit())
-    password = str(data.get("password") or "")
-    full_name = str(data.get("full_name") or data.get("store_name") or "").strip()
-
-    if role not in ("store", "courier"):
-        return jsonify({"error": "Perfil inválido para cadastro."}), 400
-    if len(phone) < 10 or len(password) < 4:
-        return jsonify({"error": "Informe telefone com DDD e senha com pelo menos 4 caracteres."}), 400
-
-    conn = get_db()
-    with conn:
-        exists = conn.execute("SELECT id FROM users WHERE phone = ?", (phone,)).fetchone()
-        if exists:
-            return jsonify({"error": "Este telefone já está cadastrado."}), 409
-
-        cur = conn.execute(
-            "INSERT INTO users (role, phone, password_hash, full_name) VALUES (?, ?, ?, ?)",
-            (role, phone, generate_password_hash(password), full_name or f"Usuário {phone[-4:]}"),
-        )
-        uid = cur.lastrowid
-
-        if role == "store":
-            store_name = str(data.get("store_name") or full_name or f"Loja {phone[-4:]}").strip()
-            conn.execute(
-                """
-                INSERT INTO establishments (owner_user_id, store_name, category, estimated_time, default_delivery_fee, is_open)
-                VALUES (?, ?, ?, ?, ?, 1)
-                """,
-                (uid, store_name, "Geral", "20-30 min", 5.0),
-            )
-        elif role == "courier":
-            conn.execute(
-                """
-                INSERT INTO couriers (user_id, full_name, phone, vehicle, status)
-                VALUES (?, ?, ?, ?, 'Offline')
-                """,
-                (uid, full_name or f"Entregador {phone[-4:]}", phone, str(data.get("vehicle") or "Moto")),
-            )
-
-    session["user_id"] = uid
-    session["role"] = role
-    redirect_url = "/loja" if role == "store" else "/motoboy"
-    return jsonify({"ok": True, "redirect": redirect_url})
-
+# ---------- Autenticação da Central ----------
 
 @app.post("/api/login")
 def api_login():
     data = request.get_json(silent=True) or {}
-    raw_identifier = str(data.get("phone") or data.get("username") or "").strip()
+    raw_identifier = str(data.get("username") or data.get("phone") or data.get("user") or "").strip()
     password = str(data.get("password") or "")
-    expected_role = (data.get("expected_role") or "").strip().lower()
 
-    if raw_identifier.lower() in (ADMIN_USERNAME.lower(), "admin", "central") and password == ADMIN_PASSWORD:
+    valid_users = {ADMIN_USERNAME.lower(), "admin", "central"}
+    if raw_identifier.lower() in valid_users and password == ADMIN_PASSWORD:
         session["user_id"] = 0
         session["role"] = "admin"
-        redirect_map = {"store": "/loja", "courier": "/motoboy", "admin": "/loja"}
-        return jsonify({"ok": True, "redirect": redirect_map.get(expected_role, "/loja")})
+        return jsonify({"ok": True, "redirect": "/loja"})
 
     phone = "".join(ch for ch in raw_identifier if ch.isdigit())
-    conn = get_db()
-    user = conn.execute("SELECT * FROM users WHERE phone = ?", (phone,)).fetchone()
-    if not user or not check_password_hash(user["password_hash"], password):
-        return jsonify({"error": "Telefone ou senha inválidos."}), 401
+    if phone:
+        conn = get_db()
+        user = conn.execute("SELECT * FROM users WHERE phone = ?", (phone,)).fetchone()
+        if user and check_password_hash(user["password_hash"], password):
+            session["user_id"] = user["id"]
+            session["role"] = user["role"]
+            return jsonify({"ok": True, "redirect": "/loja"})
 
-    if expected_role and user["role"] != expected_role and user["role"] != "admin":
-        return jsonify({"error": "Esta conta pertence a outro perfil."}), 403
-
-    session["user_id"] = user["id"]
-    session["role"] = user["role"]
-    redirect_map = {"store": "/loja", "courier": "/motoboy", "admin": "/loja"}
-    return jsonify({"ok": True, "redirect": redirect_map.get(user["role"], "/cliente")})
+    return jsonify({"error": "Usuário ou senha inválidos."}), 401
 
 
 @app.post("/api/logout")
 def api_logout():
-    role = session.get("role")
     session.clear()
-    redirect_map = {"store": "/loja/entrar", "courier": "/motoboy/entrar", "admin": "/admin/entrar"}
-    return jsonify({"ok": True, "redirect": redirect_map.get(role, "/cliente")})
+    return jsonify({"ok": True, "redirect": "/admin/entrar"})
 
 
 # ---------- Estabelecimentos e Produtos ----------
@@ -429,28 +352,16 @@ def api_logout():
 @app.get("/api/establishments")
 def api_establishments():
     conn = get_db()
-    uid = session.get("user_id")
-    role = session.get("role")
-    if uid and role == "store":
-        rows = conn.execute("SELECT * FROM establishments WHERE owner_user_id = ?", (uid,)).fetchall()
-        if not rows:
-            rows = conn.execute("SELECT * FROM establishments LIMIT 1").fetchall()
-    elif role == "admin":
-        rows = conn.execute("SELECT * FROM establishments").fetchall()
-    else:
-        rows = conn.execute("SELECT * FROM establishments WHERE is_open = 1").fetchall()
+    rows = conn.execute("SELECT * FROM establishments").fetchall()
     return jsonify([dict(r) for r in rows])
 
 
 @app.patch("/api/establishments/me")
-@login_required("store")
+@login_required("admin")
 def api_update_establishment_me():
     data = request.get_json(silent=True) or {}
     conn = get_db()
-    uid = session.get("user_id")
-    st = conn.execute("SELECT * FROM establishments WHERE owner_user_id = ?", (uid,)).fetchone()
-    if not st:
-        st = conn.execute("SELECT * FROM establishments LIMIT 1").fetchone()
+    st = conn.execute("SELECT * FROM establishments LIMIT 1").fetchone()
     if not st:
         return jsonify({"error": "Estabelecimento não encontrado."}), 404
 
@@ -478,14 +389,7 @@ def api_update_establishment_me():
 @app.get("/api/products")
 def api_products():
     conn = get_db()
-    uid = session.get("user_id")
-    role = session.get("role")
-    if uid and role == "store":
-        st = conn.execute("SELECT id FROM establishments WHERE owner_user_id = ?", (uid,)).fetchone()
-        if st:
-            rows = conn.execute("SELECT * FROM products WHERE establishment_id = ? ORDER BY id DESC", (st["id"],)).fetchall()
-            return jsonify([serialize_product(r) for r in rows])
-    if role == "admin":
+    if session.get("role") == "admin":
         rows = conn.execute("SELECT * FROM products ORDER BY id DESC").fetchall()
         return jsonify([serialize_product(r) for r in rows])
     rows = conn.execute("SELECT * FROM products WHERE is_active = 1 ORDER BY id DESC").fetchall()
@@ -493,7 +397,7 @@ def api_products():
 
 
 @app.post("/api/products")
-@login_required("store")
+@login_required("admin")
 def api_create_product():
     data = request.get_json(silent=True) or {}
     name = str(data.get("name") or "").strip()
@@ -513,10 +417,7 @@ def api_create_product():
     is_active = 1 if int(data.get("is_active", 1)) != 0 else 0
 
     conn = get_db()
-    uid = session.get("user_id")
-    st = conn.execute("SELECT id FROM establishments WHERE owner_user_id = ?", (uid,)).fetchone()
-    if not st:
-        st = conn.execute("SELECT id FROM establishments LIMIT 1").fetchone()
+    st = conn.execute("SELECT id FROM establishments LIMIT 1").fetchone()
     if not st:
         return jsonify({"error": "Estabelecimento não encontrado."}), 404
 
@@ -533,7 +434,7 @@ def api_create_product():
 
 
 @app.patch("/api/products/<int:product_id>")
-@login_required("store")
+@login_required("admin")
 def api_update_product(product_id):
     conn = get_db()
     prod = conn.execute("SELECT * FROM products WHERE id = ?", (product_id,)).fetchone()
@@ -578,62 +479,11 @@ def api_update_product(product_id):
 
 
 @app.delete("/api/products/<int:product_id>")
-@login_required("store")
+@login_required("admin")
 def api_delete_product(product_id):
     conn = get_db()
     with conn:
         conn.execute("DELETE FROM products WHERE id = ?", (product_id,))
-    return jsonify({"ok": True})
-
-
-# ---------- Entregadores ----------
-
-@app.get("/api/couriers")
-@login_required("courier")
-def api_couriers():
-    conn = get_db()
-    uid = session.get("user_id")
-    row = conn.execute("SELECT * FROM couriers WHERE user_id = ?", (uid,)).fetchone()
-    if not row:
-        row = conn.execute("SELECT * FROM couriers LIMIT 1").fetchone()
-    return jsonify([dict(row)] if row else [])
-
-
-@app.post("/api/couriers/me/location")
-@login_required("courier")
-def api_courier_location():
-    data = request.get_json(silent=True) or {}
-    conn = get_db()
-    uid = session.get("user_id")
-    c = conn.execute("SELECT * FROM couriers WHERE user_id = ?", (uid,)).fetchone()
-    if not c:
-        return jsonify({"error": "Entregador não encontrado."}), 404
-
-    status = str(data.get("status") or c["status"] or "Offline").strip()
-    if status not in ("Online", "Offline"):
-        status = c["status"]
-
-    lat = data.get("lat", c["lat"])
-    lng = data.get("lng", c["lng"])
-    with conn:
-        conn.execute(
-            "UPDATE couriers SET status = ?, lat = ?, lng = ? WHERE id = ?",
-            (status, lat, lng, c["id"]),
-        )
-    return jsonify({"ok": True, "status": status})
-
-
-@app.patch("/api/couriers/me/payout")
-@login_required("courier")
-def api_courier_payout():
-    data = request.get_json(silent=True) or {}
-    payout_info = str(data.get("payout_info") or "").strip()
-    if not payout_info:
-        return jsonify({"error": "Informe a chave Pix."}), 400
-    conn = get_db()
-    uid = session.get("user_id")
-    with conn:
-        conn.execute("UPDATE couriers SET payout_info = ? WHERE user_id = ?", (payout_info, uid))
     return jsonify({"ok": True})
 
 
@@ -742,46 +592,16 @@ def api_track_orders():
 
 
 @app.get("/api/orders")
+@login_required("admin")
 def api_list_orders():
-    uid = session.get("user_id")
-    role = session.get("role")
-    if uid is None:
-        return jsonify({"error": "Não autenticado."}), 401
-
     conn = get_db()
-    if role == "store":
-        st = conn.execute("SELECT id FROM establishments WHERE owner_user_id = ?", (uid,)).fetchone()
-        if not st:
-            return jsonify([])
-        rows = conn.execute("SELECT * FROM orders WHERE establishment_id = ? ORDER BY id DESC", (st["id"],)).fetchall()
-        return jsonify([serialize_order(conn, r) for r in rows])
-
-    if role == "courier":
-        c = conn.execute("SELECT * FROM couriers WHERE user_id = ?", (uid,)).fetchone()
-        if not c:
-            return jsonify([])
-        rows = conn.execute(
-            """
-            SELECT * FROM orders
-            WHERE courier_id = ?
-               OR (courier_id IS NULL AND status = 'Aguardando entregador')
-            ORDER BY id DESC
-            """,
-            (c["id"],),
-        ).fetchall()
-        return jsonify([serialize_order(conn, r) for r in rows])
-
     rows = conn.execute("SELECT * FROM orders ORDER BY id DESC").fetchall()
     return jsonify([serialize_order(conn, r) for r in rows])
 
 
 @app.patch("/api/orders/<int:order_id>")
+@login_required("admin")
 def api_update_order(order_id):
-    uid = session.get("user_id")
-    role = session.get("role")
-    if uid is None:
-        return jsonify({"error": "Não autenticado."}), 401
-
     data = request.get_json(silent=True) or {}
     conn = get_db()
     order = conn.execute("SELECT * FROM orders WHERE id = ?", (order_id,)).fetchone()
@@ -789,56 +609,21 @@ def api_update_order(order_id):
         return jsonify({"error": "Pedido não encontrado."}), 404
 
     with conn:
-        if role in ("store", "admin"):
-            if "status" in data:
-                new_status = str(data["status"]).strip()
-                if new_status == "Em preparo":
-                    expires_at = (_now_utc() + timedelta(seconds=35)).isoformat()
-                    offer_key = uuid.uuid4().hex[:8]
-                    conn.execute(
-                        """
-                        UPDATE orders
-                        SET status = 'Aguardando entregador', offer_key = ?, offer_expires_at = ?
-                        WHERE id = ?
-                        """,
-                        (offer_key, expires_at, order_id),
-                    )
-                else:
-                    conn.execute("UPDATE orders SET status = ? WHERE id = ?", (new_status, order_id))
-
-        elif role == "courier":
-            c = conn.execute("SELECT * FROM couriers WHERE user_id = ?", (uid,)).fetchone()
-            if not c:
-                return jsonify({"error": "Entregador não encontrado."}), 404
-
-            if data.get("courier_accepted"):
-                if order["courier_id"] is not None and order["courier_id"] != c["id"]:
-                    return jsonify({"error": "Esta corrida já foi aceita por outro entregador."}), 409
+        if "status" in data:
+            new_status = str(data["status"]).strip()
+            if new_status == "Em preparo":
+                expires_at = (_now_utc() + timedelta(seconds=35)).isoformat()
+                offer_key = uuid.uuid4().hex[:8]
                 conn.execute(
                     """
                     UPDATE orders
-                    SET courier_id = ?, status = 'Aceito pelo entregador', offer_expires_at = ''
+                    SET status = 'Aguardando entregador', offer_key = ?, offer_expires_at = ?
                     WHERE id = ?
                     """,
-                    (c["id"], order_id),
+                    (offer_key, expires_at, order_id),
                 )
-            elif data.get("decline"):
-                conn.execute("UPDATE orders SET offer_expires_at = '' WHERE id = ?", (order_id,))
-            elif "status" in data:
-                new_status = str(data["status"]).strip()
-                if new_status == "Em rota":
-                    conn.execute(
-                        "UPDATE orders SET status = 'Em rota' WHERE id = ? AND courier_id = ?",
-                        (order_id, c["id"]),
-                    )
-                elif new_status == "Entregue":
-                    provided_code = str(data.get("delivery_code") or "").strip()
-                    if provided_code != str(order["delivery_code"] or "").strip():
-                        return jsonify({"error": "Código de 4 dígitos incorreto."}), 400
-                    conn.execute(
-                        "UPDATE orders SET status = 'Entregue', payment_status = 'Pago' WHERE id = ? AND courier_id = ?",
-                        (order_id, c["id"]),
-                    )
+            else:
+                conn.execute("UPDATE orders SET status = ? WHERE id = ?", (new_status, order_id))
 
     updated = conn.execute("SELECT * FROM orders WHERE id = ?", (order_id,)).fetchone()
     return jsonify(serialize_order(conn, updated))
