@@ -2,909 +2,771 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>RotaSabor — Entregador</title>
-  <meta name="theme-color" content="#0f172a" />
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <link rel="icon" type="image/svg+xml" href="/static/icon.svg" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <style>
-    :root {
-      --bg: #0b1220;
-      --card: #111827;
-      --card-2: #0f172a;
-      --border: #1e293b;
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --green: #16a34a;
-      --green-2: #22c55e;
-      --blue: #0096ff;
-      --red: #ef4444;
-    }
-
-    * {
-      box-sizing: border-box;
-      -webkit-tap-highlight-color: transparent;
-    }
-
-    html, body {
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
       margin: 0;
-      padding: 0;
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: var(--bg);
-      color: var(--text);
       min-height: 100vh;
+      background: #0b1120;
+      color: #f8fafc;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      font-size: 16px;
     }
-
-    .topbar {
+    header {
       position: sticky;
       top: 0;
-      z-index: 40;
-      background: rgba(15, 23, 42, 0.96);
-      border-bottom: 1px solid var(--border);
+      z-index: 20;
+      background: #0f172a;
+      border-bottom: 1px solid #1f2937;
       padding: 10px 14px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
     }
-
-    .brand-row {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      min-width: 0;
-    }
-
-    .icon-btn {
-      background: var(--card);
-      color: var(--text);
-      border: 1px solid var(--border);
+    .hdr-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .menu-btn {
+      width: 40px;
+      height: 40px;
       border-radius: 10px;
-      padding: 8px 12px;
-      font-size: 16px;
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #f8fafc;
+      font-size: 19px;
       font-weight: 800;
       cursor: pointer;
     }
-
     .status-pill {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      padding: 6px 12px;
+      gap: 8px;
+      padding: 8px 14px;
       border-radius: 999px;
       font-size: 14px;
       font-weight: 800;
+      border: 1px solid transparent;
+    }
+    .status-pill.online {
       background: #14532d;
-      color: #dcfce7;
-      border: 1px solid #22c55e;
+      border-color: #22c55e;
+      color: #86efac;
     }
-
     .status-pill.offline {
-      background: #450a0a;
-      color: #fee2e2;
-      border-color: #ef4444;
+      background: #1e293b;
+      border-color: #475569;
+      color: #cbd5e1;
     }
-
-    .top-earnings {
-      text-align: right;
-      font-size: 13px;
-      font-weight: 800;
-      color: var(--green-2);
-    }
-
+    .hdr-right { display: flex; align-items: center; gap: 10px; }
+    .hdr-earning { font-weight: 900; font-size: 16px; color: #38bdf8; }
     .drawer-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(0, 0, 0, 0.6);
-      z-index: 50;
+      z-index: 40;
+      background: rgba(0, 0, 0, 0.65);
       display: none;
     }
-
-    .drawer-backdrop.open {
-      display: block;
-    }
-
+    .drawer-backdrop.open { display: block; }
     .drawer {
       position: fixed;
       top: 0;
       left: 0;
       bottom: 0;
-      width: min(300px, 85vw);
-      background: var(--card);
-      border-right: 1px solid var(--border);
-      z-index: 60;
-      padding: 18px 14px;
+      width: min(300px, 84vw);
+      z-index: 50;
+      background: #0f172a;
+      border-right: 1px solid #1f2937;
+      padding: 18px 16px;
       transform: translateX(-100%);
       transition: transform 0.2s ease;
       display: flex;
       flex-direction: column;
-      gap: 10px;
-    }
-
-    .drawer.open {
-      transform: translateX(0);
-    }
-
-    .drawer-item {
-      background: var(--card-2);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 12px 14px;
-      font-size: 15px;
-      font-weight: 700;
-      text-align: left;
-      cursor: pointer;
-    }
-
-    .layout {
-      max-width: 1120px;
-      margin: 0 auto;
-      padding: 12px 14px 40px;
-      display: grid;
-      grid-template-columns: 1fr;
+      justify-content: space-between;
       gap: 14px;
     }
-
-    @media (min-width: 900px) {
-      .layout {
-        grid-template-columns: 1.35fr 1fr;
-        align-items: start;
-      }
-    }
-
-    .map-card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      overflow: hidden;
-    }
-
-    #map {
+    .drawer.open { transform: translateX(0); }
+    .drawer h2 { margin: 0 0 4px; font-size: 18px; }
+    .muted { color: #94a3b8; font-size: 14px; }
+    .drawer-section { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+    .drawer label { display: block; font-size: 13px; font-weight: 700; color: #cbd5e1; margin-bottom: 4px; }
+    .drawer input {
       width: 100%;
-      height: 380px;
-      z-index: 1;
-    }
-
-    @media (min-width: 900px) {
-      #map {
-        height: 480px;
-      }
-    }
-
-    .panel-card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 14px;
-    }
-
-    .order-box {
-      background: var(--card-2);
+      padding: 10px;
+      border-radius: 10px;
       border: 1px solid #334155;
-      border-radius: 14px;
+      background: #1e293b;
+      color: #f8fafc;
+      font-size: 15px;
+    }
+    main {
+      max-width: 1280px;
+      margin: 0 auto;
       padding: 14px;
-      margin-bottom: 12px;
-    }
-
-    .order-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      margin-bottom: 8px;
-    }
-
-    .badge-status {
-      padding: 4px 10px;
-      border-radius: 999px;
-      font-size: 13px;
-      font-weight: 800;
-      background: #1e3a8a;
-      color: #dbeafe;
-    }
-
-    .badge-status.route {
-      background: #14532d;
-      color: #bbf7d0;
-    }
-
-    .btn {
-      width: 100%;
-      border: none;
-      border-radius: 12px;
-      padding: 12px 14px;
-      font-size: 16px;
-      font-weight: 800;
-      cursor: pointer;
-      margin-top: 8px;
-    }
-
-    .btn-green {
-      background: var(--green);
-      color: #ffffff;
-    }
-
-    .btn-blue {
-      background: var(--blue);
-      color: #ffffff;
-    }
-
-    .btn-red {
-      background: var(--red);
-      color: #ffffff;
-    }
-
-    .btn-outline {
-      background: transparent;
-      color: var(--text);
-      border: 1px solid var(--border);
-    }
-
-    .stats-grid {
       display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 10px;
-      margin: 12px 0;
+      grid-template-columns: minmax(0, 1.35fr) minmax(320px, 1fr);
+      gap: 14px;
+      align-items: start;
     }
-
-    .stat-box {
-      background: var(--card-2);
-      border: 1px solid var(--border);
+    @media (max-width: 900px) {
+      main { grid-template-columns: 1fr; }
+    }
+    .map-card {
+      background: #111827;
+      border: 1px solid #1f2937;
+      border-radius: 16px;
+      padding: 10px;
+    }
+    #courierMap {
+      width: 100%;
+      height: 440px;
       border-radius: 12px;
-      padding: 12px;
+      background: #0f172a;
     }
-
-    .stat-val {
-      font-size: 20px;
-      font-weight: 900;
+    @media (max-width: 900px) {
+      #courierMap { height: 290px; }
     }
-
-    .stat-lbl {
-      font-size: 13px;
-      color: var(--muted);
-      margin-top: 2px;
-    }
-
-    .nav-hud {
-      display: none;
-      margin: 10px 12px 12px;
-      padding: 12px;
-      border-radius: 12px;
-      background: #090e1a;
-      color: var(--text);
-      border: 1px solid #334155;
-    }
-
-    .nav-hud-row {
+    .map-bar {
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 8px;
       flex-wrap: wrap;
+      margin-top: 8px;
+      padding: 0 4px;
     }
-
-    .hud-btn {
-      padding: 8px 12px;
-      border-radius: 8px;
-      border: none;
-      font-size: 13px;
-      font-weight: 800;
-      cursor: pointer;
-    }
-
-    .code-modal {
-      position: fixed;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.72);
-      z-index: 80;
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
-    }
-
-    .code-modal.open {
-      display: flex;
-    }
-
-    .code-dialog {
-      width: 100%;
-      max-width: 380px;
-      background: var(--card);
-      border: 1px solid var(--border);
+    .side-col { display: flex; flex-direction: column; gap: 12px; }
+    .card {
+      background: #111827;
+      border: 1px solid #1f2937;
       border-radius: 16px;
       padding: 18px;
     }
-
-    input {
-      width: 100%;
-      background: var(--card-2);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 12px;
-      font-size: 18px;
-      font-weight: 700;
-      margin-top: 8px;
+    .card.offer {
+      border-color: #facc15;
+      box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.35);
     }
-
-    .toast {
-      position: fixed;
-      top: 68px;
-      left: 50%;
-      transform: translateX(-50%);
-      background: #111827;
-      color: #ffffff;
+    .card.active-order {
+      border-color: #2563eb;
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.25);
+    }
+    .card h2 { margin: 0 0 6px; font-size: 19px; }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 14px;
+    }
+    .stat-box {
+      background: #1e293b;
       border: 1px solid #334155;
-      padding: 10px 16px;
-      border-radius: 10px;
-      font-size: 14px;
+      border-radius: 12px;
+      padding: 14px;
+    }
+    .stat-val { font-size: 22px; font-weight: 900; color: #f8fafc; }
+    .stat-lbl { font-size: 13px; color: #94a3b8; margin-top: 2px; }
+    .btn {
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #f8fafc;
+      padding: 12px 16px;
+      border-radius: 12px;
+      font-size: 16px;
       font-weight: 800;
-      z-index: 90;
-      display: none;
-      max-width: 92vw;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .btn-sm { padding: 8px 11px; font-size: 13px; border-radius: 9px; }
+    .btn-green { background: #16a34a; border-color: #16a34a; color: #ffffff; }
+    .btn-red { background: #ef4444; border-color: #ef4444; color: #ffffff; }
+    .btn-blue { background: #2563eb; border-color: #2563eb; color: #ffffff; }
+    .btn-full { width: 100%; margin-top: 12px; }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+    .actions .btn { flex: 1 1 130px; }
+    .nav-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+    .badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+      background: #1e293b;
+      color: #38bdf8;
+    }
+    .badge.warn { background: #422006; color: #fde047; }
+    .info-line { margin-top: 8px; font-size: 15px; color: #e2e8f0; }
+    .code-row { display: flex; gap: 8px; margin-top: 12px; }
+    .code-row input {
+      flex: 1;
+      padding: 11px 12px;
+      border-radius: 10px;
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #f8fafc;
+      font-size: 16px;
+      letter-spacing: 2px;
       text-align: center;
     }
+    .msg-ok { color: #86efac; font-size: 13px; margin-top: 6px; }
+    .msg-err { color: #fca5a5; font-size: 13px; margin-top: 6px; }
+    .hidden { display: none !important; }
   </style>
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand-row">
-      <button type="button" class="icon-btn" id="menuBtn" aria-label="Menu">☰</button>
-      <span class="status-pill" id="statusPill">RS • Online</span>
+  <header>
+    <div class="hdr-left">
+      <button class="menu-btn" type="button" id="menuBtn" aria-label="Menu">☰</button>
+      <span class="status-pill offline" id="statusPill">RS • Offline</span>
     </div>
-    <div class="top-earnings" id="topEarningsText">R$ 0,00</div>
+    <div class="hdr-right">
+      <span class="hdr-earning" id="headerEarnings">R$ 0,00</span>
+      <button class="btn btn-sm" type="button" id="soundToggleBtn">🔕 Som</button>
+    </div>
   </header>
 
   <div class="drawer-backdrop" id="drawerBackdrop"></div>
-  <aside class="drawer" id="sideDrawer">
-    <div style="font-size:18px;font-weight:900;padding:4px 6px;">RotaSabor Entregador</div>
-    <button type="button" class="drawer-item" id="drawerRefreshBtn">Atualizar pedidos e GPS</button>
-    <button type="button" class="drawer-item" id="drawerCenterBtn">Centralizar na minha moto</button>
-    <button type="button" class="drawer-item" id="drawerLogoutBtn">Sair da conta</button>
+  <aside class="drawer" id="drawer">
+    <div>
+      <h2 id="courierName">Entregador</h2>
+      <div class="muted" id="courierVehicle">Moto</div>
+
+      <div class="drawer-section">
+        <div>
+          <label for="payoutInput">Chave Pix / Dados de repasse</label>
+          <input id="payoutInput" type="text" placeholder="Ex: CPF, e-mail ou chave Pix" />
+          <button class="btn btn-sm btn-blue btn-full" type="button" id="savePayoutBtn">Salvar chave Pix</button>
+          <div id="payoutMsg"></div>
+        </div>
+
+        <button class="btn btn-sm" type="button" id="centerMapBtn">Centralizar no meu local</button>
+      </div>
+    </div>
+
+    <button class="btn btn-red" type="button" id="logoutBtn">Sair</button>
   </aside>
 
-  <div class="toast" id="toastBox"></div>
-
-  <main class="layout">
+  <main>
     <section class="map-card">
-      <div id="map"></div>
-      <div id="navHud" class="nav-hud">
-        <div class="nav-hud-row">
-          <div>
-            <strong id="navStatusLabel">GPS ativo em tempo real</strong>
-            <div id="navMetricsLabel" style="font-size:13px;color:var(--muted);margin-top:2px;">Buscando rota automaticamente...</div>
-          </div>
-          <button type="button" class="hud-btn" id="btnToggleFollow" style="background:var(--green-2);color:#052e16;">
-            Seguir GPS: ON
-          </button>
-        </div>
+      <div id="courierMap"></div>
+      <div class="map-bar">
+        <span class="muted" id="gpsStatus">Aguardando localização do GPS...</span>
+        <button class="btn btn-sm" type="button" id="refreshGpsBtn">Atualizar GPS</button>
       </div>
     </section>
 
-    <section class="panel-card">
-      <div id="ordersContainer"></div>
+    <section class="side-col">
+      <div class="card hidden" id="offerCard"></div>
+      <div class="card hidden" id="activeCard"></div>
 
-      <div class="stats-grid">
-        <div class="stat-box">
-          <div class="stat-val" id="todayEarningsText">R$ 0,00</div>
-          <div class="stat-lbl">Ganhos hoje</div>
+      <div class="card" id="idleCard">
+        <h2 id="idleTitle">Nenhum pedido ativo no momento</h2>
+        <div class="muted" id="idleSubtitle">Aguardando novas chamadas ou entregas em andamento.</div>
+
+        <div class="stats-grid">
+          <div class="stat-box">
+            <div class="stat-val" id="todayEarnings">R$ 0,00</div>
+            <div class="stat-lbl">Ganhos hoje</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-val" id="todayCount">0</div>
+            <div class="stat-lbl">Pedidos hoje</div>
+          </div>
         </div>
-        <div class="stat-box">
-          <div class="stat-val" id="todayCountText">0</div>
-          <div class="stat-lbl">Pedidos hoje</div>
-        </div>
+
+        <button class="btn btn-red btn-full" type="button" id="toggleOnlineBtn">Ficar offline</button>
       </div>
-
-      <button type="button" class="btn btn-red" id="toggleOnlineBtn">Ficar offline</button>
     </section>
   </main>
 
-  <div class="code-modal" id="codeModal">
-    <div class="code-dialog">
-      <div style="font-size:18px;font-weight:900;">Confirmar entrega</div>
-      <div style="font-size:14px;color:var(--muted);margin-top:4px;">Digite o código de 4 dígitos informado pelo cliente.</div>
-      <input type="text" id="deliveryCodeInput" maxlength="4" inputmode="numeric" placeholder="0000" />
-      <button type="button" class="btn btn-green" id="confirmCodeBtn">Confirmar entrega</button>
-      <button type="button" class="btn btn-outline" id="cancelCodeBtn">Cancelar</button>
-    </div>
-  </div>
-
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <script>
-    (function () {
-      const brl = (v) => Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-      let isOnline = true;
-      let ordersList = [];
-      let pendingCodeOrderId = null;
+    const J = { "Content-Type": "application/json" };
+    const BASE_TITLE = "RotaSabor — Entregador";
+    let allOrders = [];
+    let isOnline = false;
+    let currentPos = null;
+    let map = null;
+    let marker = null;
+    let firstFix = true;
+    let soundEnabled = false;
+    let audioCtx = null;
+    let ringTimer = null;
+    let lastRungKey = "";
 
-      function toast(msg) {
-        const el = document.getElementById("toastBox");
-        el.textContent = msg;
-        el.style.display = "block";
-        clearTimeout(window._mbToast);
-        window._mbToast = setTimeout(() => { el.style.display = "none"; }, 2500);
+    function brl(v) {
+      return Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+    }
+
+    function el(tag, cls, text) {
+      const n = document.createElement(tag);
+      if (cls) n.className = cls;
+      if (text !== undefined && text !== null) n.textContent = String(text);
+      return n;
+    }
+
+    async function api(url, opts) {
+      const res = await fetch(url, opts);
+      if (res.status === 401) {
+        location.href = "/motoboy/entrar";
+        throw new Error("unauthorized");
       }
+      return res;
+    }
 
-      const RotaNav = {
-        map: null,
-        courierMarker: null,
-        destMarker: null,
-        routeLine: null,
-        watchId: null,
-        followGps: true,
-        courierPos: null,
-        destPos: null,
-        lastRouteFetch: 0,
-        activeOrderId: null,
-        geocodedAddress: "",
-
-        initMap(defaultLat = -21.137, defaultLng = -48.973) {
-          if (this.map || typeof L === "undefined") return;
-          const mapEl = document.getElementById("map");
-          if (!mapEl) return;
-
-          this.map = L.map("map", { zoomControl: true }).setView([defaultLat, defaultLng], 15);
-          L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-            maxZoom: 19,
-            attribution: "© OpenStreetMap"
-          }).addTo(this.map);
-
-          this.courierMarker = L.circleMarker([defaultLat, defaultLng], {
-            radius: 10,
-            color: "#ffffff",
-            weight: 3,
-            fillColor: "#0096ff",
-            fillOpacity: 1
-          }).addTo(this.map).bindTooltip("Você (Moto)", { permanent: false });
-
-          this.map.on("dragstart", () => {
-            if (this.followGps) {
-              this.followGps = false;
-              this.updateFollowButton();
-            }
-          });
-
-          const btnFollow = document.getElementById("btnToggleFollow");
-          if (btnFollow) {
-            btnFollow.addEventListener("click", () => {
-              this.followGps = !this.followGps;
-              this.updateFollowButton();
-              if (this.followGps && this.courierPos) {
-                this.map.setView([this.courierPos.lat, this.courierPos.lng], Math.max(this.map.getZoom(), 16), { animate: true });
-              }
-            });
-          }
-        },
-
-        updateFollowButton() {
-          const btn = document.getElementById("btnToggleFollow");
-          if (!btn) return;
-          btn.textContent = this.followGps ? "Seguir GPS: ON" : "Seguir GPS: OFF";
-          btn.style.background = this.followGps ? "#22c55e" : "#475569";
-          btn.style.color = this.followGps ? "#052e16" : "#f8fafc";
-        },
-
-        distanceKm(lat1, lon1, lat2, lon2) {
-          const R = 6371;
-          const toRad = (v) => (v * Math.PI) / 180;
-          const dLat = toRad(lat2 - lat1);
-          const dLon = toRad(lon2 - lon1);
-          const a =
-            Math.sin(dLat / 2) ** 2 +
-            Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
-          return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-        },
-
-        async geocodeAddress(address) {
-          if (!address) return null;
-          if (this.geocodedAddress === address && this.destPos) {
-            return this.destPos;
-          }
-          const query = address.toLowerCase().includes("catanduva") ? address : `${address}, Catanduva, SP, Brasil`;
-          const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(query)}`;
-          const res = await fetch(url, { headers: { "Accept": "application/json" } });
-          if (!res.ok) return null;
-          const data = await res.json();
-          if (!Array.isArray(data) || !data.length) return null;
-          const pos = { lat: parseFloat(data[0].lat), lng: parseFloat(data[0].lon) };
-          this.geocodedAddress = address;
-          return pos;
-        },
-
-        async drawRoute(force = false) {
-          if (!this.map || !this.courierPos || !this.destPos) return;
-          const now = Date.now();
-          if (!force && now - this.lastRouteFetch < 10000) return;
-          this.lastRouteFetch = now;
-
-          const { lat: oLat, lng: oLng } = this.courierPos;
-          const { lat: dLat, lng: dLng } = this.destPos;
-
-          let coords = [[oLat, oLng], [dLat, dLng]];
-          let distKm = this.distanceKm(oLat, oLng, dLat, dLng);
-          let etaMin = Math.max(1, Math.round((distKm / 28) * 60));
-
-          try {
-            const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${oLng},${oLat};${dLng},${dLat}?overview=full&geometries=geojson`;
-            const res = await fetch(osrmUrl);
-            if (res.ok) {
-              const json = await res.json();
-              const route = json.routes && json.routes[0];
-              if (route && route.geometry && Array.isArray(route.geometry.coordinates)) {
-                coords = route.geometry.coordinates.map(([lng, lat]) => [lat, lng]);
-                distKm = route.distance / 1000;
-                etaMin = Math.max(1, Math.round(route.duration / 60));
-              }
-            }
-          } catch (_) {}
-
-          if (this.routeLine) {
-            this.map.removeLayer(this.routeLine);
-          }
-          this.routeLine = L.polyline(coords, {
-            color: "#0096ff",
-            weight: 5,
-            opacity: 0.92
-          }).addTo(this.map);
-
-          const metricsEl = document.getElementById("navMetricsLabel");
-          if (metricsEl) {
-            metricsEl.textContent = `Distância: ${distKm.toFixed(1)} km • Estimativa: ~${etaMin} min`;
-          }
-        },
-
-        startGpsWatch() {
-          if (!("geolocation" in navigator) || this.watchId !== null) return;
-          const statusEl = document.getElementById("navStatusLabel");
-
-          this.watchId = navigator.geolocation.watchPosition(
-            (pos) => {
-              const lat = pos.coords.latitude;
-              const lng = pos.coords.longitude;
-              const speedKmh = pos.coords.speed ? Math.round(pos.coords.speed * 3.6) : null;
-              this.courierPos = { lat, lng };
-
-              this.initMap(lat, lng);
-              if (this.courierMarker) {
-                this.courierMarker.setLatLng([lat, lng]);
-              }
-              if (this.followGps && this.map) {
-                this.map.setView([lat, lng], Math.max(this.map.getZoom(), 16), { animate: true });
-              }
-              if (statusEl) {
-                statusEl.textContent = speedKmh !== null ? `GPS em tempo real (${speedKmh} km/h)` : "GPS em tempo real";
-              }
-
-              fetch("/api/couriers/me/location", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ lat, lng, status: isOnline ? "Online" : "Offline" })
-              }).catch(() => {});
-
-              if (this.activeOrderId && this.destPos) {
-                this.drawRoute(false);
-              }
-            },
-            (err) => {
-              if (statusEl) {
-                statusEl.textContent = `GPS indisponível (${err.message || "verifique permissão"})`;
-              }
-            },
-            {
-              enableHighAccuracy: true,
-              maximumAge: 2000,
-              timeout: 10000
-            }
-          );
-        },
-
-        async enterLiveNavigation(order) {
-          this.initMap();
-          const hud = document.getElementById("navHud");
-          if (!order || !["Aceito pelo entregador", "Em rota"].includes(order.status)) {
-            this.activeOrderId = null;
-            this.destPos = null;
-            this.geocodedAddress = "";
-            if (hud) hud.style.display = "none";
-            if (this.routeLine && this.map) {
-              this.map.removeLayer(this.routeLine);
-              this.routeLine = null;
-            }
-            if (this.destMarker && this.map) {
-              this.map.removeLayer(this.destMarker);
-              this.destMarker = null;
-            }
-            return;
-          }
-
-          this.activeOrderId = order.id;
-          this.followGps = true;
-          this.updateFollowButton();
-          if (hud) hud.style.display = "block";
-          this.startGpsWatch();
-
-          if (this.map) {
-            setTimeout(() => this.map.invalidateSize(), 150);
-          }
-
-          const dest = await this.geocodeAddress(order.client_address);
-          if (dest && this.map) {
-            this.destPos = dest;
-            if (this.destMarker) {
-              this.map.removeLayer(this.destMarker);
-            }
-            this.destMarker = L.circleMarker([dest.lat, dest.lng], {
-              radius: 10,
-              color: "#ffffff",
-              weight: 3,
-              fillColor: "#ef4444",
-              fillOpacity: 1
-            }).addTo(this.map).bindPopup(`<strong>${order.order_code || "Pedido"}</strong><br>${order.client_address || ""}`);
-
-            await this.drawRoute(true);
-          }
+    function playRingBurst() {
+      try {
+        if (navigator.vibrate) {
+          navigator.vibrate([320, 140, 320]);
         }
-      };
+      } catch (_) {}
 
-      window.RotaNav = RotaNav;
-
-      function updateStatusUi() {
-        const pill = document.getElementById("statusPill");
-        const btn = document.getElementById("toggleOnlineBtn");
-        if (isOnline) {
-          pill.textContent = "RS • Online";
-          pill.classList.remove("offline");
-          btn.textContent = "Ficar offline";
-          btn.className = "btn btn-red";
-        } else {
-          pill.textContent = "RS • Offline";
-          pill.classList.add("offline");
-          btn.textContent = "Ficar online";
-          btn.className = "btn btn-green";
+      if (!soundEnabled) return;
+      try {
+        audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === "suspended") {
+          audioCtx.resume().catch(() => {});
         }
+        [0, 0.24].forEach((offset) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = "triangle";
+          osc.frequency.value = 840;
+          gain.gain.value = 0.24;
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(audioCtx.currentTime + offset);
+          osc.stop(audioCtx.currentTime + offset + 0.16);
+        });
+      } catch (_) {}
+    }
+
+    function syncCallAlert(openOffer) {
+      if (!openOffer) {
+        if (ringTimer) {
+          clearInterval(ringTimer);
+          ringTimer = null;
+        }
+        lastRungKey = "";
+        document.title = BASE_TITLE;
+        return;
       }
 
-      function updateEarningsUi(rows) {
-        const delivered = (rows || []).filter((o) => o.status === "Entregue");
-        const total = delivered.reduce((acc, o) => acc + Number(o.courier_net_earning || o.delivery_fee || 0), 0);
-        document.getElementById("topEarningsText").textContent = brl(total);
-        document.getElementById("todayEarningsText").textContent = brl(total);
-        document.getElementById("todayCountText").textContent = String(delivered.length);
-      }
+      const sec = Number(openOffer.offer_seconds_left || 0);
+      document.title = sec > 0 ? ("(" + sec + "s) CHAMADA — " + BASE_TITLE) : ("CHAMADA — " + BASE_TITLE);
 
-      async function acceptOrder(orderId) {
-        try {
-          const res = await fetch(`/api/orders/${orderId}`, {
+      const key = String(openOffer.id) + ":" + String(openOffer.offer_key || "");
+      if (key !== lastRungKey) {
+        lastRungKey = key;
+        playRingBurst();
+        if (ringTimer) clearInterval(ringTimer);
+        ringTimer = setInterval(() => {
+          playRingBurst();
+        }, 3500);
+      }
+    }
+
+    const drawer = document.getElementById("drawer");
+    const backdrop = document.getElementById("drawerBackdrop");
+    function setDrawer(open) {
+      drawer.classList.toggle("open", open);
+      backdrop.classList.toggle("open", open);
+    }
+    document.getElementById("menuBtn").addEventListener("click", () => setDrawer(true));
+    backdrop.addEventListener("click", () => setDrawer(false));
+
+    document.getElementById("soundToggleBtn").addEventListener("click", (e) => {
+      soundEnabled = !soundEnabled;
+      e.target.textContent = soundEnabled ? "🔔 Som" : "🔕 Som";
+      if (soundEnabled) {
+        audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === "suspended") {
+          audioCtx.resume().catch(() => {});
+        }
+        playRingBurst();
+      }
+    });
+
+    document.getElementById("logoutBtn").addEventListener("click", async () => {
+      const res = await fetch("/api/logout", { method: "POST" });
+      const d = await res.json().catch(() => ({}));
+      location.href = d.redirect || "/motoboy/entrar";
+    });
+
+    document.getElementById("savePayoutBtn").addEventListener("click", async () => {
+      const val = document.getElementById("payoutInput").value.trim();
+      const box = document.getElementById("payoutMsg");
+      box.className = "";
+      box.textContent = "";
+      if (!val) {
+        box.className = "msg-err";
+        box.textContent = "Informe sua chave Pix ou dados de repasse.";
+        return;
+      }
+      const res = await api("/api/couriers/me/payout", {
+        method: "PATCH",
+        headers: J,
+        body: JSON.stringify({ payout_info: val })
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        box.className = "msg-err";
+        box.textContent = d.error || "Não foi possível salvar.";
+        return;
+      }
+      box.className = "msg-ok";
+      box.textContent = "Chave Pix salva com sucesso.";
+    });
+
+    function initMap() {
+      if (map || typeof L === "undefined") return;
+      map = L.map("courierMap", { attributionControl: false }).setView([-21.1378, -48.9726], 14);
+      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19 }).addTo(map);
+    }
+
+    function updateMapMarker(lat, lng) {
+      initMap();
+      if (!map) return;
+      currentPos = { lat, lng };
+      if (!marker) {
+        marker = L.circleMarker([lat, lng], {
+          radius: 10,
+          color: "#0284c7",
+          fillColor: "#38bdf8",
+          fillOpacity: 0.95,
+          weight: 3
+        }).addTo(map).bindTooltip("Você", { permanent: false });
+      } else {
+        marker.setLatLng([lat, lng]);
+      }
+      if (firstFix) {
+        firstFix = false;
+        map.setView([lat, lng], 15);
+      }
+    }
+
+    document.getElementById("centerMapBtn").addEventListener("click", () => {
+      setDrawer(false);
+      if (map && currentPos) {
+        map.setView([currentPos.lat, currentPos.lng], 15);
+      }
+    });
+
+    async function sendPresence(statusOverride, coordsOverride) {
+      const body = {};
+      if (statusOverride) body.status = statusOverride;
+      if (coordsOverride) {
+        body.lat = coordsOverride.lat;
+        body.lng = coordsOverride.lng;
+      }
+      await api("/api/couriers/me/location", {
+        method: "POST",
+        headers: J,
+        body: JSON.stringify(body)
+      });
+    }
+
+    function requestGps(syncServer = true) {
+      const gpsLabel = document.getElementById("gpsStatus");
+      if (!navigator.geolocation) {
+        gpsLabel.textContent = "GPS não disponível neste dispositivo.";
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        async (pos) => {
+          const lat = pos.coords.latitude;
+          const lng = pos.coords.longitude;
+          gpsLabel.textContent = "GPS ativo • " + lat.toFixed(4) + ", " + lng.toFixed(4);
+          updateMapMarker(lat, lng);
+          if (syncServer && isOnline) {
+            try {
+              await sendPresence("Online", { lat, lng });
+            } catch (_) {}
+          }
+        },
+        () => {
+          gpsLabel.textContent = "Permita a localização para aparecer no mapa.";
+        },
+        { enableHighAccuracy: true, timeout: 10000 }
+      );
+    }
+
+    document.getElementById("refreshGpsBtn").addEventListener("click", () => requestGps(true));
+
+    function renderPresenceUI() {
+      const pill = document.getElementById("statusPill");
+      const btn = document.getElementById("toggleOnlineBtn");
+      pill.classList.toggle("online", isOnline);
+      pill.classList.toggle("offline", !isOnline);
+      pill.textContent = isOnline ? "RS • Online" : "RS • Offline";
+
+      if (isOnline) {
+        btn.className = "btn btn-red btn-full";
+        btn.textContent = "Ficar offline";
+        document.getElementById("idleSubtitle").textContent = "Você está online e disponível para receber chamadas.";
+      } else {
+        btn.className = "btn btn-green btn-full";
+        btn.textContent = "Ficar online";
+        document.getElementById("idleSubtitle").textContent = "Fique online para começar a receber chamadas de entrega.";
+      }
+    }
+
+    document.getElementById("toggleOnlineBtn").addEventListener("click", async () => {
+      const nextStatus = isOnline ? "Offline" : "Online";
+      try {
+        await sendPresence(nextStatus, currentPos);
+        isOnline = nextStatus === "Online";
+        renderPresenceUI();
+        if (isOnline) requestGps(true);
+        loadOrders();
+      } catch (_) {}
+    });
+
+    function isToday(isoStr) {
+      if (!isoStr) return false;
+      const d = new Date(isoStr.endsWith("Z") ? isoStr : isoStr + "Z");
+      if (Number.isNaN(d.getTime())) return false;
+      const now = new Date();
+      return (
+        d.getFullYear() === now.getFullYear() &&
+        d.getMonth() === now.getMonth() &&
+        d.getDate() === now.getDate()
+      );
+    }
+
+    function renderStats() {
+      const doneToday = allOrders.filter((o) => o.courier_id && o.status === "Entregue" && isToday(o.created_at));
+      const totalToday = doneToday.reduce((acc, o) => acc + Number(o.courier_net_earning || o.delivery_fee || 0), 0);
+      document.getElementById("headerEarnings").textContent = brl(totalToday);
+      document.getElementById("todayEarnings").textContent = brl(totalToday);
+      document.getElementById("todayCount").textContent = String(doneToday.length);
+    }
+
+    function buildNavLinks(destinationQuery) {
+      const q = encodeURIComponent(destinationQuery || "");
+      const box = el("div", "nav-row");
+
+      const gmaps = el("a", "btn btn-sm btn-green", "Google Maps");
+      gmaps.href = "https://www.google.com/maps/search/?api=1&query=" + q;
+      gmaps.target = "_blank";
+      gmaps.rel = "noopener";
+
+      const waze = el("a", "btn btn-sm", "Waze");
+      waze.href = "https://waze.com/ul?q=" + q + "&navigate=yes";
+      waze.target = "_blank";
+      waze.rel = "noopener";
+
+      box.appendChild(gmaps);
+      box.appendChild(waze);
+      return box;
+    }
+
+    function renderOfferAndActive() {
+      const offerCard = document.getElementById("offerCard");
+      const activeCard = document.getElementById("activeCard");
+      offerCard.innerHTML = "";
+      activeCard.innerHTML = "";
+
+      const active = allOrders.find(
+        (o) => o.courier_id && ["Aceito pelo entregador", "Em rota"].includes(o.status)
+      );
+
+      const openOffer = !active
+        ? allOrders.find(
+            (o) =>
+              !o.courier_id &&
+              o.status === "Aguardando entregador" &&
+              Number(o.offer_seconds_left || 0) > 0
+          )
+        : null;
+
+      syncCallAlert(openOffer);
+
+      if (openOffer) {
+        offerCard.className = "card offer";
+        offerCard.appendChild(el("span", "badge warn", "Nova chamada • " + openOffer.offer_seconds_left + "s"));
+        const title = el("h2", "", openOffer.store_name || "Estabelecimento");
+        title.style.marginTop = "8px";
+        offerCard.appendChild(title);
+
+        offerCard.appendChild(el("div", "info-line", "Pedido: " + (openOffer.order_code || "")));
+        offerCard.appendChild(el("div", "info-line", "Coleta em: " + (openOffer.store_name || "Loja")));
+        offerCard.appendChild(el("div", "info-line", "Entrega em: " + (openOffer.client_address || "")));
+        offerCard.appendChild(
+          el("div", "info-line", "Seu ganho: " + brl(openOffer.courier_net_earning || openOffer.delivery_fee))
+        );
+
+        const actions = el("div", "actions");
+        const acceptBtn = el("button", "btn btn-green", "Aceitar corrida");
+        acceptBtn.type = "button";
+        acceptBtn.addEventListener("click", async () => {
+          acceptBtn.disabled = true;
+          const res = await api("/api/orders/" + openOffer.id, {
             method: "PATCH",
-            headers: { "Content-Type": "application/json" },
+            headers: J,
             body: JSON.stringify({ courier_accepted: true })
           });
-          const data = await res.json().catch(() => ({}));
-          if (!res.ok) {
-            toast(data.error || "Não foi possível aceitar o pedido.");
-            return;
-          }
-          toast("Pedido aceito! Buscando rota no GPS...");
-          await fetchOrders();
-          const activeOrder = ordersList.find((o) => Number(o.id) === Number(orderId)) || data;
-          if (activeOrder) {
-            activeOrder.status = activeOrder.status || "Aceito pelo entregador";
-            await RotaNav.enterLiveNavigation(activeOrder);
-          }
-        } catch (_) {
-          toast("Erro de conexão ao aceitar pedido.");
-        }
-      }
+          const d = await res.json().catch(() => ({}));
+          if (!res.ok) alert(d.error || "Corrida indisponível.");
+          loadOrders();
+        });
 
-      async function declineOrder(orderId) {
-        try {
-          await fetch(`/api/orders/${orderId}`, {
+        const declineBtn = el("button", "btn btn-red", "Recusar");
+        declineBtn.type = "button";
+        declineBtn.addEventListener("click", async () => {
+          declineBtn.disabled = true;
+          await api("/api/orders/" + openOffer.id, {
             method: "PATCH",
-            headers: { "Content-Type": "application/json" },
+            headers: J,
             body: JSON.stringify({ decline: true })
           });
-          await fetchOrders();
-        } catch (_) {}
+          loadOrders();
+        });
+
+        actions.appendChild(acceptBtn);
+        actions.appendChild(declineBtn);
+        offerCard.appendChild(actions);
+      } else {
+        offerCard.className = "card hidden";
       }
 
-      async function startRoute(orderId) {
-        try {
-          const res = await fetch(`/api/orders/${orderId}`, {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ status: "Em rota" })
+      if (active) {
+        const goingToClient = active.status === "Em rota";
+        const navTarget = goingToClient
+          ? (active.client_address || "")
+          : ((active.store_name || "") + " " + (active.client_address || "")).trim();
+
+        activeCard.className = "card active-order";
+        activeCard.appendChild(
+          el("span", "badge", goingToClient ? "Rota para entrega" : "Ir até a loja para coleta")
+        );
+        const h2 = el("h2", "", (active.order_code || "") + " • " + (active.store_name || ""));
+        h2.style.marginTop = "8px";
+        activeCard.appendChild(h2);
+
+        activeCard.appendChild(el("div", "info-line", "Cliente: " + (active.client_name || "")));
+        if (active.client_phone) {
+          const phoneRow = el("div", "info-line");
+          phoneRow.appendChild(document.createTextNode("Telefone: " + active.client_phone + " "));
+          const callLink = el("a", "btn btn-sm", "Ligar");
+          callLink.href = "tel:" + String(active.client_phone).replace(/\D/g, "");
+          callLink.style.marginLeft = "6px";
+          phoneRow.appendChild(callLink);
+          activeCard.appendChild(phoneRow);
+        }
+        activeCard.appendChild(el("div", "info-line", "Destino final: " + (active.client_address || "")));
+        activeCard.appendChild(
+          el(
+            "div",
+            "info-line",
+            "Pagamento: " + (active.payment_method || "") + " (" + (active.payment_status || "Pendente") + ")"
+          )
+        );
+        activeCard.appendChild(
+          el("div", "info-line", "Seu ganho: " + brl(active.courier_net_earning || active.delivery_fee))
+        );
+
+        activeCard.appendChild(buildNavLinks(navTarget));
+
+        if (active.status === "Aceito pelo entregador") {
+          const routeBtn = el("button", "btn btn-blue btn-full", "Iniciar rota para o cliente");
+          routeBtn.type = "button";
+          routeBtn.addEventListener("click", async () => {
+            routeBtn.disabled = true;
+            await api("/api/orders/" + active.id, {
+              method: "PATCH",
+              headers: J,
+              body: JSON.stringify({ status: "Em rota" })
+            });
+            loadOrders();
           });
-          const data = await res.json().catch(() => ({}));
-          if (!res.ok) {
-            toast(data.error || "Não foi possível iniciar a rota.");
-            return;
-          }
-          toast("Em rota! Seguindo GPS em tempo real.");
-          await fetchOrders();
-          const activeOrder = ordersList.find((o) => Number(o.id) === Number(orderId)) || data;
-          if (activeOrder) {
-            activeOrder.status = "Em rota";
-            await RotaNav.enterLiveNavigation(activeOrder);
-          }
-        } catch (_) {
-          toast("Erro de conexão ao iniciar rota.");
+          activeCard.appendChild(routeBtn);
         }
-      }
 
-      function openCodeModal(orderId) {
-        pendingCodeOrderId = orderId;
-        document.getElementById("deliveryCodeInput").value = "";
-        document.getElementById("codeModal").classList.add("open");
-        setTimeout(() => document.getElementById("deliveryCodeInput").focus(), 100);
-      }
+        if (active.status === "Em rota" || active.status === "Aceito pelo entregador") {
+          const codeRow = el("div", "code-row");
+          const codeInput = el("input");
+          codeInput.type = "text";
+          codeInput.inputMode = "numeric";
+          codeInput.maxLength = 4;
+          codeInput.placeholder = "Código 4 dígitos";
 
-      function closeCodeModal() {
-        pendingCodeOrderId = null;
-        document.getElementById("codeModal").classList.remove("open");
-      }
-
-      async function submitDeliveryCode() {
-        if (!pendingCodeOrderId) return;
-        const code = document.getElementById("deliveryCodeInput").value.trim();
-        try {
-          const res = await fetch(`/api/orders/${pendingCodeOrderId}`, {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ status: "Entregue", delivery_code: code })
+          const finishBtn = el("button", "btn btn-green", "Concluir");
+          finishBtn.type = "button";
+          finishBtn.addEventListener("click", async () => {
+            const codeVal = codeInput.value.trim();
+            if (codeVal.length !== 4) {
+              alert("Digite o código de 4 dígitos informado pelo cliente.");
+              return;
+            }
+            finishBtn.disabled = true;
+            const res = await api("/api/orders/" + active.id, {
+              method: "PATCH",
+              headers: J,
+              body: JSON.stringify({ status: "Entregue", delivery_code: codeVal })
+            });
+            const d = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              finishBtn.disabled = false;
+              alert(d.error || "Código inválido.");
+              return;
+            }
+            loadOrders();
           });
-          const data = await res.json().catch(() => ({}));
-          if (!res.ok) {
-            toast(data.error || "Código inválido.");
-            return;
-          }
-          closeCodeModal();
-          toast("Entrega confirmada!");
-          await fetchOrders();
-        } catch (_) {
-          toast("Erro de conexão ao confirmar entrega.");
+
+          codeRow.appendChild(codeInput);
+          codeRow.appendChild(finishBtn);
+          activeCard.appendChild(codeRow);
         }
+      } else {
+        activeCard.className = "card hidden";
       }
+    }
 
-      function renderOrders(rows) {
-        ordersList = Array.isArray(rows) ? rows : [];
-        updateEarningsUi(ordersList);
-
-        const active = ordersList.filter((o) => o.status !== "Entregue" && o.status !== "Cancelado");
-        const navOrder =
-          active.find((o) => o.status === "Em rota") ||
-          active.find((o) => o.status === "Aceito pelo entregador") ||
-          null;
-
-        if (navOrder) {
-          RotaNav.enterLiveNavigation(navOrder);
-        } else {
-          RotaNav.enterLiveNavigation(null);
+    async function loadProfile() {
+      try {
+        const res = await api("/api/couriers");
+        if (!res.ok) return;
+        const list = await res.json();
+        const c = Array.isArray(list) ? list[0] : null;
+        if (!c) return;
+        isOnline = c.status === "Online";
+        document.getElementById("courierName").textContent = c.full_name || "Entregador";
+        document.getElementById("courierVehicle").textContent = (c.vehicle || "Moto") + (c.plate ? (" • " + c.plate) : "");
+        document.getElementById("payoutInput").value = c.payout_info || "";
+        if (c.lat != null && c.lng != null) {
+          updateMapMarker(Number(c.lat), Number(c.lng));
+          document.getElementById("gpsStatus").textContent = "Localização registrada • " + Number(c.lat).toFixed(4) + ", " + Number(c.lng).toFixed(4);
         }
+        renderPresenceUI();
+      } catch (_) {}
+    }
 
-        const box = document.getElementById("ordersContainer");
-        if (!active.length) {
-          box.innerHTML = `<div class="order-box"><div style="font-weight:800;">Nenhum pedido ativo no momento</div><div style="font-size:14px;color:var(--muted);margin-top:4px;">Aguardando novas chamadas ou entregas em andamento.</div></div>`;
-          return;
-        }
+    async function loadOrders() {
+      try {
+        const res = await api("/api/orders");
+        if (!res.ok) return;
+        const data = await res.json();
+        allOrders = Array.isArray(data) ? data : [];
+        renderStats();
+        renderOfferAndActive();
+      } catch (_) {}
+    }
 
-        box.innerHTML = active.map((o) => {
-          const net = Number(o.courier_net_earning || o.delivery_fee || 0);
-          const isOpenOffer = !o.courier_id && o.status === "Aguardando entregador";
-          const isAccepted = o.status === "Aceito pelo entregador";
-          const isRoute = o.status === "Em rota";
+    initMap();
+    loadProfile();
+    loadOrders();
+    requestGps(false);
 
-          let actionsHtml = "";
-          if (isOpenOffer) {
-            actionsHtml = `
-              <button type="button" class="btn btn-green" onclick="window._mbAccept(${o.id})">Aceitar corrida</button>
-              <button type="button" class="btn btn-outline" onclick="window._mbDecline(${o.id})">Recusar</button>
-            `;
-          } else if (isAccepted) {
-            actionsHtml = `
-              <button type="button" class="btn btn-blue" onclick="window._mbStartRoute(${o.id})">Iniciar rota</button>
-            `;
-          } else if (isRoute) {
-            actionsHtml = `
-              <button type="button" class="btn btn-green" onclick="window._mbOpenCode(${o.id})">Confirmar entrega (código)</button>
-            `;
-          }
-
-          return `
-            <div class="order-box">
-              <div class="order-head">
-                <strong style="font-size:17px;">${o.order_code || "#" + o.id} — ${o.store_name || "Estabelecimento"}</strong>
-                <span class="badge-status ${isRoute ? "route" : ""}">${o.status || "Em andamento"}</span>
-              </div>
-              <div style="font-size:14px;color:var(--muted);">Cliente: ${o.client_name || "Cliente"} • ${o.client_address || ""}</div>
-              <div style="font-size:15px;font-weight:800;color:var(--green-2);margin-top:6px;">Ganho líquido: ${brl(net)}</div>
-              ${actionsHtml}
-            </div>
-          `;
-        }).join("");
-      }
-
-      async function fetchOrders() {
-        try {
-          const res = await fetch("/api/orders", { cache: "no-store" });
-          if (res.status === 401) {
-            window.location.href = "/login";
-            return;
-          }
-          if (!res.ok) return;
-          const rows = await res.json();
-          renderOrders(rows);
-        } catch (_) {}
-      }
-
-      window._mbAccept = acceptOrder;
-      window._mbDecline = declineOrder;
-      window._mbStartRoute = startRoute;
-      window._mbOpenCode = openCodeModal;
-
-      document.getElementById("confirmCodeBtn").addEventListener("click", submitDeliveryCode);
-      document.getElementById("cancelCodeBtn").addEventListener("click", closeCodeModal);
-
-      document.getElementById("toggleOnlineBtn").addEventListener("click", async () => {
-        isOnline = !isOnline;
-        updateStatusUi();
-        const payload = { status: isOnline ? "Online" : "Offline" };
-        if (RotaNav.courierPos) {
-          payload.lat = RotaNav.courierPos.lat;
-          payload.lng = RotaNav.courierPos.lng;
-        }
-        try {
-          await fetch("/api/couriers/me/location", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payload)
-          });
-        } catch (_) {}
-      });
-
-      const drawer = document.getElementById("sideDrawer");
-      const backdrop = document.getElementById("drawerBackdrop");
-      function openDrawer() {
-        drawer.classList.add("open");
-        backdrop.classList.add("open");
-      }
-      function closeDrawer() {
-        drawer.classList.remove("open");
-        backdrop.classList.remove("open");
-      }
-
-      document.getElementById("menuBtn").addEventListener("click", openDrawer);
-      backdrop.addEventListener("click", closeDrawer);
-
-      document.getElementById("drawerRefreshBtn").addEventListener("click", async () => {
-        closeDrawer();
-        RotaNav.startGpsWatch();
-        await fetchOrders();
-        toast("Atualizado");
-      });
-
-      document.getElementById("drawerCenterBtn").addEventListener("click", () => {
-        closeDrawer();
-        RotaNav.followGps = true;
-        RotaNav.updateFollowButton();
-        if (RotaNav.courierPos && RotaNav.map) {
-          RotaNav.map.setView([RotaNav.courierPos.lat, RotaNav.courierPos.lng], 16, { animate: true });
-        }
-      });
-
-      document.getElementById("drawerLogoutBtn").addEventListener("click", async () => {
-        try {
-          await fetch("/api/logout", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
-        } catch (_) {}
-        window.location.href = "/login";
-      });
-
-      RotaNav.initMap();
-      RotaNav.startGpsWatch();
-      updateStatusUi();
-      fetchOrders();
-      setInterval(fetchOrders, 6000);
-    })();
+    setInterval(() => {
+      loadOrders();
+      if (isOnline) requestGps(true);
+    }, 5000);
   </script>
 </body>
 </html>
