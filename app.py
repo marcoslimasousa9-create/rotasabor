@@ -1483,4 +1483,138 @@ def store_products():
 @app.post("/api/store/products")
 @role_required("store")
 def store_create_product():
-    e =
+    e = current_store()
+    if not e:
+        return jsonify({"error": "Acesso não autorizado."}), 401
+    prod, err = _new_product(e, request.get_json(silent=True) or {})
+    if err:
+        return jsonify({"error": err}), 400
+    return jsonify(prod.to_dict()), 201
+
+
+@app.patch("/api/store/products/<int:pid>")
+@role_required("store")
+def store_update_product(pid):
+    e = current_store()
+    if not e:
+        return jsonify({"error": "Acesso não autorizado."}), 401
+    p = db.get_or_404(Product, pid)
+    if p.establishment_id != e.id:
+        return jsonify({"error": "Este produto não é da sua loja."}), 403
+    d = request.get_json(silent=True) or {}
+
+    if "name" in d:
+        name = clean(d.get("name"))
+        if not name:
+            return jsonify({"error": "Informe o nome do produto."}), 400
+        p.name = name
+    if "description" in d:
+        p.description = clean(d.get("description"), 255)
+    if "price" in d:
+        price = _num(d.get("price"), -1)
+        if not 0.5 <= price <= 5000:
+            return jsonify({"error": "Preço inválido."}), 400
+        p.price = price
+
+    base_price = float(p.price or 0.0)
+    if "promo_price" in d:
+        raw_promo = d.get("promo_price")
+        if raw_promo is None or str(raw_promo).strip() == "":
+            p.promo_price = None
+        else:
+            p_val = _num(raw_promo, -1)
+            if not 0.5 <= p_val < base_price:
+                return jsonify({"error": "O preço promocional deve ser menor que o preço normal."}), 400
+            p.promo_price = p_val
+
+    if "promo_label" in d:
+        lbl = clean(d.get("promo_label"), 60)
+        p.promo_label = lbl if p.promo_price is not None else ""
+    elif p.promo_price is not None and not (p.promo_label or "").strip():
+        p.promo_label = "Promoção"
+
+    if "image_url" in d or "photo" in d:
+        img = clean_image_url(d.get("image_url") if "image_url" in d else d.get("photo"))
+        if img is None:
+            return jsonify({"error": "Imagem inválida ou muito grande."}), 400
+        p.image_url = img
+
+    p.featured = bool(p.promo_price is not None)
+    db.session.commit()
+    return jsonify(p.to_dict())
+
+
+@app.delete("/api/store/products/<int:pid>")
+@role_required("store")
+def store_delete_product(pid):
+    e = current_store()
+    if not e:
+        return jsonify({"error": "Acesso não autorizado."}), 401
+    p = db.get_or_404(Product, pid)
+    if p.establishment_id != e.id:
+        return jsonify({"error": "Este produto não é da sua loja."}), 403
+    db.session.delete(p)
+    db.session.commit()
+    return jsonify({"ok": True})
+
+
+@app.get("/api/store/couriers")
+@role_required("store")
+def store_couriers():
+    e = current_store()
+    if not e:
+        return jsonify({"error": "Acesso não autorizado."}), 401
+    busy = dict(
+        db.session.query(Order.courier_id, db.func.count(Order.id))
+        .filter(Order.status.in_(("Aceito pelo entregador", "Em rota")))
+        .group_by(Order.courier_id)
+        .all()
+    )
+    out = []
+    for c in Courier.query.filter(Courier.status == "Online").all():
+        if c.active is False or not _is_online(c):
+            continue
+        out.append({
+            "id": c.id,
+            "name": c.full_name,
+            "vehicle": c.vehicle,
+            "lat": round(c.lat, 3) if c.lat is not None else None,
+            "lng": round(c.lng, 3) if c.lng is not None else None,
+            "distance_km": _km(e.lat, e.lng, c.lat, c.lng),
+            "busy": busy.get(c.id, 0),
+        })
+    out.sort(key=lambda x: (x["distance_km"] is None, x["distance_km"] or 0))
+    return jsonify({"store": {"name": e.store_name, "lat": e.lat, "lng": e.lng}, "couriers": out})
+
+
+@app.post("/api/store/location")
+@role_required("store")
+def store_location():
+    e = current_store()
+    pos = _coords(request.get_json(silent=True) or {})
+    if not e or not pos:
+        return jsonify({"error": "Localização inválida."}), 400
+    e.lat, e.lng = pos
+    db.session.commit()
+    return jsonify({"ok": True})
+
+
+@app.post("/api/couriers/me/location")
+@role_required("courier")
+def courier_presence():
+    c = current_courier()
+    if not c:
+        return jsonify({"error": "Acesso não autorizado."}), 401
+    d = request.get_json(silent=True) or {}
+    if d.get("status") in ("Online", "Offline"):
+        c.status = d["status"]
+    pos = _coords(d)
+    if pos:
+        c.lat, c.lng = pos
+    c.last_seen = datetime.utcnow()
+    db.session.commit()
+    return jsonify({"ok": True})
+
+
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)))
