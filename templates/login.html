@@ -3,141 +3,144 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>RotaSabor — Entrar</title>
-  <link rel="icon" type="image/svg+xml" href="/static/icon.svg" />
+  <title>{{ portal_title or "RotaSabor — Central" }}</title>
   <style>
-    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-    body { margin: 0; min-height: 100vh; background: #0b1120; color: #f8fafc; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; display: flex; align-items: center; justify-content: center; padding: 16px; }
-    .box { width: 100%; max-width: 440px; background: #111827; border: 1px solid #1f2937; border-radius: 16px; padding: 22px; }
-    h1 { margin: 0 0 6px; font-size: 22px; }
-    .muted { color: #94a3b8; font-size: 14px; margin-bottom: 14px; }
-    .tabs { display: flex; gap: 6px; margin-bottom: 14px; }
-    .tab { flex: 1; padding: 9px 8px; border-radius: 10px; border: 1px solid #334155; background: #1e293b; color: #f8fafc; font-size: 14px; font-weight: 800; cursor: pointer; }
-    .tab.on { background: #16a34a; border-color: #16a34a; }
-    label { display: block; font-size: 13px; font-weight: 700; color: #cbd5e1; margin: 12px 0 5px; }
-    input { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #334155; background: #1e293b; color: #f8fafc; font-size: 16px; }
-    .btn { width: 100%; margin-top: 16px; padding: 12px 16px; border-radius: 10px; border: 1px solid #16a34a; background: #16a34a; color: #f8fafc; font-size: 16px; font-weight: 800; cursor: pointer; text-decoration: none; display: inline-block; text-align: center; }
-    .btn-sec { background: #1e293b; border-color: #334155; margin-top: 0; font-size: 14px; padding: 10px 12px; }
-    .msg { margin-top: 12px; font-size: 14px; color: #fca5a5; min-height: 20px; }
-    .footer-links { margin-top: 14px; padding-top: 12px; border-top: 1px solid #1f2937; display: flex; flex-direction: column; gap: 8px; }
-    .hidden { display: none !important; }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #0b1018;
+      color: #f3f4f6;
+      padding: 20px;
+    }
+    .card {
+      width: 100%;
+      max-width: 400px;
+      background: #131b26;
+      border: 1px solid #222e3e;
+      border-radius: 14px;
+      padding: 28px 24px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+    }
+    h1 {
+      font-size: 22px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+    .subtitle {
+      font-size: 13px;
+      color: #9ca3af;
+      margin-bottom: 22px;
+    }
+    .field {
+      margin-bottom: 16px;
+    }
+    label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      color: #d1d5db;
+      margin-bottom: 6px;
+    }
+    input {
+      width: 100%;
+      padding: 11px 12px;
+      border-radius: 8px;
+      border: 1px solid #374151;
+      background: #f9fafb;
+      color: #111827;
+      font-size: 14px;
+      outline: none;
+    }
+    input:focus {
+      border-color: #16a34a;
+    }
+    button {
+      width: 100%;
+      padding: 12px;
+      border: none;
+      border-radius: 8px;
+      background: #16a34a;
+      color: #ffffff;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+    button:hover {
+      background: #15803d;
+    }
+    button:disabled {
+      opacity: 0.65;
+      cursor: not-allowed;
+    }
+    .error {
+      margin-top: 12px;
+      font-size: 13px;
+      color: #f87171;
+      min-height: 18px;
+    }
   </style>
 </head>
-<body data-mode="{{ role_mode or 'all' }}">
-  <div class="box">
-    <h1 id="portalTitle">RotaSabor</h1>
-    <div class="muted" id="portalSubtitle">Acesso ao sistema.</div>
+<body>
+  <main class="card">
+    <h1>RotaSabor — Central</h1>
+    <p class="subtitle">Acesso exclusivo da central.</p>
 
-    <div class="tabs" id="roleTabs">
-      <button class="tab on" type="button" data-role="admin">Central</button>
-      <button class="tab" type="button" data-role="store">Loja</button>
-      <button class="tab" type="button" data-role="courier">Motoboy</button>
-    </div>
+    <form id="centralLoginForm">
+      <div class="field">
+        <label for="username">Usuário administrador</label>
+        <input id="username" name="username" type="text" autocomplete="username" value="admin" required />
+      </div>
 
-    <form id="loginForm">
-      <label for="userInput" id="userLabel">Usuário ou e-mail</label>
-      <input id="userInput" name="user" required autocomplete="username" placeholder="Digite aqui" />
+      <div class="field">
+        <label for="password">Senha</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required />
+      </div>
 
-      <label for="passInput">Senha</label>
-      <input id="passInput" name="password" type="password" required autocomplete="current-password" placeholder="Digite sua senha" />
-
-      <button class="btn" type="submit">Entrar</button>
-      <div class="msg" id="msgBox"></div>
+      <button id="submitBtn" type="submit">Entrar</button>
+      <div id="errorMsg" class="error" role="alert"></div>
     </form>
-
-    <div class="footer-links hidden" id="extraLinks">
-      <a class="btn btn-sec hidden" id="storeRegLink" href="/loja/cadastro">Cadastrar nova loja</a>
-      <a class="btn btn-sec hidden" id="courierRegLink" href="/motoboy/cadastro">Cadastrar novo motoboy</a>
-      <a class="btn btn-sec hidden" id="clientLink" href="/cliente">Abrir app do cliente</a>
-    </div>
-  </div>
+  </main>
 
   <script>
-    const mode = String(document.body.dataset.mode || "all").trim();
-    const isDedicated = (mode === "store" || mode === "courier" || mode === "admin");
-    let activeRole = isDedicated ? mode : "admin";
+    const form = document.getElementById("centralLoginForm");
+    const errorMsg = document.getElementById("errorMsg");
+    const submitBtn = document.getElementById("submitBtn");
 
-    const titleEl = document.getElementById("portalTitle");
-    const subEl = document.getElementById("portalSubtitle");
-    const userLabel = document.getElementById("userLabel");
-    const userInput = document.getElementById("userInput");
-    const msgBox = document.getElementById("msgBox");
-    const tabsBox = document.getElementById("roleTabs");
-    const extraLinks = document.getElementById("extraLinks");
-    const storeRegLink = document.getElementById("storeRegLink");
-    const courierRegLink = document.getElementById("courierRegLink");
-    const clientLink = document.getElementById("clientLink");
-
-    function applyRoleUI() {
-      document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("on", t.dataset.role === activeRole));
-      storeRegLink.classList.add("hidden");
-      courierRegLink.classList.add("hidden");
-      clientLink.classList.add("hidden");
-      extraLinks.classList.add("hidden");
-
-      if (isDedicated) {
-        tabsBox.remove();
-      }
-
-      if (activeRole === "store") {
-        titleEl.textContent = "RotaSabor — Loja";
-        subEl.textContent = "Acesso e cadastro exclusivo para lojas.";
-        userLabel.textContent = "E-mail da loja";
-        userInput.placeholder = "loja@exemplo.com";
-        storeRegLink.classList.remove("hidden");
-        extraLinks.classList.remove("hidden");
-      } else if (activeRole === "courier") {
-        titleEl.textContent = "RotaSabor — Motoboy";
-        subEl.textContent = "Acesso e cadastro exclusivo para motoboys.";
-        userLabel.textContent = "Telefone com DDD";
-        userInput.placeholder = "Ex: 17999999999";
-        courierRegLink.classList.remove("hidden");
-        extraLinks.classList.remove("hidden");
-      } else {
-        titleEl.textContent = "RotaSabor — Central";
-        subEl.textContent = "Acesso exclusivo da central.";
-        userLabel.textContent = "Usuário administrador";
-        userInput.placeholder = "admin";
-        if (!isDedicated) {
-          storeRegLink.classList.remove("hidden");
-          courierRegLink.classList.remove("hidden");
-          clientLink.classList.remove("hidden");
-          extraLinks.classList.remove("hidden");
-        }
-      }
-    }
-
-    if (!isDedicated && tabsBox) {
-      tabsBox.addEventListener("click", (e) => {
-        const btn = e.target.closest("button.tab");
-        if (!btn) return;
-        activeRole = btn.dataset.role;
-        msgBox.textContent = "";
-        applyRoleUI();
-      });
-    }
-
-    document.getElementById("loginForm").addEventListener("submit", async (e) => {
+    form.addEventListener("submit", async (e) => {
       e.preventDefault();
-      msgBox.textContent = "";
-      const res = await fetch("/api/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          user: userInput.value.trim(),
-          password: document.getElementById("passInput").value,
-          expected_role: isDedicated ? mode : activeRole
-        })
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        msgBox.textContent = data.error || "Não foi possível entrar.";
-        return;
-      }
-      location.href = data.redirect || "/";
-    });
+      errorMsg.textContent = "";
+      submitBtn.disabled = true;
 
-    applyRoleUI();
+      const username = document.getElementById("username").value.trim();
+      const password = document.getElementById("password").value;
+
+      try {
+        const res = await fetch("/api/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username, password }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) {
+          errorMsg.textContent = data.error || "Usuário ou senha inválidos.";
+          submitBtn.disabled = false;
+          return;
+        }
+        window.location.href = data.redirect || "/loja";
+      } catch (err) {
+        errorMsg.textContent = "Falha ao conectar com o servidor.";
+        submitBtn.disabled = false;
+      }
+    });
   </script>
 </body>
 </html>
