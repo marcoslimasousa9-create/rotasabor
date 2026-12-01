@@ -25,18 +25,11 @@
       border-bottom: 1px solid #e2e8f0;
       padding: 12px 14px;
     }
-    .addr-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      margin-bottom: 10px;
-    }
     .addr-btn {
-      flex: 1;
+      width: 100%;
       background: transparent;
       border: 0;
-      padding: 4px 0;
+      padding: 2px 0 8px;
       text-align: left;
       font-size: 14px;
       font-weight: 800;
@@ -49,7 +42,7 @@
     .search-input {
       width: 100%;
       padding: 11px 14px;
-      border-radius: 12px;
+      border-radius: 999px;
       border: 1px solid #e2e8f0;
       background: #f1f5f9;
       color: #0f172a;
@@ -82,7 +75,7 @@
     main {
       max-width: 960px;
       margin: 0 auto;
-      padding: 14px 14px calc(130px + env(safe-area-inset-bottom, 22px));
+      padding: 14px 14px calc(136px + env(safe-area-inset-bottom, 22px));
     }
     .banner {
       background: linear-gradient(135deg, #14532d 0%, #16a34a 100%);
@@ -105,7 +98,7 @@
       border-radius: 999px;
       margin-bottom: 8px;
     }
-    .banner h1 { margin: 0 0 6px; font-size: 21px; line-height: 1.15; }
+    .banner h1 { margin: 0 0 6px; font-size: 20px; line-height: 1.15; }
     .banner p { margin: 0; font-size: 13px; opacity: 0.95; max-width: 340px; }
     .banner-badge {
       background: #facc15;
@@ -126,7 +119,7 @@
       padding-bottom: 4px;
     }
     .cat-btn {
-      flex: 0 0 92px;
+      flex: 0 0 90px;
       background: #ffffff;
       border: 1px solid #e2e8f0;
       border-radius: 14px;
@@ -152,8 +145,8 @@
     .strike { text-decoration: line-through; color: #94a3b8; font-size: 13px; margin-right: 6px; }
     .discount-pill {
       display: inline-block;
-      background: #facc15;
-      color: #111827;
+      background: #fef08a;
+      color: #854d0e;
       font-size: 11px;
       font-weight: 900;
       padding: 2px 8px;
@@ -183,11 +176,35 @@
     }
     .hero-img {
       width: 100%;
-      height: 200px;
+      height: 190px;
       object-fit: cover;
       border-radius: 14px;
       background: #f1f5f9;
       margin-bottom: 12px;
+    }
+    .opt-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 0;
+      border-top: 1px solid #f1f5f9;
+    }
+    .opt-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 999px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      font-size: 16px;
+      font-weight: 900;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .opt-btn.on {
+      background: #16a34a;
+      border-color: #16a34a;
+      color: #ffffff;
     }
     .cart-float {
       position: fixed;
@@ -316,9 +333,7 @@
 </head>
 <body>
   <header>
-    <div class="addr-bar">
-      <button class="addr-btn" type="button" id="addrBtn">📍 <span id="addrText">Definir endereço de entrega</span></button>
-    </div>
+    <button class="addr-btn" type="button" id="addrBtn">📍 <span id="addrText">Definir endereço de entrega</span></button>
     <input class="search-input" id="searchInput" type="search" placeholder="Buscar lanches, marmitas, pizzas..." />
     <div class="filter-chips" id="quickChips">
       <button class="chip on" type="button" data-filter="all">Tudo</button>
@@ -333,11 +348,11 @@
         <div>
           <span class="banner-tag">OFERTAS DO DIA</span>
           <h1>Entrega rápida e descontos especiais</h1>
-          <p>Escolha a loja, monte seu pedido e acompanhe cada etapa até chegar.</p>
+          <p>Escolha a loja, personalize seu item e acompanhe seu pedido.</p>
         </div>
         <div class="banner-badge">
-          <small>PEDIDO</small>
-          <strong>RÁPIDO</strong>
+          <small>ROTA</small>
+          <strong>SABOR</strong>
         </div>
       </div>
 
@@ -387,7 +402,7 @@
     <button class="btn btn-yellow" type="button" id="openCheckoutBtn">Continuar</button>
   </div>
 
-  <!-- Modal detalhe do item -->
+  <!-- Modal detalhe do item e complementos -->
   <div class="modal" id="itemModal">
     <div class="sheet">
       <div class="row" style="margin-bottom:8px;">
@@ -400,13 +415,21 @@
 
       <div class="box-card" style="margin-top:12px;">
         <div class="row">
-          <strong>Preço unitário</strong>
+          <strong>Preço base</strong>
           <div id="itemModalPriceBox"></div>
         </div>
       </div>
 
-      <label for="itemNoteInput">Observação ou preferência (opcional)</label>
-      <input id="itemNoteInput" type="text" maxlength="120" placeholder="Ex: sem cebola, ponto da carne..." />
+      <div class="box-card" style="margin-top:12px;">
+        <div class="row">
+          <strong>Complementos (até 3)</strong>
+          <span class="muted" id="addonsCounter">0 / 3 selecionados</span>
+        </div>
+        <div id="addonsList" style="margin-top:6px;"></div>
+      </div>
+
+      <label for="itemNoteInput">Observação do item (opcional)</label>
+      <input id="itemNoteInput" type="text" maxlength="120" placeholder="Ex: sem cebola, bem passado..." />
 
       <div class="row" style="margin-top:16px;">
         <div class="qty-box">
@@ -439,11 +462,32 @@
         <div class="summary-total"><span>Total</span><span id="sumTotal">R$ 0,00</span></div>
       </div>
 
+      <div class="box-card" style="margin-top:12px;">
+        <div style="font-weight:900;margin-bottom:4px;">Dados de entrega</div>
+        <div class="muted">Ficam salvos neste aparelho para seus próximos pedidos.</div>
+
+        <label for="chkName">Seu nome</label>
+        <input id="chkName" type="text" placeholder="Ex: Maria Silva" />
+
+        <label for="chkPhone">Celular com DDD</label>
+        <input id="chkPhone" type="tel" placeholder="Ex: 17999999999" />
+
+        <label for="chkAddr">Endereço de entrega</label>
+        <input id="chkAddr" type="text" placeholder="Rua, número, bairro" />
+      </div>
+
       <label for="payMethod">Forma de pagamento</label>
       <select id="payMethod">
         <option value="Pix">Pix</option>
         <option value="Dinheiro">Dinheiro</option>
         <option value="Cartão na entrega">Cartão na entrega</option>
+      </select>
+
+      <label for="unavailablePref">Se algum item faltar</label>
+      <select id="unavailablePref">
+        <option value="Entrar em contato">Entrar em contato comigo</option>
+        <option value="Remover item em falta">Remover item em falta</option>
+        <option value="Cancelar pedido">Cancelar o pedido</option>
       </select>
 
       <label>Gorjeta opcional para quem entrega</label>
@@ -455,10 +499,7 @@
       </div>
 
       <label for="orderNote">Observação para a loja (opcional)</label>
-      <input id="orderNote" type="text" maxlength="160" placeholder="Ex: campainha com defeito, troco para R$ 50..." />
-
-      <label for="cpfNote">CPF na nota (opcional)</label>
-      <input id="cpfNote" type="text" inputmode="numeric" maxlength="14" placeholder="Apenas números se desejar" />
+      <input id="orderNote" type="text" maxlength="160" placeholder="Ex: troco para R$ 50, ponto de referência..." />
 
       <button class="btn btn-yellow" style="width:100%;margin-top:16px;" type="button" id="submitOrderBtn">
         Fazer pedido • <span id="submitOrderTotal">R$ 0,00</span>
@@ -499,6 +540,15 @@
 
   <script>
     const J = { "Content-Type": "application/json" };
+    const ADDONS = [
+      { id: "ad1", name: "Cobertura extra", extra: 0 },
+      { id: "ad2", name: "Calda da casa", extra: 0 },
+      { id: "ad3", name: "Porção de fruta", extra: 0 },
+      { id: "ad4", name: "Adicional especial", extra: 5.0 },
+      { id: "ad5", name: "Porção reforçada", extra: 8.0 }
+    ];
+    const MAX_ADDONS = 3;
+
     let stores = [];
     let products = [];
     let selectedStoreId = null;
@@ -509,6 +559,7 @@
     let tipAmount = 0;
     let activeProduct = null;
     let activeItemQty = 1;
+    let selectedAddons = new Set();
     let pixCountdown = null;
 
     function brl(n) {
@@ -526,7 +577,7 @@
       return p.promo_price != null && Number(p.promo_price) > 0 && Number(p.promo_price) < Number(p.price);
     }
 
-    function unitPrice(p) {
+    function baseUnitPrice(p) {
       return hasPromo(p) ? Number(p.promo_price) : Number(p.price || 0);
     }
 
@@ -583,7 +634,7 @@
       let originalSum = 0;
       cart.forEach((item) => {
         const u = Number(item.unit_price || 0);
-        const orig = Number(item.original_price || item.unit_price || 0);
+        const orig = Number(item.original_unit_price || u);
         currentSum += u * item.qty;
         originalSum += orig * item.qty;
       });
@@ -609,9 +660,54 @@
       bar.classList.remove("hidden");
     }
 
+    function addonsExtraTotal() {
+      let sum = 0;
+      selectedAddons.forEach((id) => {
+        const found = ADDONS.find((a) => a.id === id);
+        if (found) sum += Number(found.extra || 0);
+      });
+      return sum;
+    }
+
+    function renderAddons() {
+      const listEl = document.getElementById("addonsList");
+      listEl.innerHTML = "";
+      document.getElementById("addonsCounter").textContent = selectedAddons.size + " / " + MAX_ADDONS + " selecionados";
+
+      ADDONS.forEach((ad) => {
+        const picked = selectedAddons.has(ad.id);
+        const row = el("div", "opt-item");
+        const left = el("div");
+        left.appendChild(el("strong", "", ad.name));
+        left.appendChild(el("div", "muted", ad.extra > 0 ? ("+" + brl(ad.extra)) : "Grátis"));
+
+        const btn = el("button", picked ? "opt-btn on" : "opt-btn", picked ? "✓" : "+");
+        btn.type = "button";
+        btn.addEventListener("click", () => {
+          if (picked) {
+            selectedAddons.delete(ad.id);
+          } else {
+            if (selectedAddons.size >= MAX_ADDONS) {
+              alert("Você pode escolher até " + MAX_ADDONS + " complementos.");
+              return;
+            }
+            selectedAddons.add(ad.id);
+          }
+          renderAddons();
+          updateItemQtyUI();
+        });
+
+        row.appendChild(left);
+        row.appendChild(btn);
+        listEl.appendChild(row);
+      });
+    }
+
     function openItemDetail(prod) {
       activeProduct = prod;
       activeItemQty = 1;
+      selectedAddons = new Set();
+
       const st = stores.find((s) => Number(s.id) === Number(prod.establishment_id));
       document.getElementById("itemModalStore").textContent = st ? st.store_name : "Estabelecimento";
       document.getElementById("itemModalTitle").textContent = prod.name || "";
@@ -632,19 +728,20 @@
       priceBox.innerHTML = "";
       if (hasPromo(prod)) {
         priceBox.appendChild(el("span", "strike", brl(prod.price)));
-        priceBox.appendChild(el("strong", "price", brl(unitPrice(prod))));
+        priceBox.appendChild(el("strong", "price", brl(baseUnitPrice(prod))));
         priceBox.appendChild(el("span", "discount-pill", discountPct(prod) + "% OFF"));
       } else {
-        priceBox.appendChild(el("strong", "price", brl(unitPrice(prod))));
+        priceBox.appendChild(el("strong", "price", brl(baseUnitPrice(prod))));
       }
 
+      renderAddons();
       updateItemQtyUI();
       document.getElementById("itemModal").classList.add("open");
     }
 
     function updateItemQtyUI() {
       document.getElementById("itemQtyVal").textContent = String(activeItemQty);
-      const u = activeProduct ? unitPrice(activeProduct) : 0;
+      const u = activeProduct ? (baseUnitPrice(activeProduct) + addonsExtraTotal()) : 0;
       document.getElementById("itemAddTotal").textContent = brl(u * activeItemQty);
     }
 
@@ -667,19 +764,31 @@
     document.getElementById("confirmAddItemBtn").addEventListener("click", () => {
       if (!activeProduct) return;
       const note = document.getElementById("itemNoteInput").value.trim();
-      const u = unitPrice(activeProduct);
-      const orig = Number(activeProduct.price || u);
-      const existing = cart.find((i) => i.id === activeProduct.id && (i.note || "") === note);
+      const extra = addonsExtraTotal();
+      const u = baseUnitPrice(activeProduct) + extra;
+      const origUnit = Number(activeProduct.price || baseUnitPrice(activeProduct)) + extra;
+      const addonNames = Array.from(selectedAddons)
+        .map((id) => ADDONS.find((a) => a.id === id)?.name)
+        .filter(Boolean);
+
+      const details = [
+        addonNames.length ? ("Complementos: " + addonNames.join(", ")) : "",
+        note ? ("Obs: " + note) : ""
+      ].filter(Boolean).join(" • ");
+
+      const key = activeProduct.id + "|" + details;
+      const existing = cart.find((i) => i.key === key);
       if (existing) {
         existing.qty = Math.min(20, existing.qty + activeItemQty);
       } else {
         cart.push({
+          key,
           id: activeProduct.id,
           name: activeProduct.name,
           unit_price: u,
-          original_price: orig,
+          original_unit_price: origUnit,
           establishment_id: activeProduct.establishment_id,
-          note,
+          details,
           qty: activeItemQty
         });
       }
@@ -688,6 +797,11 @@
     });
 
     function openCheckout() {
+      const prof = loadProfile();
+      document.getElementById("chkName").value = (document.getElementById("accName").value || prof.name || "").trim();
+      document.getElementById("chkPhone").value = (document.getElementById("accPhone").value || prof.phone || "").trim();
+      document.getElementById("chkAddr").value = (document.getElementById("accAddr").value || prof.address || "").trim();
+
       const box = document.getElementById("checkoutItems");
       box.innerHTML = "";
       cart.forEach((item, idx) => {
@@ -696,8 +810,8 @@
         top.appendChild(el("strong", "", item.qty + "x " + item.name));
         top.appendChild(el("strong", "", brl(item.unit_price * item.qty)));
         card.appendChild(top);
-        if (item.note) {
-          card.appendChild(el("div", "muted", "Obs: " + item.note));
+        if (item.details) {
+          card.appendChild(el("div", "muted", item.details));
         }
         const rm = el("button", "btn btn-sm", "Remover");
         rm.type = "button";
@@ -863,7 +977,7 @@
         if (hasPromo(p)) {
           priceLine.appendChild(el("span", "strike", brl(p.price)));
         }
-        priceLine.appendChild(el("span", "price", brl(unitPrice(p))));
+        priceLine.appendChild(el("span", "price", brl(baseUnitPrice(p))));
         info.appendChild(priceLine);
         left.appendChild(info);
 
@@ -920,19 +1034,22 @@
     document.getElementById("submitOrderBtn").addEventListener("click", async () => {
       const errBox = document.getElementById("checkoutErr");
       errBox.textContent = "";
-      const prof = loadProfile();
-      const name = (document.getElementById("accName").value || prof.name || "").trim();
-      const phone = (document.getElementById("accPhone").value || prof.phone || "").trim();
-      const address = (document.getElementById("accAddr").value || prof.address || "").trim();
+      const name = document.getElementById("chkName").value.trim();
+      const phone = document.getElementById("chkPhone").value.trim();
+      const address = document.getElementById("chkAddr").value.trim();
 
       if (!cart.length) {
         errBox.textContent = "Adicione itens antes de confirmar.";
         return;
       }
       if (!name || !phone || !address) {
-        errBox.textContent = "Preencha seu nome, celular e endereço na aba Conta.";
+        errBox.textContent = "Preencha seu nome, celular com DDD e endereço de entrega acima.";
         return;
       }
+
+      document.getElementById("accName").value = name;
+      document.getElementById("accPhone").value = phone;
+      document.getElementById("accAddr").value = address;
       saveProfile({ name, phone, address });
 
       const payMethod = document.getElementById("payMethod").value;
