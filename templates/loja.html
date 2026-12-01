@@ -13,8 +13,9 @@
     header { position: sticky; top: 0; z-index: 10; background: #0f172a; border-bottom: 1px solid #1f2937; padding: 12px 16px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
     header h1 { margin: 0; font-size: 20px; }
     header small { color: #94a3b8; display: block; font-size: 13px; }
-    .top-btns { display: flex; gap: 8px; flex-wrap: wrap; }
-    .btn { border: 1px solid #334155; background: #1e293b; color: #f8fafc; padding: 11px 16px; border-radius: 10px; font-size: 16px; font-weight: 800; cursor: pointer; }
+    .top-btns { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .btn { border: 1px solid #334155; background: #1e293b; color: #f8fafc; padding: 11px 16px; border-radius: 10px; font-size: 16px; font-weight: 800; cursor: pointer; text-decoration: none; display: inline-block; }
+    .btn-sm { padding: 7px 11px; font-size: 14px; }
     .btn-green { background: #16a34a; border-color: #16a34a; }
     .btn-yellow { background: #facc15; border-color: #facc15; color: #111827; }
     .btn-red { background: #7f1d1d; border-color: #7f1d1d; }
@@ -28,7 +29,9 @@
     .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
     .code { font-size: 22px; font-weight: 900; }
     .badge { padding: 4px 10px; border-radius: 999px; font-size: 13px; font-weight: 800; background: #1e293b; color: #38bdf8; white-space: nowrap; }
+    .promo-badge { padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 800; background: #14532d; color: #86efac; display: inline-block; margin-left: 6px; }
     .muted { color: #94a3b8; font-size: 15px; }
+    .strike { text-decoration: line-through; color: #94a3b8; margin-right: 6px; font-size: 14px; }
     ul { margin: 10px 0; padding-left: 20px; }
     .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
     .actions .btn { flex: 1 1 140px; }
@@ -39,6 +42,9 @@
     .modal.open { display: flex; }
     .modal-card { background: #111827; border: 1px solid #334155; border-radius: 16px; padding: 16px; width: min(100%, 720px); }
     #dispatchMap { height: 260px; border-radius: 12px; margin: 10px 0; }
+    .prod-img { width: 64px; height: 64px; object-fit: cover; border-radius: 10px; border: 1px solid #334155; flex-shrink: 0; background: #1e293b; }
+    .preview-img { max-width: 140px; max-height: 110px; border-radius: 10px; margin-top: 8px; border: 1px solid #334155; object-fit: cover; }
+    .fee-box { background: #0f172a; border: 1px solid #1f2937; border-radius: 10px; padding: 10px 12px; margin-top: 12px; font-size: 14px; color: #cbd5e1; }
     .hidden { display: none !important; }
     .empty { color: #94a3b8; padding: 24px 4px; }
   </style>
@@ -50,6 +56,8 @@
       <small id="statusLine">Carregando...</small>
     </div>
     <div class="top-btns">
+      <a class="btn btn-sm" href="/loja/cadastro">Cadastro Loja</a>
+      <a class="btn btn-sm" href="/login">Login</a>
       <button class="btn" type="button" id="soundBtn">🔕 Ativar som</button>
       <button class="btn" type="button" id="logoutBtn">Sair</button>
     </div>
@@ -58,7 +66,7 @@
   <main>
     <div class="tabs">
       <button class="btn tab on" type="button" data-tab="orders">Pedidos</button>
-      <button class="btn tab" type="button" data-tab="products">Produtos</button>
+      <button class="btn tab" type="button" data-tab="products">Produtos e Promoções</button>
     </div>
 
     <section id="tab-orders">
@@ -71,15 +79,30 @@
     <section id="tab-products" class="hidden">
       <div class="two">
         <div class="card">
-          <h2 style="margin:0 0 4px;">Novo produto</h2>
-          <div class="muted">Aparece na hora para os clientes.</div>
+          <h2 style="margin:0 0 4px;">Novo produto / promoção</h2>
+          <div class="muted">Defina preço, promoção e foto do item. A taxa de entrega é gerida apenas pela central.</div>
+          <div class="fee-box" id="deliveryFeeInfo">Taxa de entrega definida pela central: Carregando...</div>
           <form id="productForm">
             <label for="pName">Nome do produto</label>
             <input id="pName" required maxlength="140" />
-            <label for="pPrice">Preço (R$)</label>
+
+            <label for="pPrice">Preço normal (R$)</label>
             <input id="pPrice" type="number" step="0.01" min="0.5" required />
+
+            <label for="pPromoPrice">Preço promocional (R$ — opcional)</label>
+            <input id="pPromoPrice" type="number" step="0.01" min="0.5" placeholder="Ex: 19.90 (menor que o preço normal)" />
+
+            <label for="pPromoLabel">Etiqueta de promoção (opcional)</label>
+            <input id="pPromoLabel" maxlength="60" placeholder="Ex: Promoção do dia" />
+
+            <label for="pImageUrl">Foto do produto (URL ou arquivo)</label>
+            <input id="pImageUrl" type="text" placeholder="https://... ou escolha um arquivo abaixo" />
+            <input id="pImageFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif" style="margin-top:8px;" />
+            <img id="pPreview" class="preview-img hidden" alt="Prévia da foto" />
+
             <label for="pDesc">Descrição (opcional)</label>
             <input id="pDesc" maxlength="255" />
+
             <button class="btn btn-green" style="width:100%;margin-top:16px;" type="submit">Salvar produto</button>
           </form>
         </div>
@@ -107,9 +130,17 @@
   <script>
     const brl = (n) => Number(n || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
     const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&", "<": "<", ">": ">", '"': """, "'": "'" }[c]));
+    const safeSrc = (u) => {
+      const s = String(u || "").trim();
+      if (s.startsWith("data:image/")) return s;
+      if (s.startsWith("https://") || s.startsWith("http://") || s.startsWith("/")) return esc(s);
+      return "";
+    };
     const J = { "Content-Type": "application/json" };
 
     let orders = [];
+    let productsCache = [];
+    let storeDeliveryFee = 0;
     let showAll = false;
     let soundOn = false;
     let audioCtx = null;
@@ -152,7 +183,7 @@
       document.querySelectorAll(".tab").forEach((x) => x.classList.toggle("on", x === b));
       document.getElementById("tab-orders").classList.toggle("hidden", b.dataset.tab !== "orders");
       document.getElementById("tab-products").classList.toggle("hidden", b.dataset.tab !== "products");
-      if (b.dataset.tab === "products") loadProducts();
+      if (b.dataset.tab === "products") { loadProfileFee(); loadProducts(); }
     }));
 
     document.getElementById("showAllBtn").addEventListener("click", (e) => {
@@ -292,6 +323,10 @@
         if (!res.ok) return;
         const data = await res.json();
         orders = data.orders;
+        if (typeof data.default_delivery_fee === "number") {
+          storeDeliveryFee = data.default_delivery_fee;
+          document.getElementById("deliveryFeeInfo").textContent = `Taxa de entrega definida pela central: ${brl(storeDeliveryFee)} (somente a central altera)`;
+        }
         document.getElementById("storeName").textContent = data.store;
         const waiting = orders.filter((o) => o.status === "Aguardando loja").length;
         document.getElementById("statusLine").textContent = waiting ? `${waiting} pedido(s) novo(s) aguardando` : "Sem pedidos novos";
@@ -302,18 +337,93 @@
       } catch (_) {}
     }
 
+    async function loadProfileFee() {
+      try {
+        const res = await api("/api/store/profile");
+        if (!res.ok) return;
+        const p = await res.json();
+        storeDeliveryFee = Number(p.default_delivery_fee || 0);
+        document.getElementById("deliveryFeeInfo").textContent = `Taxa de entrega definida pela central: ${brl(storeDeliveryFee)} (somente a central altera)`;
+      } catch (_) {}
+    }
+
+    function updatePreview() {
+      const prev = document.getElementById("pPreview");
+      const src = safeSrc(document.getElementById("pImageUrl").value);
+      if (src) {
+        prev.src = src;
+        prev.classList.remove("hidden");
+      } else {
+        prev.removeAttribute("src");
+        prev.classList.add("hidden");
+      }
+    }
+
+    document.getElementById("pImageUrl").addEventListener("input", updatePreview);
+    document.getElementById("pImageFile").addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      if (file.size > 260 * 1024) {
+        alert("Escolha uma imagem de até 250 KB ou informe uma URL.");
+        e.target.value = "";
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        document.getElementById("pImageUrl").value = String(reader.result || "");
+        updatePreview();
+      };
+      reader.readAsDataURL(file);
+    });
+
     async function loadProducts() {
       const res = await api("/api/store/products");
       const list = res.ok ? await res.json() : [];
-      document.getElementById("productsList").innerHTML = list.map((p) => `
-        <div class="row" style="padding:10px 0;border-bottom:1px solid #1f2937;">
-          <div><strong>${esc(p.name)}</strong> • ${brl(p.price)}<div class="muted">${esc(p.description || "")}</div></div>
-          <button class="btn btn-red" type="button" data-del="${p.id}">Remover</button>
-        </div>
-      `).join("") || `<div class="empty">Nenhum produto cadastrado ainda.</div>`;
+      productsCache = Array.isArray(list) ? list : [];
+      document.getElementById("productsList").innerHTML = productsCache.map((p) => {
+        const hasPromo = p.promo_price != null && Number(p.promo_price) > 0 && Number(p.promo_price) < Number(p.price);
+        const imgSrc = safeSrc(p.image_url);
+        const priceHtml = hasPromo
+          ? `<span class="strike">${brl(p.price)}</span><strong>${brl(p.promo_price)}</strong><span class="promo-badge">${esc(p.promo_label || "Promoção")}</span>`
+          : `<strong>${brl(p.price)}</strong>`;
+        return `
+          <div class="row" style="padding:10px 0;border-bottom:1px solid #1f2937;align-items:flex-start;">
+            <div style="display:flex;gap:10px;align-items:flex-start;">
+              ${imgSrc ? `<img class="prod-img" src="${imgSrc}" alt="${esc(p.name)}" />` : ""}
+              <div>
+                <div><strong>${esc(p.name)}</strong> • ${priceHtml}</div>
+                <div class="muted">${esc(p.description || "")}</div>
+              </div>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button class="btn btn-sm" type="button" data-promo="${p.id}">Promoção</button>
+              <button class="btn btn-sm btn-red" type="button" data-del="${p.id}">Remover</button>
+            </div>
+          </div>
+        `;
+      }).join("") || `<div class="empty">Nenhum produto cadastrado ainda.</div>`;
     }
 
     document.getElementById("productsList").addEventListener("click", async (e) => {
+      const promoBtn = e.target.closest("button[data-promo]");
+      if (promoBtn) {
+        const prod = productsCache.find((x) => Number(x.id) === Number(promoBtn.dataset.promo));
+        if (!prod) return;
+        const val = prompt(`Preço promocional para "${prod.name}" (preço atual ${brl(prod.price)}; deixe vazio para remover promoção):`, prod.promo_price ?? "");
+        if (val === null) return;
+        const lbl = val.trim() ? prompt("Etiqueta da promoção:", prod.promo_label || "Promoção") : "";
+        if (val.trim() && lbl === null) return;
+        const res = await api(`/api/store/products/${prod.id}`, {
+          method: "PATCH",
+          headers: J,
+          body: JSON.stringify({ promo_price: val.trim(), promo_label: (lbl || "").trim() })
+        });
+        const d = await res.json().catch(() => ({}));
+        if (!res.ok) { alert(d.error || "Não foi possível atualizar a promoção."); return; }
+        loadProducts();
+        return;
+      }
+
       const btn = e.target.closest("button[data-del]");
       if (!btn || !confirm("Remover este produto?")) return;
       await api(`/api/store/products/${btn.dataset.del}`, { method: "DELETE", headers: J, body: "{}" });
@@ -323,16 +433,26 @@
     document.getElementById("productForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       const res = await api("/api/store/products", {
-        method: "POST", headers: J,
-        body: JSON.stringify({ name: pName.value.trim(), price: pPrice.value, description: pDesc.value.trim() })
+        method: "POST",
+        headers: J,
+        body: JSON.stringify({
+          name: pName.value.trim(),
+          price: pPrice.value,
+          promo_price: pPromoPrice.value.trim(),
+          promo_label: pPromoLabel.value.trim(),
+          image_url: pImageUrl.value.trim(),
+          description: pDesc.value.trim()
+        })
       });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) { alert(d.error || "Erro ao salvar produto."); return; }
       e.target.reset();
+      updatePreview();
       loadProducts();
     });
 
     loadOrders();
+    loadProfileFee();
     setInterval(loadOrders, 5000);
   </script>
 </body>
