@@ -56,8 +56,6 @@
       <small id="statusLine">Carregando...</small>
     </div>
     <div class="top-btns">
-      <a class="btn btn-sm" href="/loja/cadastro">Cadastro Loja</a>
-      <a class="btn btn-sm" href="/login">Login</a>
       <button class="btn" type="button" id="soundBtn">🔕 Ativar som</button>
       <button class="btn" type="button" id="logoutBtn">Sair</button>
     </div>
@@ -129,7 +127,7 @@
 
   <script>
     const brl = (n) => Number(n || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-    const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&", "<": "<", ">": ">", '"': """, "'": "'" }[c]));
     const safeSrc = (u) => {
       const s = String(u || "").trim();
       if (s.startsWith("data:image/")) return s;
