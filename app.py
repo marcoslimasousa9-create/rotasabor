@@ -9,6 +9,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY", "rotasabor-dev-secret-change-in-prod")
+ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "admin123")
 
 DB_PATH = os.environ.get("DATABASE_PATH", os.path.join(os.path.dirname(__file__), "rotasabor.db"))
 
@@ -389,10 +390,17 @@ def api_register():
 @app.post("/api/login")
 def api_login():
     data = request.get_json(silent=True) or {}
-    phone = "".join(ch for ch in str(data.get("phone") or "") if ch.isdigit())
+    raw_identifier = str(data.get("phone") or data.get("username") or "").strip()
     password = str(data.get("password") or "")
     expected_role = (data.get("expected_role") or "").strip().lower()
 
+    if raw_identifier.lower() in ("admin", "central") and password == ADMIN_PASSWORD:
+        session["user_id"] = 0
+        session["role"] = "admin"
+        redirect_map = {"store": "/loja", "courier": "/motoboy", "admin": "/loja"}
+        return jsonify({"ok": True, "redirect": redirect_map.get(expected_role, "/loja")})
+
+    phone = "".join(ch for ch in raw_identifier if ch.isdigit())
     conn = get_db()
     user = conn.execute("SELECT * FROM users WHERE phone = ?", (phone,)).fetchone()
     if not user or not check_password_hash(user["password_hash"], password):
@@ -426,6 +434,8 @@ def api_establishments():
         rows = conn.execute("SELECT * FROM establishments WHERE owner_user_id = ?", (uid,)).fetchall()
         if not rows:
             rows = conn.execute("SELECT * FROM establishments LIMIT 1").fetchall()
+    elif role == "admin":
+        rows = conn.execute("SELECT * FROM establishments").fetchall()
     else:
         rows = conn.execute("SELECT * FROM establishments WHERE is_open = 1").fetchall()
     return jsonify([dict(r) for r in rows])
@@ -474,6 +484,9 @@ def api_products():
         if st:
             rows = conn.execute("SELECT * FROM products WHERE establishment_id = ? ORDER BY id DESC", (st["id"],)).fetchall()
             return jsonify([serialize_product(r) for r in rows])
+    if role == "admin":
+        rows = conn.execute("SELECT * FROM products ORDER BY id DESC").fetchall()
+        return jsonify([serialize_product(r) for r in rows])
     rows = conn.execute("SELECT * FROM products WHERE is_active = 1 ORDER BY id DESC").fetchall()
     return jsonify([serialize_product(r) for r in rows])
 
@@ -731,7 +744,7 @@ def api_track_orders():
 def api_list_orders():
     uid = session.get("user_id")
     role = session.get("role")
-    if not uid:
+    if uid is None:
         return jsonify({"error": "Não autenticado."}), 401
 
     conn = get_db()
@@ -765,7 +778,7 @@ def api_list_orders():
 def api_update_order(order_id):
     uid = session.get("user_id")
     role = session.get("role")
-    if not uid:
+    if uid is None:
         return jsonify({"error": "Não autenticado."}), 401
 
     data = request.get_json(silent=True) or {}
