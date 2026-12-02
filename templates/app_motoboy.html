@@ -520,12 +520,29 @@
     }
 
     window.openNavForOrder = function (orderId) {
-      const matchedOrder = (Array.isArray(window.__lastOrders) ? window.__lastOrders : []).find((item) => Number(item.id) === Number(orderId));
-      if (!matchedOrder || !matchedOrder.client_address) {
+      const ordersArr = Array.isArray(window.__lastOrders) ? window.__lastOrders : [];
+      let matchedOrder = ordersArr.find((item) => String(item.id) === String(orderId));
+      let destAddress = matchedOrder ? String(matchedOrder.client_address || "").trim() : "";
+
+      if (!destAddress) {
+        const btns = document.querySelectorAll(`button[onclick*="openNavForOrder(${orderId})"]`);
+        for (const btn of btns) {
+          const card = btn.closest(".order-card, .box-card, .card, .delivery-card") || btn.parentElement?.parentElement;
+          const cardText = card ? (card.innerText || card.textContent || "") : "";
+          const m = cardText.match(/Endere[cç]o:\s*([^
+]+)/i);
+          if (m && m[1]) {
+            destAddress = m[1].trim();
+            break;
+          }
+        }
+      }
+
+      if (!destAddress) {
         showToast("Endereço de entrega não disponível.");
         return;
       }
-      openNavToAddress(matchedOrder.client_address, null);
+      openNavToAddress(destAddress, null);
     };
 
     window.acceptOrder = async function (orderId) {
