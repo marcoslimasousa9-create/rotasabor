@@ -103,6 +103,25 @@
       </div>
     </section>
 
+    <section class="kpis" style="margin-top:12px;">
+      <div class="kpi">
+        <span>Comissão da Central</span>
+        <strong id="finPlatformFee">R$ 0,00</strong>
+      </div>
+      <div class="kpi">
+        <span>A repassar às lojas</span>
+        <strong id="finStoreAvailable">R$ 0,00</strong>
+      </div>
+      <div class="kpi">
+        <span>A repassar aos entregadores</span>
+        <strong id="finCourierAvailable">R$ 0,00</strong>
+      </div>
+      <div class="kpi">
+        <span>Pendente de liberação</span>
+        <strong id="finPendingRelease">R$ 0,00</strong>
+      </div>
+    </section>
+
     <div class="grid-2">
       <section class="panel">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
@@ -338,6 +357,17 @@
       document.getElementById("kpiActiveOrders").textContent = String(activeOrders.length);
       document.getElementById("kpiVolume").textContent = fmtBRL(totalVolume);
       document.getElementById("kpiCouriers").textContent = String(couriers.length);
+
+      try {
+        const finRes = await fetch("/api/financial/summary");
+        if (finRes.ok) {
+          const fin = await finRes.json();
+          document.getElementById("finPlatformFee").textContent = fmtBRL(fin.platform_fee_total);
+          document.getElementById("finStoreAvailable").textContent = fmtBRL(fin.store_available_payout);
+          document.getElementById("finCourierAvailable").textContent = fmtBRL(fin.courier_available_payout);
+          document.getElementById("finPendingRelease").textContent = fmtBRL(fin.pending_release_total);
+        }
+      } catch (_) {}
 
       centralState.stores = Array.isArray(stores) ? stores : [];
       centralState.couriers = Array.isArray(couriers) ? couriers : [];
