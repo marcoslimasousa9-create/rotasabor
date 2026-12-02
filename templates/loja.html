@@ -259,6 +259,9 @@ Porção extra | 4.00"></textarea>
     function fmtBRL(v) {
       return Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
     }
+   function fmtBRL(v) {
+      return Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+    }
 
     function escapeHtml(str) {
       return String(str || "")
@@ -267,6 +270,11 @@ Porção extra | 4.00"></textarea>
         .replace(/>/g, ">")
         .replace(/"/g, """);
     }
+
+    function parseAddonsTextarea(rawText) {
+```[cite: 5, 6, 7, 8, 9]
+
+Cola aqui o conteúdo do teu `loja.html` se quiseres que eu o devolva completo e revisado.
 
     function parseAddonsTextarea(rawText) {
       const lines = String(rawText || "").split(/\r?\n/);
