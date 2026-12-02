@@ -260,13 +260,13 @@ Porção extra | 4.00"></textarea>
       return Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
     }
 
-    function escapeHtml(str) {
+   function escapeHtml(str) {
   return String(str || "")
     .replace(/&/g, "&")
     .replace(/</g, "<")
     .replace(/>/g, ">")
     .replace(/"/g, """);
-    } 
+}
 
     function parseAddonsTextarea(rawText) {
       const lines = String(rawText || "").split(/\r?\n/);
