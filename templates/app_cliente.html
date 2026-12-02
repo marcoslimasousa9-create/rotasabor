@@ -1089,7 +1089,7 @@
 
         const addBtn = el("button", "btn btn-sm btn-yellow", "Personalizar");
         addBtn.type = "button";
-        addBtn.addEventListener("click", () => openItemModal(p));
+        addBtn.addEventListener("click", () => openItemDetail(p));
         foot.appendChild(addBtn);
 
         body.appendChild(foot);
@@ -1186,7 +1186,7 @@
         left.style.gap = "12px";
         left.style.alignItems = "flex-start";
         left.style.cursor = "pointer";
-        left.addEventListener("click", () => openItemModal(p));
+        left.addEventListener("click", () => openItemDetail(p));
 
         const img = el("img", "prod-img");
         img.src = p.image_url || "/static/img/placeholder.png";
@@ -1217,7 +1217,7 @@
 
         const addBtn = el("button", "btn btn-sm btn-yellow", "+");
         addBtn.type = "button";
-        addBtn.addEventListener("click", () => openItemModal(p));
+        addBtn.addEventListener("click", () => openItemDetail(p));
         row.appendChild(addBtn);
 
         card.appendChild(row);
