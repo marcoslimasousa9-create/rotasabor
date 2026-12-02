@@ -26,9 +26,18 @@ COURIER_PASSWORD = os.environ.get("COURIER_PASSWORD", DEFAULT_PASSWORD)
 
 DB_PATH = os.environ.get("DATABASE_PATH", os.path.join(os.path.dirname(__file__), "rotasabor.db"))
 
+OCCURRENCE_REASONS = [
+    "Retorno",
+    "Cliente ausente",
+    "Endereço não encontrado",
+    "Recusado pelo cliente",
+    "Problema no item",
+    "Outro",
+]
+
 
 def get_db():
-    conn = sqlite3.connect(DB_PATH, check_same_thread=False)
+    conn = sqlite3.connect(DB_PATH, check_same_thread=False, timeout=15)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     return conn
@@ -169,9 +178,26 @@ def init_db():
                 status TEXT DEFAULT 'Novo',
                 offer_key TEXT DEFAULT '',
                 offer_expires_at TEXT DEFAULT '',
+                occurrence_reason TEXT DEFAULT '',
+                occurrence_note TEXT DEFAULT '',
+                occurrence_action TEXT DEFAULT '',
+                occurrence_at TEXT DEFAULT '',
                 created_at TEXT DEFAULT CURRENT_TIMESTAMP,
                 FOREIGN KEY (establishment_id) REFERENCES establishments(id),
                 FOREIGN KEY (courier_id) REFERENCES couriers(id)
+            )
+            """
+        )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS order_messages (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                order_id INTEGER NOT NULL,
+                sender_role TEXT NOT NULL,
+                sender_name TEXT DEFAULT '',
+                message TEXT NOT NULL,
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE
             )
             """
         )
@@ -183,6 +209,10 @@ def init_db():
         _ensure_column(conn, "orders", "offer_key", "TEXT DEFAULT ''")
         _ensure_column(conn, "orders", "offer_expires_at", "TEXT DEFAULT ''")
         _ensure_column(conn, "orders", "courier_net_earning", "REAL DEFAULT 0.0")
+        _ensure_column(conn, "orders", "occurrence_reason", "TEXT DEFAULT ''")
+        _ensure_column(conn, "orders", "occurrence_note", "TEXT DEFAULT ''")
+        _ensure_column(conn, "orders", "occurrence_action", "TEXT DEFAULT ''")
+        _ensure_column(conn, "orders", "occurrence_at", "TEXT DEFAULT ''")
 
         # Conta Central inicial
         conn.execute(
@@ -338,6 +368,22 @@ def serialize_order(conn, row):
         "SELECT store_name, default_delivery_fee FROM establishments WHERE id = ?",
         (row["establishment_id"],),
     ).fetchone()
+    courier_name = ""
+    courier_phone = ""
+    if row["courier_id"]:
+        cr = conn.execute(
+            "SELECT full_name, phone, status FROM couriers WHERE id = ?",
+            (row["courier_id"],),
+        ).fetchone()
+        if cr:
+            courier_name = cr["full_name"] or ""
+            courier_phone = cr["phone"] or ""
+
+    msg_count = conn.execute(
+        "SELECT COUNT(*) AS c FROM order_messages WHERE order_id = ?",
+        (row["id"],),
+    ).fetchone()["c"]
+
     items_total = float(row["items_total"] or 0.0)
     delivery_fee = float(row["delivery_fee"] or 0.0)
     net_earn = float(row["courier_net_earning"] if row["courier_net_earning"] is not None else delivery_fee)
@@ -349,6 +395,8 @@ def serialize_order(conn, row):
         "establishment_id": row["establishment_id"],
         "store_name": st["store_name"] if st else "Estabelecimento",
         "courier_id": row["courier_id"],
+        "courier_name": courier_name,
+        "courier_phone": courier_phone,
         "client_name": row["client_name"],
         "client_phone": row["client_phone"],
         "client_address": row["client_address"],
@@ -360,6 +408,11 @@ def serialize_order(conn, row):
         "status": row["status"],
         "offer_key": row["offer_key"] or "",
         "offer_seconds_left": _offer_seconds_left(row),
+        "occurrence_reason": row["occurrence_reason"] or "",
+        "occurrence_note": row["occurrence_note"] or "",
+        "occurrence_action": row["occurrence_action"] or "",
+        "occurrence_at": row["occurrence_at"] or "",
+        "messages_count": int(msg_count or 0),
         "created_at": row["created_at"],
     }
 
@@ -740,6 +793,14 @@ def api_couriers():
     return jsonify([dict(row)] if row else [])
 
 
+@app.get("/api/couriers/list")
+@login_required(["loja", "admin"])
+def api_couriers_list():
+    conn = get_db()
+    rows = conn.execute("SELECT * FROM couriers ORDER BY id ASC").fetchall()
+    return jsonify([dict(r) for r in rows])
+
+
 @app.post("/api/couriers/me/location")
 @login_required(["motoboy", "admin"])
 def api_courier_location():
@@ -784,7 +845,7 @@ def api_courier_payout():
     return jsonify({"ok": True})
 
 
-# ---------- Pedidos ----------
+# ---------- Pedidos, Baixa/Ocorrências e Chat Loja <-> Entregador ----------
 
 @app.post("/api/orders")
 def api_create_order():
@@ -805,8 +866,13 @@ def api_create_order():
     store_id = None
 
     for raw_item in items:
+        if not isinstance(raw_item, dict):
+            continue
         pid = raw_item.get("id")
-        qty = max(1, int(raw_item.get("qty") or 1))
+        try:
+            qty = max(1, int(raw_item.get("qty") or 1))
+        except Exception:
+            qty = 1
         prod = conn.execute("SELECT * FROM products WHERE id = ?", (pid,)).fetchone()
         if not prod:
             return jsonify({"error": "Um dos itens selecionados não existe mais."}), 400
@@ -815,6 +881,9 @@ def api_create_order():
         eff = _clean_promo_price(prod["price"], prod["promo_price"])
         unit = eff if eff is not None else float(prod["price"] or 0.0)
         subtotal += unit * qty
+
+    if store_id is None:
+        return jsonify({"error": "Não foi possível identificar a loja do pedido."}), 400
 
     st = conn.execute("SELECT * FROM establishments WHERE id = ?", (store_id,)).fetchone()
     if not st:
@@ -825,7 +894,7 @@ def api_create_order():
     order_code = "RS-" + uuid.uuid4().hex[:5].upper()
     tracking_token = uuid.uuid4().hex
     delivery_code = f"{uuid.uuid4().int % 9000 + 1000}"
-    payment_status = "Pago" if payment_method != "Pix" else "Pendente"
+    payment_status = "Pago" if payment_method != "Pix" else "Aguardando Pix"
 
     with conn:
         cur = conn.execute(
@@ -909,9 +978,31 @@ def api_update_order(order_id):
     c = conn.execute("SELECT id FROM couriers WHERE user_id = ? ORDER BY id DESC LIMIT 1", (uid,)).fetchone() if uid else None
     if not c:
         c = conn.execute("SELECT id FROM couriers LIMIT 1").fetchone()
-    courier_id = c["id"] if c else None
+    default_courier_id = c["id"] if c else None
 
     with conn:
+        # Vínculo / atribuição / liberação de entregador pela loja ou central
+        if "courier_id" in data and not data.get("courier_accepted"):
+            raw_cid = data.get("courier_id")
+            if raw_cid in (None, "", 0, "0", "none"):
+                conn.execute(
+                    "UPDATE orders SET courier_id = NULL, status = 'Aguardando entregador' WHERE id = ?",
+                    (order_id,),
+                )
+            else:
+                try:
+                    cid_int = int(raw_cid)
+                except Exception:
+                    return jsonify({"error": "Entregador inválido."}), 400
+                cr = conn.execute("SELECT id FROM couriers WHERE id = ?", (cid_int,)).fetchone()
+                if not cr:
+                    return jsonify({"error": "Entregador não encontrado."}), 404
+                next_st = str(data.get("status") or ("Aceito pelo entregador" if order["status"] in ("Novo", "Em preparo", "Aguardando entregador") else order["status"])).strip()
+                conn.execute(
+                    "UPDATE orders SET courier_id = ?, status = ?, offer_expires_at = '' WHERE id = ?",
+                    (cid_int, next_st, order_id),
+                )
+
         if data.get("courier_accepted"):
             conn.execute(
                 """
@@ -919,10 +1010,27 @@ def api_update_order(order_id):
                 SET courier_id = ?, status = 'Aceito pelo entregador', offer_expires_at = ''
                 WHERE id = ?
                 """,
-                (courier_id, order_id),
+                (default_courier_id, order_id),
             )
         elif data.get("decline"):
             conn.execute("UPDATE orders SET offer_expires_at = '' WHERE id = ?", (order_id,))
+        elif data.get("occurrence_reason") or str(data.get("status") or "").strip() in ("Devolvido", "Retorno", "Ocorrência"):
+            reason = str(data.get("occurrence_reason") or data.get("status") or "Retorno").strip()
+            note = str(data.get("occurrence_note") or "").strip()
+            action = str(data.get("occurrence_action") or "Retornado à loja").strip()
+            release_courier = bool(data.get("release_courier", True))
+            final_status = str(data.get("status") or "Retorno / Ocorrência").strip()
+            new_cid = None if release_courier else order["courier_id"]
+            now_iso = _now_utc().isoformat()
+            conn.execute(
+                """
+                UPDATE orders
+                SET status = ?, courier_id = ?, offer_expires_at = '',
+                    occurrence_reason = ?, occurrence_note = ?, occurrence_action = ?, occurrence_at = ?
+                WHERE id = ?
+                """,
+                (final_status, new_cid, reason, note, action, now_iso, order_id),
+            )
         elif "status" in data:
             new_status = str(data["status"]).strip()
             if new_status == "Em preparo":
@@ -949,6 +1057,55 @@ def api_update_order(order_id):
 
     updated = conn.execute("SELECT * FROM orders WHERE id = ?", (order_id,)).fetchone()
     return jsonify(serialize_order(conn, updated))
+
+
+@app.get("/api/orders/<int:order_id>/messages")
+@login_required(["motoboy", "loja", "admin"])
+def api_get_order_messages(order_id):
+    conn = get_db()
+    order = conn.execute("SELECT id FROM orders WHERE id = ?", (order_id,)).fetchone()
+    if not order:
+        return jsonify({"error": "Pedido não encontrado."}), 404
+    rows = conn.execute(
+        "SELECT * FROM order_messages WHERE order_id = ? ORDER BY id ASC",
+        (order_id,),
+    ).fetchall()
+    return jsonify([dict(r) for r in rows])
+
+
+@app.post("/api/orders/<int:order_id>/messages")
+@login_required(["motoboy", "loja", "admin"])
+def api_post_order_message(order_id):
+    data = request.get_json(silent=True) or {}
+    text = str(data.get("message") or "").strip()
+    if not text:
+        return jsonify({"error": "Escreva uma mensagem."}), 400
+
+    conn = get_db()
+    order = conn.execute("SELECT id FROM orders WHERE id = ?", (order_id,)).fetchone()
+    if not order:
+        return jsonify({"error": "Pedido não encontrado."}), 404
+
+    sender_role = session.get("role") or "loja"
+    sender_name = str(data.get("sender_name") or "").strip()
+    if not sender_name:
+        if sender_role == "motoboy":
+            sender_name = "Entregador"
+        elif sender_role == "loja":
+            sender_name = "Loja"
+        else:
+            sender_name = "Central"
+
+    with conn:
+        cur = conn.execute(
+            """
+            INSERT INTO order_messages (order_id, sender_role, sender_name, message)
+            VALUES (?, ?, ?, ?)
+            """,
+            (order_id, sender_role, sender_name, text[:600]),
+        )
+        row = conn.execute("SELECT * FROM order_messages WHERE id = ?", (cur.lastrowid,)).fetchone()
+    return jsonify(dict(row)), 201
 
 
 init_db()
