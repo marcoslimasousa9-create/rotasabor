@@ -324,7 +324,7 @@
       box.innerHTML = ordersList
         .filter((o) => o.status !== "Entregue" && o.status !== "Cancelado")
         .map((o) => {
-          const isOffer = !o.courier_id && o.status === "Aguardando entregador";
+          const isOffer = o.status === "Chamando" || o.status === "Aguardando entregador";
           const isAccepted = o.status === "Aceito pelo entregador";
           const isInRoute = o.status === "Em rota";
           let actionsHtml = "";
@@ -604,7 +604,7 @@
       window.__lastOrders = Array.isArray(ordersList) ? ordersList : [];
       const hasIncomingCall = window.__lastOrders.some((o) => {
         const st = String(o.status || "").toLowerCase();
-        return st === "novo" || st === "chamando" || st === "aguardando_entregador";
+        return st === "chamando" || st === "aguardando entregador" || st === "aguardando_entregador";
       });
       if (hasIncomingCall) {
         startRinger();

@@ -1050,7 +1050,22 @@ def api_update_order(order_id):
     default_courier_id = c["id"] if c else None
 
     with conn:
-        if "courier_id" in data and not data.get("courier_accepted"):
+        if data.get("call_courier") and not data.get("courier_accepted"):
+            raw_cid = data.get("courier_id")
+            if raw_cid in (None, "", 0, "0", "none"):
+                return jsonify({"error": "Selecione um entregador antes de chamar."}), 400
+            try:
+                cid_int = int(raw_cid)
+            except Exception:
+                return jsonify({"error": "Entregador inválido."}), 400
+            cr = conn.execute("SELECT id FROM couriers WHERE id = ?", (cid_int,)).fetchone()
+            if not cr:
+                return jsonify({"error": "Entregador não encontrado."}), 404
+            conn.execute(
+                "UPDATE orders SET courier_id = ?, status = 'Chamando', offer_expires_at = '' WHERE id = ?",
+                (cid_int, order_id),
+            )
+        elif "courier_id" in data and not data.get("courier_accepted"):
             raw_cid = data.get("courier_id")
             if raw_cid in (None, "", 0, "0", "none"):
                 conn.execute(
@@ -1065,20 +1080,21 @@ def api_update_order(order_id):
                 cr = conn.execute("SELECT id FROM couriers WHERE id = ?", (cid_int,)).fetchone()
                 if not cr:
                     return jsonify({"error": "Entregador não encontrado."}), 404
-                next_st = str(data.get("status") or ("Aceito pelo entregador" if order["status"] in ("Novo", "Em preparo", "Aguardando entregador") else order["status"])).strip()
+                next_st = str(data.get("status") or order["status"]).strip()
                 conn.execute(
                     "UPDATE orders SET courier_id = ?, status = ?, offer_expires_at = '' WHERE id = ?",
                     (cid_int, next_st, order_id),
                 )
 
         if data.get("courier_accepted"):
+            accepted_cid = order["courier_id"] if order["courier_id"] else default_courier_id
             conn.execute(
                 """
                 UPDATE orders
                 SET courier_id = ?, status = 'Aceito pelo entregador', offer_expires_at = ''
                 WHERE id = ?
                 """,
-                (default_courier_id, order_id),
+                (accepted_cid, order_id),
             )
         elif data.get("decline"):
             conn.execute("UPDATE orders SET offer_expires_at = '' WHERE id = ?", (order_id,))

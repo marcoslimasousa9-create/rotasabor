@@ -380,7 +380,7 @@ Porção extra | 4.00"></textarea>
                       <span><strong>Entregador:</strong> ${escapeHtml(o.courier_name || "Não atribuído")}</span>
                       <label style="display:inline-flex;align-items:center;gap:6px;margin:0;font-size:12px;">
                         <span>Vincular:</span>
-                        <select class="courier-select" onchange="assignCourier(${o.id}, this.value)">${courierOptions}</select>
+                        <select id="courierSelect_${o.id}" class="courier-select" onchange="selectCourierDraft(${o.id}, this.value)">${courierOptions}</select><button type="button" class="btn btn-sm btn-blue" style="margin-left:6px;" onclick="callCourier(${o.id})">Chamar</button>
                       </label>
                     </div>
                   </div>
@@ -402,12 +402,29 @@ Porção extra | 4.00"></textarea>
       }
     }
 
-    async function assignCourier(orderId, courierIdVal) {
-      await fetch(`/api/orders/${orderId}`, {
+    const selectedCourierMap = {};
+
+    function selectCourierDraft(orderId, courierIdVal) {
+      selectedCourierMap[orderId] = courierIdVal || "";
+    }
+
+    async function callCourier(orderId) {
+      const sel = document.getElementById(`courierSelect_${orderId}`);
+      const chosenId = (sel && sel.value) || selectedCourierMap[orderId] || "";
+      if (!chosenId) {
+        alert("Escolha um entregador antes de clicar em Chamar.");
+        return;
+      }
+      const res = await fetch(`/api/orders/${orderId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ courier_id: courierIdVal || null }),
+        body: JSON.stringify({ courier_id: chosenId, call_courier: true }),
       });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        alert(data.error || "Não foi possível chamar o entregador.");
+        return;
+      }
       loadStoreData();
     }
 
