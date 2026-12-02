@@ -904,7 +904,7 @@ def api_create_order():
                 client_name, client_phone, client_address, payment_method, payment_status,
                 items_total, delivery_fee, courier_net_earning, status
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Novo')
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 order_code,
