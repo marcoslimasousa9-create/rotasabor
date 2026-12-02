@@ -340,6 +340,7 @@
             actionsHtml = `
               <div class="order-actions">
                 <button class="btn-accept" onclick="startRoute(${o.id})">Iniciar rota de entrega</button>
+                <button class="btn-chat" onclick="openNavForOrder(${o.id})">GPS / Rota</button>
                 <button class="btn-chat" onclick="openCourierChat(${o.id}, '${escapeHtml(o.order_code)}')">Chat (${Number(o.messages_count || 0)})</button>
               </div>
             `;
@@ -347,6 +348,7 @@
             actionsHtml = `
               <div class="order-actions">
                 <button class="btn-accept" onclick="openCompleteModal(${o.id})">Concluir entrega (código 4 dígitos)</button>
+                <button class="btn-chat" onclick="openNavForOrder(${o.id})">GPS / Rota</button>
                 <button class="btn-chat" onclick="openCourierChat(${o.id}, '${escapeHtml(o.order_code)}')">Chat (${Number(o.messages_count || 0)})</button>
               </div>
             `;
@@ -448,39 +450,96 @@
       renderOrders();
     }
 
-    function openNavToAddress(destAddress) {
+    function buildMapsUrl(destAddress, originCoords) {
+      const dest = String(destAddress || "").trim();
+      if (!dest) return "";
+      const params = new URLSearchParams({
+        api: "1",
+        destination: dest,
+        travelmode: "driving",
+      });
+      if (originCoords && Number.isFinite(originCoords.lat) && Number.isFinite(originCoords.lng)) {
+        params.set("origin", `${originCoords.lat},${originCoords.lng}`);
+      }
+      return `https://www.google.com/maps/dir/?${params.toString()}`;
+    }
+
+    function openNavToAddress(destAddress, preOpenedWin) {
       const dest = String(destAddress || "").trim();
       if (!dest) return;
-      const launchMaps = (originCoords) => {
-        const params = new URLSearchParams({
-          api: "1",
-          destination: dest,
-          travelmode: "driving",
-        });
-        if (originCoords && Number.isFinite(originCoords.lat) && Number.isFinite(originCoords.lng)) {
-          params.set("origin", `${originCoords.lat},${originCoords.lng}`);
+
+      const navigateTo = (url) => {
+        if (!url) return;
+        if (preOpenedWin && !preOpenedWin.closed) {
+          try {
+            preOpenedWin.location.href = url;
+            return;
+          } catch (_) {}
         }
-        const navUrl = `https://www.google.com/maps/dir/?${params.toString()}`;
-        const win = window.open(navUrl, "_blank", "noopener,noreferrer");
-        if (!win) {
-          window.location.href = navUrl;
+        const opened = window.open(url, "_blank", "noopener,noreferrer");
+        if (!opened) {
+          window.location.href = url;
         }
       };
 
+      const cachedOrigin =
+        window.__lastCourierCoords &&
+        Number.isFinite(window.__lastCourierCoords.lat) &&
+        Number.isFinite(window.__lastCourierCoords.lng)
+          ? window.__lastCourierCoords
+          : null;
+
       if (navigator.geolocation) {
+        let settled = false;
+        const fallbackTimer = setTimeout(() => {
+          if (settled) return;
+          settled = true;
+          navigateTo(buildMapsUrl(dest, cachedOrigin));
+        }, 1200);
+
         navigator.geolocation.getCurrentPosition(
-          (pos) => launchMaps({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
-          () => launchMaps(null),
-          { enableHighAccuracy: true, timeout: 2500, maximumAge: 10000 }
+          (pos) => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(fallbackTimer);
+            const coords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+            window.__lastCourierCoords = coords;
+            navigateTo(buildMapsUrl(dest, coords));
+          },
+          () => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(fallbackTimer);
+            navigateTo(buildMapsUrl(dest, cachedOrigin));
+          },
+          { enableHighAccuracy: true, timeout: 1200, maximumAge: 15000 }
         );
       } else {
-        launchMaps(null);
+        navigateTo(buildMapsUrl(dest, cachedOrigin));
       }
     }
+
+    window.openNavForOrder = function (orderId) {
+      const matchedOrder = (Array.isArray(window.__lastOrders) ? window.__lastOrders : []).find((item) => Number(item.id) === Number(orderId));
+      if (!matchedOrder || !matchedOrder.client_address) {
+        showToast("Endereço de entrega não disponível.");
+        return;
+      }
+      openNavToAddress(matchedOrder.client_address, null);
+    };
 
     window.acceptOrder = async function (orderId) {
       const matchedOrder = (Array.isArray(window.__lastOrders) ? window.__lastOrders : []).find((item) => Number(item.id) === Number(orderId));
       const destAddress = matchedOrder ? matchedOrder.client_address : "";
+      let popupWin = null;
+      if (destAddress) {
+        try {
+          popupWin = window.open("", "_blank");
+        } catch (_) {
+          popupWin = null;
+        }
+      }
+
       const res = await fetch(`/api/orders/${orderId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -489,7 +548,9 @@
       if (res.ok) {
         showToast("Corrida aceita! Abrindo GPS...");
         await loadOrders();
-        openNavToAddress(destAddress);
+        openNavToAddress(destAddress, popupWin);
+      } else if (popupWin && !popupWin.closed) {
+        try { popupWin.close(); } catch (_) {}
       }
     };
 
