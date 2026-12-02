@@ -1124,6 +1124,30 @@
       });
     }
 
+    const CLIENT_PAGE_SIZE = 20;
+    let clientProductLimit = CLIENT_PAGE_SIZE;
+    let clientOrderLimit = CLIENT_PAGE_SIZE;
+    let lastClientOrders = [];
+
+    function resetClientLimits() {
+      clientProductLimit = CLIENT_PAGE_SIZE;
+      clientOrderLimit = CLIENT_PAGE_SIZE;
+    }
+
+    function appendLoadMoreRow(containerEl, totalCount, currentLimit, onMore) {
+      if (!containerEl || totalCount <= currentLimit) return;
+      const remaining = totalCount - currentLimit;
+      const wrap = el("div", "row");
+      wrap.style.marginTop = "10px";
+      wrap.style.marginBottom = "12px";
+      wrap.appendChild(el("span", "muted", `Mostrando ${currentLimit} de ${totalCount}`));
+      const btn = el("button", "btn btn-sm", `Mostrar mais (${remaining})`);
+      btn.type = "button";
+      btn.addEventListener("click", onMore);
+      wrap.appendChild(btn);
+      containerEl.appendChild(wrap);
+    }
+
     function renderProducts() {
       const box = document.getElementById("productsList");
       box.innerHTML = "";
@@ -1147,7 +1171,8 @@
         return;
       }
 
-      filtered.forEach((p) => {
+      const visible = filtered.slice(0, clientProductLimit);
+      visible.forEach((p) => {
         const card = el("div", "prod-card");
         const row = el("div", "row");
         row.style.alignItems = "flex-start";
@@ -1157,49 +1182,102 @@
         left.style.gap = "12px";
         left.style.alignItems = "flex-start";
         left.style.cursor = "pointer";
-        left.addEventListener("click", () => openItemDetail(p));
+        left.addEventListener("click", () => openItemModal(p));
 
-        if (p.image_url) {
-          const img = el("img", "prod-img");
-          img.src = p.image_url;
-          img.alt = p.name || "";
-          left.appendChild(img);
-        }
+        const img = el("img", "prod-img");
+        img.src = p.image_url || "/static/img/placeholder.png";
+        img.alt = p.name || "Produto";
+        img.onerror = () => { img.style.display = "none"; };
+        left.appendChild(img);
 
         const info = el("div");
-        info.appendChild(el("strong", "", p.name || ""));
-        if (hasPromo(p)) {
-          info.appendChild(el("span", "discount-pill", discountPct(p) + "% OFF"));
-        }
-        info.appendChild(el("div", "muted", p.description || ""));
+        info.appendChild(el("strong", "", p.name || "Item"));
+        if (p.description) info.appendChild(el("div", "muted", p.description));
 
-        const priceLine = el("div");
-        priceLine.style.marginTop = "6px";
-        if (hasPromo(p)) {
-          priceLine.appendChild(el("span", "strike", brl(p.price)));
+        const st = stores.find((s) => Number(s.id) === Number(p.establishment_id));
+        if (st) {
+          info.appendChild(el("div", "muted", st.store_name || ""));
         }
-        priceLine.appendChild(el("span", "price", brl(baseUnitPrice(p))));
-        info.appendChild(priceLine);
+
+        const priceRow = el("div");
+        priceRow.style.marginTop = "6px";
+        if (hasPromo(p)) {
+          const oldP = el("span", "strike", brl(p.original_price));
+          priceRow.appendChild(oldP);
+        }
+        priceRow.appendChild(el("span", "price", brl(effectivePrice(p))));
+        info.appendChild(priceRow);
+
         left.appendChild(info);
+        row.appendChild(left);
 
         const addBtn = el("button", "btn btn-sm btn-yellow", "+");
         addBtn.type = "button";
-        addBtn.addEventListener("click", () => openItemDetail(p));
-
-        row.appendChild(left);
+        addBtn.addEventListener("click", () => openItemModal(p));
         row.appendChild(addBtn);
+
         card.appendChild(row);
         box.appendChild(card);
+      });
+
+      appendLoadMoreRow(box, filtered.length, clientProductLimit, () => {
+        clientProductLimit += CLIENT_PAGE_SIZE;
+        renderProducts();
+      });
+    }
+
+    function renderOrdersList(list) {
+      const box = document.getElementById("ordersList");
+      if (!box) return;
+      box.innerHTML = "";
+      if (!list.length) {
+        box.appendChild(el("div", "muted", "Você ainda não realizou pedidos neste aparelho."));
+        return;
+      }
+
+      const visibleOrders = list.slice(0, clientOrderLimit);
+      visibleOrders.forEach((o) => {
+        const card = el("div", "order-card");
+        const top = el("div", "row");
+        top.appendChild(el("strong", "", (o.order_code || "") + " • " + (o.store_name || "")));
+        top.appendChild(el("span", "muted", o.status || ""));
+        card.appendChild(top);
+
+        const total = Number(o.items_total || 0) + Number(o.delivery_fee || 0);
+        card.appendChild(el("div", "muted", "Total: " + brl(total) + " • " + (o.payment_method || "")));
+        if (o.delivery_code && o.status !== "Entregue") {
+          const codeInfo = el("div");
+          codeInfo.style.marginTop = "6px";
+          codeInfo.appendChild(el("span", "muted", "Código de entrega: "));
+          codeInfo.appendChild(el("strong", "", String(o.delivery_code)));
+          card.appendChild(codeInfo);
+        }
+        if (o.payment_method === "Pix" && o.payment_status !== "Pago" && o.pix_copia_e_cola) {
+          const pixBtn = el("button", "btn btn-sm btn-yellow", "Ver código Pix");
+          pixBtn.type = "button";
+          pixBtn.style.marginTop = "8px";
+          pixBtn.addEventListener("click", () => openPixModal(o));
+          card.appendChild(pixBtn);
+        }
+        box.appendChild(card);
+      });
+
+      appendLoadMoreRow(box, list.length, clientOrderLimit, () => {
+        clientOrderLimit += CLIENT_PAGE_SIZE;
+        renderOrdersList(lastClientOrders);
       });
     }
 
     async function loadOrders() {
       const tokens = getTokens();
       const box = document.getElementById("ordersList");
-      box.innerHTML = "";
       if (!tokens.length) {
         document.getElementById("navOrdersCount").textContent = "0";
-        box.appendChild(el("div", "muted", "Você ainda não realizou pedidos neste aparelho."));
+        lastClientOrders = [];
+        if (box) {
+          box.innerHTML = "";
+          box.appendChild(el("div", "muted", "Você ainda não realizou pedidos neste aparelho."));
+        }
         return;
       }
       try {
@@ -1207,31 +1285,11 @@
         if (!res.ok) return;
         const rows = await res.json();
         const list = Array.isArray(rows) ? rows : [];
+        lastClientOrders = list;
         document.getElementById("navOrdersCount").textContent = String(list.length);
-        if (!list.length) {
-          box.appendChild(el("div", "muted", "Nenhum pedido encontrado."));
-          return;
-        }
-        list.forEach((o) => {
-          const card = el("div", "order-card");
-          const top = el("div", "row");
-          top.appendChild(el("strong", "", (o.order_code || "") + " • " + (o.store_name || "")));
-          top.appendChild(el("span", "muted", o.status || ""));
-          card.appendChild(top);
-
-          const total = Number(o.items_total || 0) + Number(o.delivery_fee || 0);
-          card.appendChild(el("div", "muted", "Total: " + brl(total) + " • " + (o.payment_method || "")));
-          if (o.delivery_code && o.status !== "Entregue") {
-            const codeInfo = el("div");
-            codeInfo.style.marginTop = "6px";
-            codeInfo.appendChild(el("strong", "", "Código de entrega: " + o.delivery_code));
-            card.appendChild(codeInfo);
-          }
-          box.appendChild(card);
-        });
+        renderOrdersList(list);
       } catch (_) {}
     }
-
     document.getElementById("submitOrderBtn").addEventListener("click", async () => {
       const errBox = document.getElementById("checkoutErr");
       errBox.textContent = "";
@@ -1343,6 +1401,7 @@
 
     document.getElementById("searchInput").addEventListener("input", (e) => {
       searchQuery = e.target.value || "";
+      clientProductLimit = CLIENT_PAGE_SIZE;
       renderProducts();
     });
 
