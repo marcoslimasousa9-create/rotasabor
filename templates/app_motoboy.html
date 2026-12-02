@@ -331,8 +331,7 @@
           if (isOffer) {
             actionsHtml = `
               <div class="order-actions">
-                <button class="btn-accept" onclick="acceptOrder(${o.id})">Aceitar corrida (${fmtBRL(o.courier_net_earning || o.delivery_fee)})</button>
-                <button class="btn-decline" onclick="declineOrder(${o.id})">Recusar</button>
+                <div data-swipe-order-id="${o.id}" style="position:relative;display:flex;align-items:center;justify-content:space-between;padding:6px 12px;border-radius:999px;background:rgba(148,163,184,0.18);border:1px solid rgba(148,163,184,0.35);user-select:none;touch-action:pan-y;min-height:46px;margin-bottom:8px;"><span style="color:#ef4444;font-weight:700;font-size:12px;">← Rejeitar</span><span data-swipe-knob style="width:34px;height:34px;border-radius:50%;background:#ffffff;color:#0f172a;display:inline-flex;align-items:center;justify-content:center;font-weight:800;box-shadow:0 2px 6px rgba(0,0,0,0.35);cursor:grab;">↔</span><span style="color:#22c55e;font-weight:700;font-size:12px;">Aceitar →</span></div>
                 <button class="btn-chat" onclick="openCourierChat(${o.id}, '${escapeHtml(o.order_code)}')">Chat (${Number(o.messages_count || 0)})</button>
               </div>
             `;
@@ -442,91 +441,181 @@
       });
     };
 
+    let ringTimer = null;
+    let audioCtx = null;
+
+    function playRingTone() {
+      try {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return;
+        if (!audioCtx) audioCtx = new AudioContextClass();
+        if (audioCtx.state === "suspended") {
+          audioCtx.resume().catch(() => {});
+        }
+        const now = audioCtx.currentTime;
+        const osc1 = audioCtx.createOscillator();
+        const osc2 = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc1.type = "sine";
+        osc2.type = "triangle";
+        osc1.frequency.setValueAtTime(880, now);
+        osc1.frequency.setValueAtTime(1174.66, now + 0.14);
+        osc2.frequency.setValueAtTime(659.25, now);
+        osc2.frequency.setValueAtTime(880, now + 0.14);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.exponentialRampToValueAtTime(0.16, now + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+        osc1.connect(gain);
+        osc2.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc1.start(now);
+        osc2.start(now);
+        osc1.stop(now + 0.35);
+        osc2.stop(now + 0.35);
+      } catch (_) {}
+    }
+
+    function startRinger() {
+      if (ringTimer) return;
+      playRingTone();
+      ringTimer = setInterval(playRingTone, 1400);
+    }
+
+    function stopRinger() {
+      if (ringTimer) {
+        clearInterval(ringTimer);
+        ringTimer = null;
+      }
+    }
+
+    document.addEventListener("pointerdown", () => {
+      try {
+        if (audioCtx && audioCtx.state === "suspended") {
+          audioCtx.resume().catch(() => {});
+        }
+      } catch (_) {}
+    }, { passive: true });
+
+    window.initSwipeCall = function (trackEl, knobEl, orderId) {
+      if (!trackEl || !knobEl) return;
+      let dragging = false;
+      let startX = 0;
+      let currentOffset = 0;
+
+      const getMaxOffset = () => {
+        const w = trackEl.clientWidth || 260;
+        const kw = knobEl.clientWidth || 44;
+        return Math.max(40, Math.floor((w - kw) / 2) - 4);
+      };
+
+      const setKnob = (dx) => {
+        const maxOff = getMaxOffset();
+        const clamped = Math.max(-maxOff, Math.min(maxOff, dx));
+        currentOffset = clamped;
+        knobEl.style.transform = `translateX(${clamped}px)`;
+        if (clamped > 14) {
+          trackEl.style.background = "rgba(22, 163, 74, 0.28)";
+          knobEl.style.background = "#16a34a";
+        } else if (clamped < -14) {
+          trackEl.style.background = "rgba(220, 38, 38, 0.28)";
+          knobEl.style.background = "#dc2626";
+        } else {
+          trackEl.style.background = "rgba(148, 163, 184, 0.18)";
+          knobEl.style.background = "#ffffff";
+        }
+      };
+
+      const resetKnob = () => {
+        dragging = false;
+        currentOffset = 0;
+        knobEl.style.transition = "transform 0.18s ease, background 0.18s ease";
+        knobEl.style.transform = "translateX(0px)";
+        knobEl.style.background = "#ffffff";
+        trackEl.style.background = "rgba(148, 163, 184, 0.18)";
+        setTimeout(() => { knobEl.style.transition = ""; }, 190);
+      };
+
+      const onStart = (clientX) => {
+        dragging = true;
+        startX = clientX;
+        knobEl.style.transition = "";
+      };
+
+      const onMove = (clientX) => {
+        if (!dragging) return;
+        setKnob(clientX - startX);
+      };
+
+      const onEnd = () => {
+        if (!dragging) return;
+        const maxOff = getMaxOffset();
+        const threshold = Math.max(32, Math.floor(maxOff * 0.68));
+        const finalDx = currentOffset;
+        resetKnob();
+        if (finalDx >= threshold) {
+          stopRinger();
+          if (typeof window.acceptOrder === "function") {
+            window.acceptOrder(orderId);
+          }
+        } else if (finalDx <= -threshold) {
+          stopRinger();
+          if (typeof window.declineOrder === "function") {
+            window.declineOrder(orderId);
+          }
+        }
+      };
+
+      knobEl.addEventListener("touchstart", (e) => {
+        if (e.touches && e.touches.length) onStart(e.touches[0].clientX);
+      }, { passive: true });
+      knobEl.addEventListener("touchmove", (e) => {
+        if (e.touches && e.touches.length) onMove(e.touches[0].clientX);
+      }, { passive: true });
+      knobEl.addEventListener("touchend", onEnd);
+
+      knobEl.addEventListener("mousedown", (e) => {
+        e.preventDefault();
+        onStart(e.clientX);
+        const moveHandler = (ev) => onMove(ev.clientX);
+        const upHandler = () => {
+          window.removeEventListener("mousemove", moveHandler);
+          window.removeEventListener("mouseup", upHandler);
+          onEnd();
+        };
+        window.addEventListener("mousemove", moveHandler);
+        window.addEventListener("mouseup", upHandler);
+      });
+    };
+
+    window.bindCallSliders = function () {
+      document.querySelectorAll("[data-swipe-order-id]").forEach((track) => {
+        if (track.dataset.swipeBound === "1") return;
+        track.dataset.swipeBound = "1";
+        const orderId = track.getAttribute("data-swipe-order-id");
+        const knob = track.querySelector("[data-swipe-knob]");
+        window.initSwipeCall(track, knob, orderId);
+      });
+    };
+
     async function loadOrders() {
       const res = await fetch("/api/orders");
       if (!res.ok) return;
       ordersList = await res.json();
-      renderKPIs();
-      renderOrders();
-    }
-
-    function buildMapsUrl(destAddress, originCoords) {
-      const dest = String(destAddress || "").trim();
-      if (!dest) return "";
-      const params = new URLSearchParams({
-        api: "1",
-        destination: dest,
-        travelmode: "driving",
+      window.__lastOrders = Array.isArray(ordersList) ? ordersList : [];
+      const hasIncomingCall = window.__lastOrders.some((o) => {
+        const st = String(o.status || "").toLowerCase();
+        return st === "novo" || st === "chamando" || st === "aguardando_entregador";
       });
-      if (originCoords && Number.isFinite(originCoords.lat) && Number.isFinite(originCoords.lng)) {
-        params.set("origin", `${originCoords.lat},${originCoords.lng}`);
-      }
-      return `https://www.google.com/maps/dir/?${params.toString()}`;
-    }
-
-    function openNavToAddress(destAddress, preOpenedWin) {
-      const dest = String(destAddress || "").trim();
-      if (!dest) return;
-
-      const navigateTo = (url) => {
-        if (!url) return;
-        if (preOpenedWin && !preOpenedWin.closed) {
-          try {
-            preOpenedWin.location.href = url;
-            return;
-          } catch (_) {}
-        }
-        const opened = window.open(url, "_blank", "noopener,noreferrer");
-        if (!opened) {
-          window.location.href = url;
-        }
-      };
-
-      const cachedOrigin =
-        window.__lastCourierCoords &&
-        Number.isFinite(window.__lastCourierCoords.lat) &&
-        Number.isFinite(window.__lastCourierCoords.lng)
-          ? window.__lastCourierCoords
-          : null;
-
-      if (navigator.geolocation) {
-        let settled = false;
-        const fallbackTimer = setTimeout(() => {
-          if (settled) return;
-          settled = true;
-          navigateTo(buildMapsUrl(dest, cachedOrigin));
-        }, 1200);
-
-        navigator.geolocation.getCurrentPosition(
-          (pos) => {
-            if (settled) return;
-            settled = true;
-            clearTimeout(fallbackTimer);
-            const coords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-            window.__lastCourierCoords = coords;
-            navigateTo(buildMapsUrl(dest, coords));
-          },
-          () => {
-            if (settled) return;
-            settled = true;
-            clearTimeout(fallbackTimer);
-            navigateTo(buildMapsUrl(dest, cachedOrigin));
-          },
-          { enableHighAccuracy: true, timeout: 1200, maximumAge: 15000 }
-        );
+      if (hasIncomingCall) {
+        startRinger();
       } else {
-        navigateTo(buildMapsUrl(dest, cachedOrigin));
+        stopRinger();
+      }
+      renderOrders();
+      if (typeof window.bindCallSliders === "function") {
+        window.bindCallSliders();
       }
     }
-
-    window.openNavForOrder = function (orderId) {
-      const matchedOrder = (Array.isArray(window.__lastOrders) ? window.__lastOrders : []).find((item) => Number(item.id) === Number(orderId));
-      if (!matchedOrder || !matchedOrder.client_address) {
-        showToast("Endereço de entrega não disponível.");
-        return;
-      }
-      openNavToAddress(matchedOrder.client_address, null);
-    };
 
     window.acceptOrder = async function (orderId) {
       const findOrder = () =>
