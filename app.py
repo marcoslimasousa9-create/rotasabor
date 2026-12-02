@@ -195,6 +195,36 @@ def init_db():
         )
         conn.execute(
             """
+            CREATE TABLE IF NOT EXISTS order_financial_ledger (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                order_id INTEGER NOT NULL UNIQUE,
+                order_code TEXT NOT NULL,
+                establishment_id INTEGER NOT NULL,
+                courier_id INTEGER,
+                items_gross REAL NOT NULL DEFAULT 0.0,
+                delivery_gross REAL NOT NULL DEFAULT 0.0,
+                commission_rate REAL NOT NULL DEFAULT 0.10,
+                platform_fee REAL NOT NULL DEFAULT 0.0,
+                store_net_amount REAL NOT NULL DEFAULT 0.0,
+                courier_net_amount REAL NOT NULL DEFAULT 0.0,
+                entry_status TEXT NOT NULL DEFAULT 'PENDENTE',
+                available_at TEXT DEFAULT '',
+                payout_ref TEXT DEFAULT '',
+                paid_at TEXT DEFAULT '',
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,
+                FOREIGN KEY (establishment_id) REFERENCES establishments(id),
+                FOREIGN KEY (courier_id) REFERENCES couriers(id)
+            )
+            """
+        )
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_ledger_status ON order_financial_ledger(entry_status)")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_ledger_store ON order_financial_ledger(establishment_id)")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_ledger_courier ON order_financial_ledger(courier_id)")
+
+        conn.execute(
+            """
             CREATE TABLE IF NOT EXISTS order_messages (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 order_id INTEGER NOT NULL,
@@ -367,6 +397,100 @@ def _offer_seconds_left(row):
         return max(0, diff)
     except Exception:
         return 0
+
+
+def _get_commission_rate():
+    try:
+        rate = float(os.environ.get("PLATFORM_COMMISSION_RATE", "0.10"))
+        return max(0.0, min(0.95, rate))
+    except Exception:
+        return 0.10
+
+
+def _sync_order_ledger(conn, order_id, force_status=None):
+    row = conn.execute("SELECT * FROM orders WHERE id = ?", (order_id,)).fetchone()
+    if not row:
+        return
+    items_gross = round(float(row["items_total"] or 0.0), 2)
+    delivery_gross = round(float(row["delivery_fee"] or 0.0), 2)
+    courier_net = round(float(row["courier_net_earning"] if row["courier_net_earning"] is not None else delivery_gross), 2)
+    rate = _get_commission_rate()
+    platform_fee = round(items_gross * rate, 2)
+    store_net = round(max(0.0, items_gross - platform_fee), 2)
+    now_iso = _now_utc().isoformat()
+
+    status_val = str(row["status"] or "").strip()
+    status_low = status_val.lower()
+    if force_status:
+        entry_status = force_status
+    elif "cancel" in status_low or "estorn" in status_low:
+        entry_status = "ESTORNADO"
+    elif status_val == "Entregue":
+        entry_status = "DISPONIVEL"
+    else:
+        entry_status = "PENDENTE"
+
+    existing = conn.execute(
+        "SELECT id, entry_status, available_at FROM order_financial_ledger WHERE order_id = ?",
+        (order_id,),
+    ).fetchone()
+
+    if existing:
+        next_status = existing["entry_status"]
+        if existing["entry_status"] != "REPASSADO":
+            next_status = entry_status
+        avail_at = existing["available_at"] or (now_iso if next_status == "DISPONIVEL" else "")
+        conn.execute(
+            """
+            UPDATE order_financial_ledger
+            SET courier_id = ?, items_gross = ?, delivery_gross = ?,
+                commission_rate = ?, platform_fee = ?, store_net_amount = ?, courier_net_amount = ?,
+                entry_status = ?, available_at = ?, updated_at = ?
+            WHERE order_id = ?
+            """,
+            (
+                row["courier_id"],
+                items_gross,
+                delivery_gross,
+                rate,
+                platform_fee,
+                store_net,
+                courier_net,
+                next_status,
+                avail_at,
+                now_iso,
+                order_id,
+            ),
+        )
+    else:
+        avail_at = now_iso if entry_status == "DISPONIVEL" else ""
+        conn.execute(
+            """
+            INSERT INTO order_financial_ledger (
+                order_id, order_code, establishment_id, courier_id,
+                items_gross, delivery_gross, commission_rate, platform_fee,
+                store_net_amount, courier_net_amount, entry_status, available_at,
+                created_at, updated_at
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                order_id,
+                row["order_code"],
+                row["establishment_id"],
+                row["courier_id"],
+                items_gross,
+                delivery_gross,
+                rate,
+                platform_fee,
+                store_net,
+                courier_net,
+                entry_status,
+                avail_at,
+                now_iso,
+                now_iso,
+            ),
+        )
 
 
 def serialize_order(conn, row):
@@ -971,6 +1095,7 @@ def api_create_order():
             ),
         )
         order_id = cur.lastrowid
+        _sync_order_ledger(conn, order_id)
 
     resp = {
         "id": order_id,
@@ -1187,9 +1312,54 @@ def api_update_order(order_id):
             else:
                 conn.execute("UPDATE orders SET status = ? WHERE id = ?", (new_status, order_id))
 
+    with conn:
+        _sync_order_ledger(conn, order_id)
     updated = conn.execute("SELECT * FROM orders WHERE id = ?", (order_id,)).fetchone()
     return jsonify(serialize_order(conn, updated))
 
+
+
+
+@app.get("/api/financial/summary")
+@login_required(["admin"])
+def api_financial_summary():
+    conn = get_db()
+    rows = conn.execute("SELECT * FROM order_financial_ledger ORDER BY id DESC").fetchall()
+    gross_total = 0.0
+    platform_total = 0.0
+    store_available = 0.0
+    courier_available = 0.0
+    pending_total = 0.0
+    refunded_total = 0.0
+
+    for r in rows:
+        st = str(r["entry_status"] or "PENDENTE").upper()
+        g = float(r["items_gross"] or 0.0) + float(r["delivery_gross"] or 0.0)
+        pf = float(r["platform_fee"] or 0.0)
+        sn = float(r["store_net_amount"] or 0.0)
+        cn = float(r["courier_net_amount"] or 0.0)
+        if st == "ESTORNADO":
+            refunded_total += g
+            continue
+        gross_total += g
+        platform_total += pf
+        if st == "PENDENTE":
+            pending_total += (sn + cn)
+        elif st == "DISPONIVEL":
+            store_available += sn
+            courier_available += cn
+
+    return jsonify(
+        {
+            "entries_count": len(rows),
+            "gross_total": round(gross_total, 2),
+            "platform_fee_total": round(platform_total, 2),
+            "store_available_payout": round(store_available, 2),
+            "courier_available_payout": round(courier_available, 2),
+            "pending_release_total": round(pending_total, 2),
+            "refunded_total": round(refunded_total, 2),
+        }
+    )
 
 @app.get("/api/orders/<int:order_id>/messages")
 @login_required(["motoboy", "loja", "admin"])
