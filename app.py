@@ -861,13 +861,25 @@ def api_create_order():
         if not isinstance(raw_item, dict):
             continue
         pid = raw_item.get("id")
+        pname = str(raw_item.get("name") or "").strip()
         try:
             qty = max(1, int(raw_item.get("qty") or 1))
         except Exception:
             qty = 1
-        prod = conn.execute("SELECT * FROM products WHERE id = ? AND is_active = 1", (pid,)).fetchone()
+        prod = None
+        if pid is not None:
+            try:
+                prod = conn.execute("SELECT * FROM products WHERE id = ? AND is_active = 1", (int(pid),)).fetchone()
+            except Exception:
+                prod = None
+        if not prod and pname:
+            prod = conn.execute(
+                "SELECT * FROM products WHERE LOWER(TRIM(name)) = LOWER(TRIM(?)) AND is_active = 1 ORDER BY id DESC LIMIT 1",
+                (pname,),
+            ).fetchone()
         if not prod:
-            return jsonify({"error": "Um dos itens selecionados não existe mais."}), 400
+            label = pname or f"ID {pid}"
+            return jsonify({"error": f"O item '{label}' não existe mais ou foi pausado. Atualize o carrinho."}), 400
         if store_id is None:
             store_id = prod["establishment_id"]
         eff = _clean_promo_price(prod["price"], prod["promo_price"])

@@ -1090,7 +1090,7 @@
             client_phone: phone,
             client_address: address,
             payment_method: payMethod,
-            items: cart.map((i) => ({ id: i.id, qty: i.qty, addons: i.addons || [] }))
+            items: cart.map((i) => ({ id: i.id, name: i.name || '', qty: i.qty, addons: i.addons || [] }))
           })
         });
         const data = await res.json().catch(() => ({}));
