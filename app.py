@@ -940,11 +940,60 @@ def api_create_order():
         "total": total,
     }
     if payment_method == "Pix":
+        pix_key_env = os.environ.get("PIX_KEY", "SUA_CHAVE_PIX_AQUI").strip()
+        brcode = build_static_pix_brcode(
+            pix_key=pix_key_env,
+            amount=total,
+            merchant_name="ROTASABOR",
+            merchant_city="CATANDUVA",
+            txid=order_code,
+        )
         resp["pix"] = {
             "amount": total,
-            "qr_code": f"00020101021226840014br.gov.bcb.pix2562rotasabor.local/{order_code}/5204000053039865802BR5910ROTASABOR6009CATANDUVA62070503***6304",
+            "qr_code": brcode,
         }
     return jsonify(resp), 201
+
+
+def _emv_field(tag, value):
+    val = str(value or "")
+    return f"{tag}{len(val):02d}{val}"
+
+
+def _crc16_ccitt(payload):
+    crc = 0xFFFF
+    for b in payload.encode("utf-8"):
+        crc ^= b << 8
+        for _ in range(8):
+            if crc & 0x8000:
+                crc = ((crc << 1) ^ 0x1021) & 0xFFFF
+            else:
+                crc = (crc << 1) & 0xFFFF
+    return f"{crc:04X}"
+
+
+def build_static_pix_brcode(pix_key, amount, merchant_name="ROTASABOR", merchant_city="CATANDUVA", txid="***"):
+    key = str(pix_key or "").strip()
+    merchant_info = _emv_field("00", "br.gov.bcb.pix") + _emv_field("01", key)
+    tx_clean = "".join(ch for ch in str(txid or "***") if ch.isalnum() or ch == "*")[:25] or "***"
+    add_data = _emv_field("05", tx_clean)
+    name_clean = str(merchant_name or "ROTASABOR").upper()[:25]
+    city_clean = str(merchant_city or "CATANDUVA").upper()[:15]
+    amt_str = f"{float(amount):.2f}"
+
+    body = (
+        _emv_field("00", "01")
+        + _emv_field("26", merchant_info)
+        + _emv_field("52", "0000")
+        + _emv_field("53", "986")
+        + _emv_field("54", amt_str)
+        + _emv_field("58", "BR")
+        + _emv_field("59", name_clean)
+        + _emv_field("60", city_clean)
+        + _emv_field("62", add_data)
+        + "6304"
+    )
+    return body + _crc16_ccitt(body)
 
 
 @app.get("/api/orders/track")
