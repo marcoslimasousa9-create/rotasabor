@@ -420,9 +420,9 @@
         </div>
       </div>
 
-      <div class="box-card" style="margin-top:12px;">
+      <div class="box-card" id="addonsSection" style="margin-top:12px;">
         <div class="row">
-          <strong>Complementos (até 3)</strong>
+          <strong id="addonsTitle">Complementos</strong>
           <span class="muted" id="addonsCounter">0 / 3 selecionados</span>
         </div>
         <div id="addonsList" style="margin-top:6px;"></div>
@@ -540,14 +540,6 @@
 
   <script>
     const J = { "Content-Type": "application/json" };
-    const ADDONS = [
-      { id: "ad1", name: "Cobertura extra", extra: 0 },
-      { id: "ad2", name: "Calda da casa", extra: 0 },
-      { id: "ad3", name: "Porção de fruta", extra: 0 },
-      { id: "ad4", name: "Adicional especial", extra: 5.0 },
-      { id: "ad5", name: "Porção reforçada", extra: 8.0 }
-    ];
-    const MAX_ADDONS = 3;
 
     let stores = [];
     let products = [];
@@ -584,6 +576,23 @@
     function discountPct(p) {
       if (!hasPromo(p)) return 0;
       return Math.max(1, Math.round((1 - Number(p.promo_price) / Number(p.price)) * 100));
+    }
+
+    function getProductAddons(prod) {
+      if (!prod || !Array.isArray(prod.addons)) return [];
+      return prod.addons
+        .filter((a) => a && String(a.name || "").trim())
+        .map((a, idx) => ({
+          id: "ad_" + idx,
+          name: String(a.name).trim(),
+          extra: Math.max(0, Number(a.extra || 0))
+        }));
+    }
+
+    function getProductMaxAddons(prod) {
+      if (!prod) return 0;
+      const raw = prod.max_addons != null ? Number(prod.max_addons) : 3;
+      return Number.isFinite(raw) ? Math.max(0, Math.min(10, Math.round(raw))) : 3;
     }
 
     function loadProfile() {
@@ -661,20 +670,33 @@
     }
 
     function addonsExtraTotal() {
+      const list = getProductAddons(activeProduct);
       let sum = 0;
       selectedAddons.forEach((id) => {
-        const found = ADDONS.find((a) => a.id === id);
+        const found = list.find((a) => a.id === id);
         if (found) sum += Number(found.extra || 0);
       });
       return sum;
     }
 
     function renderAddons() {
+      const sectionEl = document.getElementById("addonsSection");
       const listEl = document.getElementById("addonsList");
-      listEl.innerHTML = "";
-      document.getElementById("addonsCounter").textContent = selectedAddons.size + " / " + MAX_ADDONS + " selecionados";
+      const list = getProductAddons(activeProduct);
+      const maxAdd = getProductMaxAddons(activeProduct);
 
-      ADDONS.forEach((ad) => {
+      if (!list.length || maxAdd <= 0) {
+        sectionEl.classList.add("hidden");
+        listEl.innerHTML = "";
+        return;
+      }
+
+      sectionEl.classList.remove("hidden");
+      listEl.innerHTML = "";
+      document.getElementById("addonsTitle").textContent = "Complementos (até " + maxAdd + ")";
+      document.getElementById("addonsCounter").textContent = selectedAddons.size + " / " + maxAdd + " selecionados";
+
+      list.forEach((ad) => {
         const picked = selectedAddons.has(ad.id);
         const row = el("div", "opt-item");
         const left = el("div");
@@ -687,8 +709,8 @@
           if (picked) {
             selectedAddons.delete(ad.id);
           } else {
-            if (selectedAddons.size >= MAX_ADDONS) {
-              alert("Você pode escolher até " + MAX_ADDONS + " complementos.");
+            if (selectedAddons.size >= maxAdd) {
+              alert("Você pode escolher até " + maxAdd + " complementos.");
               return;
             }
             selectedAddons.add(ad.id);
@@ -767,8 +789,9 @@
       const extra = addonsExtraTotal();
       const u = baseUnitPrice(activeProduct) + extra;
       const origUnit = Number(activeProduct.price || baseUnitPrice(activeProduct)) + extra;
+      const prodAddons = getProductAddons(activeProduct);
       const addonNames = Array.from(selectedAddons)
-        .map((id) => ADDONS.find((a) => a.id === id)?.name)
+        .map((id) => prodAddons.find((a) => a.id === id)?.name)
         .filter(Boolean);
 
       const details = [
@@ -788,6 +811,7 @@
           unit_price: u,
           original_unit_price: origUnit,
           establishment_id: activeProduct.establishment_id,
+          addons: addonNames,
           details,
           qty: activeItemQty
         });
@@ -1066,7 +1090,7 @@
             client_phone: phone,
             client_address: address,
             payment_method: payMethod,
-            items: cart.map((i) => ({ id: i.id, qty: i.qty }))
+            items: cart.map((i) => ({ id: i.id, qty: i.qty, addons: i.addons || [] }))
           })
         });
         const data = await res.json().catch(() => ({}));
