@@ -56,6 +56,10 @@
       display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 12px;
     }
     .item-row:last-child { margin-bottom: 0; }
+    .prod-thumb {
+      width: 64px; height: 64px; border-radius: 10px; object-fit: cover;
+      background: var(--bg); border: 1px solid var(--border); flex-shrink: 0;
+    }
     .muted { color: var(--muted); font-size: 13px; margin-top: 3px; }
     .badge {
       padding: 4px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700;
@@ -122,7 +126,7 @@
           </div>
           <div class="field">
             <label for="storeCategory">Categoria</label>
-            <input id="storeCategory" type="text" />
+            <input id="storeCategory" type="text" placeholder="Ex.: Lanches, Marmitas, Pizzas" />
           </div>
           <div class="field">
             <label for="storeTime">Tempo estimado</label>
@@ -154,9 +158,25 @@
             <input id="prodPromo" type="number" step="0.5" min="0" />
           </div>
           <div class="field">
+            <label for="prodMaxAddons">Máximo de adicionais (0 a 10)</label>
+            <input id="prodMaxAddons" type="number" min="0" max="10" value="3" />
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label for="prodImage">Foto do produto (URL da imagem)</label>
+            <input id="prodImage" type="url" placeholder="https://exemplo.com/imagem.jpg" />
+          </div>
+          <div class="field">
             <label for="prodDesc">Descrição</label>
             <input id="prodDesc" type="text" placeholder="Ingredientes ou detalhes" />
           </div>
+        </div>
+        <div class="field">
+          <label for="prodAddonsText">Adicionais / Complementos (um por linha: Nome | Valor extra — ex.: Bacon | 4.00)</label>
+          <textarea id="prodAddonsText" rows="3" placeholder="Cobertura extra | 0
+Calda especial | 0
+Porção extra | 4.00"></textarea>
         </div>
         <button class="btn btn-green" type="submit">Adicionar item</button>
       </form>
@@ -248,99 +268,137 @@
         .replace(/"/g, """);
     }
 
+    function parseAddonsTextarea(rawText) {
+      const lines = String(rawText || "").split(/\r?\n/);
+      const list = [];
+      for (const line of lines) {
+        const clean = line.trim();
+        if (!clean) continue;
+        const parts = clean.split("|");
+        const name = (parts[0] || "").trim();
+        if (!name) continue;
+        const rawExtra = parts.length > 1 ? String(parts[1]).replace(",", ".").trim() : "0";
+        const parsedExtra = Number(rawExtra);
+        const extra = Number.isFinite(parsedExtra) && parsedExtra > 0 ? Math.round(parsedExtra * 100) / 100 : 0;
+        list.push({ name, extra });
+      }
+      return list;
+    }
+
     async function loadStoreData() {
-      const [stRes, prRes, orRes, crRes] = await Promise.all([
-        fetch("/api/establishments"),
-        fetch("/api/products"),
-        fetch("/api/orders"),
-        fetch("/api/couriers/list"),
-      ]);
-
-      const stores = stRes.ok ? await stRes.json() : [];
-      const products = prRes.ok ? await prRes.json() : [];
-      const orders = orRes.ok ? await orRes.json() : [];
-      couriersCache = crRes.ok ? await crRes.json() : [];
-
-      if (stores.length) {
-        const s = stores[0];
-        document.getElementById("storeName").value = s.store_name || "";
-        document.getElementById("storeCategory").value = s.category || "";
-        document.getElementById("storeTime").value = s.estimated_time || "";
-        document.getElementById("storeFee").value = s.default_delivery_fee ?? 0;
-        document.getElementById("storeSubtitle").textContent = `${s.store_name} • ${s.estimated_time || "20-30 min"} • Taxa: ${fmtBRL(s.default_delivery_fee)}`;
-      }
-
       const prodBox = document.getElementById("productsBox");
-      if (!products.length) {
-        prodBox.innerHTML = '<div class="muted">Nenhum item cadastrado.</div>';
-      } else {
-        prodBox.innerHTML = products
-          .map(
-            (p) => `
-              <div class="item-row">
-                <div>
-                  <strong>${escapeHtml(p.name)}</strong>
-                  <div class="muted">${escapeHtml(p.description || "")} • Preço: ${fmtBRL(p.effective_price ?? p.price)}</div>
-                </div>
-                <div class="actions">
-                  <button class="btn" type="button" onclick="toggleProduct(${p.id}, ${p.is_active ? 0 : 1})">${p.is_active ? "Pausar" : "Ativar"}</button>
-                  <button class="btn btn-danger" type="button" onclick="deleteProduct(${p.id})">Excluir</button>
-                </div>
-              </div>
-            `
-          )
-          .join("");
-      }
-
       const ordersBox = document.getElementById("ordersBox");
-      if (!orders.length) {
-        ordersBox.innerHTML = '<div class="muted">Nenhum pedido recebido.</div>';
-      } else {
-        ordersBox.innerHTML = orders
-          .map((o) => {
-            const total = Number(o.items_total || 0) + Number(o.delivery_fee || 0);
-            const canPrep = o.status === "Novo";
-            const courierOptions = [
-              `<option value="">Sem entregador</option>`,
-              ...couriersCache.map(
-                (c) => `<option value="${c.id}" ${Number(o.courier_id) === Number(c.id) ? "selected" : ""}>${escapeHtml(c.full_name)} (${escapeHtml(c.status || "Offline")})</option>`
-              ),
-            ].join("");
 
-            const occBadge = o.occurrence_reason
-              ? `<span class="badge badge-warn">Ocorrência: ${escapeHtml(o.occurrence_reason)}</span>`
-              : "";
+      try {
+        const [stRes, prRes, orRes, crRes] = await Promise.all([
+          fetch("/api/establishments").catch(() => null),
+          fetch("/api/products").catch(() => null),
+          fetch("/api/orders").catch(() => null),
+          fetch("/api/couriers/list").catch(() => null),
+        ]);
 
-            const occDetails = o.occurrence_reason
-              ? `<div class="muted" style="color:#fcd34d;margin-top:6px;">Motivo: <strong>${escapeHtml(o.occurrence_reason)}</strong>${o.occurrence_action ? " • " + escapeHtml(o.occurrence_action) : ""}${o.occurrence_note ? " — " + escapeHtml(o.occurrence_note) : ""}</div>`
-              : "";
+        const stores = stRes && stRes.ok ? await stRes.json() : [];
+        const products = prRes && prRes.ok ? await prRes.json() : [];
+        const orders = orRes && orRes.ok ? await orRes.json() : [];
+        couriersCache = crRes && crRes.ok ? await crRes.json() : [];
 
-            return `
-              <div class="item-row">
-                <div style="flex:1;min-width:260px;">
-                  <strong>${escapeHtml(o.order_code)} • ${escapeHtml(o.client_name)}</strong>
-                  <div class="muted">${escapeHtml(o.client_address)} • Tel: ${escapeHtml(o.client_phone)} • Cód.: <strong>${escapeHtml(o.delivery_code || "")}</strong></div>
-                  <div class="muted">Total: ${fmtBRL(total)} • Pagamento: ${escapeHtml(o.payment_method)} (${escapeHtml(o.payment_status)})</div>
-                  ${occDetails}
-                  <div class="link-meta">
-                    <span><strong>Entregador:</strong> ${escapeHtml(o.courier_name || "Não atribuído")}</span>
-                    <label style="display:inline-flex;align-items:center;gap:6px;margin:0;font-size:12px;">
-                      <span>Vincular:</span>
-                      <select class="courier-select" onchange="assignCourier(${o.id}, this.value)">${courierOptions}</select>
-                    </label>
+        if (stores.length) {
+          const s = stores[0];
+          document.getElementById("storeName").value = s.store_name || "";
+          document.getElementById("storeCategory").value = s.category || "";
+          document.getElementById("storeTime").value = s.estimated_time || "";
+          document.getElementById("storeFee").value = s.default_delivery_fee ?? 0;
+          document.getElementById("storeSubtitle").textContent = `${s.store_name} • ${s.estimated_time || "20-30 min"} • Taxa: ${fmtBRL(s.default_delivery_fee)}`;
+        }
+
+        if (prRes && !prRes.ok) {
+          prodBox.innerHTML = `<div class="muted">Sessão expirada (${prRes.status}). Faça login em <a href="/loja/entrar" style="color:var(--blue);">/loja/entrar</a>.</div>`;
+        } else if (!products.length) {
+          prodBox.innerHTML = '<div class="muted">Nenhum item cadastrado.</div>';
+        } else {
+          prodBox.innerHTML = products
+            .map((p) => {
+              const addons = Array.isArray(p.addons) ? p.addons : [];
+              const addonsInfo = addons.length
+                ? ` • Adicionais (${p.max_addons ?? 3} máx.): ${addons.map((a) => `${a.name} (${a.extra > 0 ? "+" + fmtBRL(a.extra) : "Grátis"})`).join(", ")}`
+                : "";
+              const thumb = p.image_url
+                ? `<img class="prod-thumb" src="${escapeHtml(p.image_url)}" alt="${escapeHtml(p.name)}" />`
+                : `<div class="prod-thumb" style="display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:11px;">Sem foto</div>`;
+              return `
+                <div class="item-row">
+                  <div style="display:flex;gap:12px;align-items:flex-start;flex:1;min-width:240px;">
+                    ${thumb}
+                    <div>
+                      <strong>${escapeHtml(p.name)}</strong>
+                      <div class="muted">${escapeHtml(p.description || "")} • Preço: ${fmtBRL(p.effective_price ?? p.price)}${p.promo_price ? ` (De ${fmtBRL(p.price)})` : ""}</div>
+                      ${addonsInfo ? `<div class="muted">${escapeHtml(addonsInfo)}</div>` : ""}
+                    </div>
+                  </div>
+                  <div class="actions">
+                    <button class="btn" type="button" onclick="toggleProduct(${p.id}, ${p.is_active ? 0 : 1})">${p.is_active ? "Pausar" : "Ativar"}</button>
+                    <button class="btn btn-danger" type="button" onclick="deleteProduct(${p.id})">Excluir</button>
                   </div>
                 </div>
-                <div class="actions">
-                  <span class="badge">${escapeHtml(o.status)}</span>
-                  ${occBadge}
-                  ${canPrep ? `<button class="btn btn-green" type="button" onclick="advanceOrder(${o.id}, 'Em preparo')">Preparar e chamar entregador</button>` : ""}
-                  <button class="btn btn-primary" type="button" onclick="openChat(${o.id}, '${escapeHtml(o.order_code)}')">Chat (${Number(o.messages_count || 0)})</button>
-                  <button class="btn btn-amber" type="button" onclick="openOccurrence(${o.id}, '${escapeHtml(o.order_code)}')">Baixa / Ocorrência</button>
+              `;
+            })
+            .join("");
+        }
+
+        if (orRes && !orRes.ok) {
+          ordersBox.innerHTML = `<div class="muted">Não foi possível consultar pedidos (${orRes.status}). Entre em <a href="/loja/entrar" style="color:var(--blue);">/loja/entrar</a>.</div>`;
+        } else if (!orders.length) {
+          ordersBox.innerHTML = '<div class="muted">Nenhum pedido recebido.</div>';
+        } else {
+          ordersBox.innerHTML = orders
+            .map((o) => {
+              const total = Number(o.items_total || 0) + Number(o.delivery_fee || 0);
+              const canPrep = o.status === "Novo";
+              const courierOptions = [
+                `<option value="">Sem entregador</option>`,
+                ...couriersCache.map(
+                  (c) => `<option value="${c.id}" ${Number(o.courier_id) === Number(c.id) ? "selected" : ""}>${escapeHtml(c.full_name)} (${escapeHtml(c.status || "Offline")})</option>`
+                ),
+              ].join("");
+
+              const occBadge = o.occurrence_reason
+                ? `<span class="badge badge-warn">Ocorrência: ${escapeHtml(o.occurrence_reason)}</span>`
+                : "";
+
+              const occDetails = o.occurrence_reason
+                ? `<div class="muted" style="color:#fcd34d;margin-top:6px;">Motivo: <strong>${escapeHtml(o.occurrence_reason)}</strong>${o.occurrence_action ? " • " + escapeHtml(o.occurrence_action) : ""}${o.occurrence_note ? " — " + escapeHtml(o.occurrence_note) : ""}</div>`
+                : "";
+
+              return `
+                <div class="item-row">
+                  <div style="flex:1;min-width:260px;">
+                    <strong>${escapeHtml(o.order_code)} • ${escapeHtml(o.client_name)}</strong>
+                    <div class="muted">${escapeHtml(o.client_address)} • Tel: ${escapeHtml(o.client_phone)} • Cód.: <strong>${escapeHtml(o.delivery_code || "")}</strong></div>
+                    <div class="muted">Total: ${fmtBRL(total)} • Pagamento: ${escapeHtml(o.payment_method)} (${escapeHtml(o.payment_status)})</div>
+                    ${occDetails}
+                    <div class="link-meta">
+                      <span><strong>Entregador:</strong> ${escapeHtml(o.courier_name || "Não atribuído")}</span>
+                      <label style="display:inline-flex;align-items:center;gap:6px;margin:0;font-size:12px;">
+                        <span>Vincular:</span>
+                        <select class="courier-select" onchange="assignCourier(${o.id}, this.value)">${courierOptions}</select>
+                      </label>
+                    </div>
+                  </div>
+                  <div class="actions">
+                    <span class="badge">${escapeHtml(o.status)}</span>
+                    ${occBadge}
+                    ${canPrep ? `<button class="btn btn-green" type="button" onclick="advanceOrder(${o.id}, 'Em preparo')">Preparar e chamar entregador</button>` : ""}
+                    <button class="btn btn-primary" type="button" onclick="openChat(${o.id}, '${escapeHtml(o.order_code)}')">Chat (${Number(o.messages_count || 0)})</button>
+                    <button class="btn btn-amber" type="button" onclick="openOccurrence(${o.id}, '${escapeHtml(o.order_code)}')">Baixa / Ocorrência</button>
+                  </div>
                 </div>
-              </div>
-            `;
-          })
-          .join("");
+              `;
+            })
+            .join("");
+        }
+      } catch (err) {
+        prodBox.innerHTML = '<div class="muted">Não foi possível carregar o cardápio. Clique em Atualizar.</div>';
+        ordersBox.innerHTML = '<div class="muted">Não foi possível carregar os pedidos. Clique em Atualizar.</div>';
       }
     }
 
@@ -495,6 +553,10 @@
     document.getElementById("productForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       const promoRaw = document.getElementById("prodPromo").value;
+      const maxAddonsRaw = Number(document.getElementById("prodMaxAddons").value);
+      const maxAddons = Number.isFinite(maxAddonsRaw) ? Math.max(0, Math.min(10, Math.round(maxAddonsRaw))) : 3;
+      const addons = parseAddonsTextarea(document.getElementById("prodAddonsText").value);
+
       await fetch("/api/products", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -502,10 +564,14 @@
           name: document.getElementById("prodName").value.trim(),
           price: Number(document.getElementById("prodPrice").value || 0),
           promo_price: promoRaw === "" ? null : Number(promoRaw),
+          image_url: document.getElementById("prodImage").value.trim(),
           description: document.getElementById("prodDesc").value.trim(),
+          max_addons: maxAddons,
+          addons,
         }),
       });
       e.target.reset();
+      document.getElementById("prodMaxAddons").value = "3";
       loadStoreData();
     });
 
