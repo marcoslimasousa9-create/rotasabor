@@ -1361,6 +1361,115 @@ def api_financial_summary():
         }
     )
 
+
+@app.get("/api/financial/payouts")
+@login_required(["admin"])
+def api_financial_payouts():
+    conn = get_db()
+    store_rows = conn.execute(
+        """
+        SELECT l.establishment_id AS id,
+               COALESCE(e.store_name, 'Estabelecimento #' || l.establishment_id) AS name,
+               COUNT(*) AS orders_count,
+               COALESCE(SUM(l.store_net_amount), 0.0) AS available_amount
+        FROM order_financial_ledger l
+        LEFT JOIN establishments e ON e.id = l.establishment_id
+        WHERE UPPER(l.entry_status) = 'DISPONIVEL'
+        GROUP BY l.establishment_id
+        HAVING available_amount > 0
+        ORDER BY available_amount DESC
+        """
+    ).fetchall()
+
+    courier_rows = conn.execute(
+        """
+        SELECT l.courier_id AS id,
+               COALESCE(c.full_name, 'Entregador #' || l.courier_id) AS name,
+               COUNT(*) AS orders_count,
+               COALESCE(SUM(l.courier_net_amount), 0.0) AS available_amount
+        FROM order_financial_ledger l
+        LEFT JOIN couriers c ON c.id = l.courier_id
+        WHERE l.courier_id IS NOT NULL AND UPPER(l.entry_status) = 'DISPONIVEL'
+        GROUP BY l.courier_id
+        HAVING available_amount > 0
+        ORDER BY available_amount DESC
+        """
+    ).fetchall()
+
+    return jsonify(
+        {
+            "stores": [
+                {
+                    "id": r["id"],
+                    "name": r["name"],
+                    "orders_count": int(r["orders_count"] or 0),
+                    "available_amount": round(float(r["available_amount"] or 0.0), 2),
+                }
+                for r in store_rows
+            ],
+            "couriers": [
+                {
+                    "id": r["id"],
+                    "name": r["name"],
+                    "orders_count": int(r["orders_count"] or 0),
+                    "available_amount": round(float(r["available_amount"] or 0.0), 2),
+                }
+                for r in courier_rows
+            ],
+        }
+    )
+
+
+@app.post("/api/financial/payouts/settle")
+@login_required(["admin"])
+def api_financial_settle_payout():
+    data = request.get_json(silent=True) or {}
+    target_type = str(data.get("target_type") or "").strip().lower()
+    raw_id = data.get("target_id")
+    payout_ref = str(data.get("payout_ref") or "").strip()
+
+    if target_type not in ("store", "courier"):
+        return jsonify({"error": "Informe target_type como 'store' ou 'courier'."}), 400
+    try:
+        target_id = int(raw_id)
+    except Exception:
+        return jsonify({"error": "ID de destino inválido."}), 400
+
+    now_iso = _now_utc().isoformat()
+    ref_val = payout_ref or f"LOTE-{now_iso[:10].replace('-', '')}-{target_type[:1].upper()}{target_id}"
+
+    conn = get_db()
+    with conn:
+        if target_type == "store":
+            cur = conn.execute(
+                """
+                UPDATE order_financial_ledger
+                SET entry_status = 'REPASSADO', payout_ref = ?, paid_at = ?, updated_at = ?
+                WHERE establishment_id = ? AND UPPER(entry_status) = 'DISPONIVEL'
+                """,
+                (ref_val, now_iso, now_iso, target_id),
+            )
+        else:
+            cur = conn.execute(
+                """
+                UPDATE order_financial_ledger
+                SET entry_status = 'REPASSADO', payout_ref = ?, paid_at = ?, updated_at = ?
+                WHERE courier_id = ? AND UPPER(entry_status) = 'DISPONIVEL'
+                """,
+                (ref_val, now_iso, now_iso, target_id),
+            )
+
+    return jsonify(
+        {
+            "ok": True,
+            "target_type": target_type,
+            "target_id": target_id,
+            "settled_entries": int(cur.rowcount or 0),
+            "payout_ref": ref_val,
+            "paid_at": now_iso,
+        }
+    )
+
 @app.get("/api/orders/<int:order_id>/messages")
 @login_required(["motoboy", "loja", "admin"])
 def api_get_order_messages(order_id):
