@@ -274,8 +274,6 @@ Porção extra | 4.00"></textarea>
 * Confirma que a linha `function parseAddonsTextarea(rawText) {` fica logo abaixo desse bloco, sem texto solto nem marcas `` ou ```` ``` ```` entre as funções[cite: 10].
 * Clica em **Commit changes...** no GitHub para gravar no `main`.
 * Espera o **Render** concluir o novo *deploy* e ficar **Live**, e depois recarrega `/loja` com `Ctrl + F5`.
-    function parseAddonsTextarea(rawText) {
-      const lines = String(rawText || "").split(/\r?\n/);
       const list = [];
       for (const line of lines) {
         const clean = line.trim();
