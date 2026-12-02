@@ -17,10 +17,11 @@
       --green: #16a34a;
       --blue: #0096ff;
       --red: #dc2626;
+      --amber: #d97706;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     body { background: var(--bg); color: var(--text); min-height: 100vh; padding: 18px 16px 48px; }
-    .container { max-width: 980px; margin: 0 auto; }
+    .container { max-width: 1040px; margin: 0 auto; }
     .topbar {
       display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
       gap: 12px; background: var(--card); border: 1px solid var(--border);
@@ -28,14 +29,15 @@
     }
     .topbar h1 { font-size: 20px; }
     .topbar p { font-size: 13px; color: var(--muted); margin-top: 2px; }
-    .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
     .btn {
-      padding: 9px 14px; border-radius: 9px; border: 1px solid var(--border);
-      background: var(--card-elev); color: var(--text); font-size: 13px; font-weight: 700; cursor: pointer;
+      padding: 8px 13px; border-radius: 9px; border: 1px solid var(--border);
+      background: var(--card-elev); color: var(--text); font-size: 12.5px; font-weight: 700; cursor: pointer;
     }
     .btn-primary { background: var(--blue); border-color: var(--blue); color: #fff; }
     .btn-green { background: var(--green); border-color: var(--green); color: #fff; }
     .btn-danger { background: var(--red); border-color: var(--red); color: #fff; }
+    .btn-amber { background: var(--amber); border-color: var(--amber); color: #fff; }
     .panel {
       background: var(--card); border: 1px solid var(--border);
       border-radius: 14px; padding: 16px; margin-bottom: 18px;
@@ -44,14 +46,14 @@
     .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
     .field { margin-bottom: 12px; }
     label { display: block; font-size: 13px; color: #cbd5e1; margin-bottom: 5px; }
-    input {
+    input, select, textarea {
       width: 100%; padding: 10px 12px; border-radius: 9px;
       border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 14px;
     }
     .item-row {
       background: var(--card-elev); border: 1px solid var(--border);
-      border-radius: 12px; padding: 12px 14px; margin-bottom: 10px;
-      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
+      border-radius: 12px; padding: 14px; margin-bottom: 12px;
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 12px;
     }
     .item-row:last-child { margin-bottom: 0; }
     .muted { color: var(--muted); font-size: 13px; margin-top: 3px; }
@@ -59,6 +61,42 @@
       padding: 4px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700;
       background: rgba(0, 150, 255, 0.2); color: #7dd3fc;
     }
+    .badge-warn {
+      background: rgba(217, 119, 6, 0.22); color: #fcd34d;
+    }
+    .link-meta {
+      margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border);
+      font-size: 12.5px; color: #cbd5e1; display: flex; flex-wrap: wrap; gap: 12px;
+    }
+    .courier-select {
+      padding: 7px 10px; border-radius: 8px; font-size: 12.5px;
+      background: var(--bg); color: var(--text); border: 1px solid var(--border); width: auto;
+    }
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.72);
+      z-index: 50; display: none; align-items: center; justify-content: center; padding: 14px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      width: 100%; max-width: 520px; max-height: 86vh; overflow-y: auto;
+      background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 18px;
+    }
+    .modal-head {
+      display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;
+    }
+    .close-x {
+      background: transparent; border: none; color: var(--muted); font-size: 22px; cursor: pointer;
+    }
+    .chat-box {
+      background: var(--bg); border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px; max-height: 260px; overflow-y: auto; margin-bottom: 12px;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .chat-msg {
+      background: var(--card-elev); border: 1px solid var(--border);
+      border-radius: 9px; padding: 8px 10px; font-size: 13px;
+    }
+    .chat-msg small { display: block; color: var(--muted); font-size: 11px; margin-bottom: 3px; }
   </style>
 </head>
 <body>
@@ -66,7 +104,7 @@
     <header class="topbar">
       <div>
         <h1>RotaSabor — Painel da Loja</h1>
-        <p id="storeSubtitle">Gerencie seu cardápio, taxa de entrega e pedidos.</p>
+        <p id="storeSubtitle">Gerencie seu cardápio, taxa de entrega, vínculos e pedidos.</p>
       </div>
       <div class="actions">
         <button class="btn btn-primary" type="button" id="refreshBtn">Atualizar</button>
@@ -126,26 +164,102 @@
     </section>
 
     <section class="panel">
-      <h2>Pedidos recebidos</h2>
+      <h2>Pedidos, vínculo Loja ↔ Entregador ↔ Cliente e ocorrências</h2>
       <div id="ordersBox" class="muted">Carregando pedidos...</div>
     </section>
   </div>
 
+  <!-- Modal Baixa / Ocorrência -->
+  <div class="modal-backdrop" id="occurrenceModal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="occTitle">Baixa / Ocorrência do pedido</h3>
+        <button class="close-x" type="button" id="closeOccBtn">×</button>
+      </div>
+      <form id="occurrenceForm">
+        <div class="field">
+          <label for="occReason">Motivo da ocorrência</label>
+          <select id="occReason">
+            <option value="Retorno">Retorno</option>
+            <option value="Cliente ausente">Cliente ausente</option>
+            <option value="Endereço não encontrado">Endereço não encontrado</option>
+            <option value="Recusado pelo cliente">Recusado pelo cliente</option>
+            <option value="Problema no item">Problema no item</option>
+            <option value="Outro">Outro</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="occAction">Destino / Resolução</label>
+          <select id="occAction">
+            <option value="Retornado à loja">Retornado à loja</option>
+            <option value="Aguardando novo envio">Aguardando novo envio</option>
+            <option value="Pedido cancelado">Pedido cancelado</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="occNote">Observação</label>
+          <textarea id="occNote" rows="2" placeholder="Ex.: entregador retornou pedido no balcão..."></textarea>
+        </div>
+        <div class="field">
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+            <input id="occReleaseCourier" type="checkbox" checked style="width:auto;" />
+            <span>Liberar vínculo do entregador neste pedido</span>
+          </label>
+        </div>
+        <div class="actions">
+          <button class="btn btn-amber" type="submit">Registrar baixa / ocorrência</button>
+          <button class="btn" type="button" id="cancelOccBtn">Cancelar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Chat Loja <-> Entregador -->
+  <div class="modal-backdrop" id="chatModal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="chatTitle">Chat Loja ↔ Entregador</h3>
+        <button class="close-x" type="button" id="closeChatBtn">×</button>
+      </div>
+      <div class="chat-box" id="chatMessages">
+        <div class="muted">Carregando mensagens...</div>
+      </div>
+      <form id="chatForm" style="display:flex;gap:8px;">
+        <input id="chatInput" type="text" placeholder="Escreva para o entregador..." required />
+        <button class="btn btn-primary" type="submit">Enviar</button>
+      </form>
+    </div>
+  </div>
+
   <script>
+    let couriersCache = [];
+    let currentOrderId = null;
+    let chatPollTimer = null;
+
     function fmtBRL(v) {
       return Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
     }
 
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&")
+        .replace(/</g, "<")
+        .replace(/>/g, ">")
+        .replace(/"/g, """);
+    }
+
     async function loadStoreData() {
-      const [stRes, prRes, orRes] = await Promise.all([
+      const [stRes, prRes, orRes, crRes] = await Promise.all([
         fetch("/api/establishments"),
         fetch("/api/products"),
         fetch("/api/orders"),
+        fetch("/api/couriers/list"),
       ]);
 
       const stores = stRes.ok ? await stRes.json() : [];
       const products = prRes.ok ? await prRes.json() : [];
       const orders = orRes.ok ? await orRes.json() : [];
+      couriersCache = crRes.ok ? await crRes.json() : [];
 
       if (stores.length) {
         const s = stores[0];
@@ -165,8 +279,8 @@
             (p) => `
               <div class="item-row">
                 <div>
-                  <strong>${p.name}</strong>
-                  <div class="muted">${p.description || ""} • Preço: ${fmtBRL(p.effective_price ?? p.price)}</div>
+                  <strong>${escapeHtml(p.name)}</strong>
+                  <div class="muted">${escapeHtml(p.description || "")} • Preço: ${fmtBRL(p.effective_price ?? p.price)}</div>
                 </div>
                 <div class="actions">
                   <button class="btn" type="button" onclick="toggleProduct(${p.id}, ${p.is_active ? 0 : 1})">${p.is_active ? "Pausar" : "Ativar"}</button>
@@ -186,15 +300,42 @@
           .map((o) => {
             const total = Number(o.items_total || 0) + Number(o.delivery_fee || 0);
             const canPrep = o.status === "Novo";
+            const courierOptions = [
+              `<option value="">Sem entregador</option>`,
+              ...couriersCache.map(
+                (c) => `<option value="${c.id}" ${Number(o.courier_id) === Number(c.id) ? "selected" : ""}>${escapeHtml(c.full_name)} (${escapeHtml(c.status || "Offline")})</option>`
+              ),
+            ].join("");
+
+            const occBadge = o.occurrence_reason
+              ? `<span class="badge badge-warn">Ocorrência: ${escapeHtml(o.occurrence_reason)}</span>`
+              : "";
+
+            const occDetails = o.occurrence_reason
+              ? `<div class="muted" style="color:#fcd34d;margin-top:6px;">Motivo: <strong>${escapeHtml(o.occurrence_reason)}</strong>${o.occurrence_action ? " • " + escapeHtml(o.occurrence_action) : ""}${o.occurrence_note ? " — " + escapeHtml(o.occurrence_note) : ""}</div>`
+              : "";
+
             return `
               <div class="item-row">
-                <div>
-                  <strong>${o.order_code} • ${o.client_name}</strong>
-                  <div class="muted">${o.client_address} • Total: ${fmtBRL(total)} • Pagamento: ${o.payment_method} (${o.payment_status})</div>
+                <div style="flex:1;min-width:260px;">
+                  <strong>${escapeHtml(o.order_code)} • ${escapeHtml(o.client_name)}</strong>
+                  <div class="muted">${escapeHtml(o.client_address)} • Tel: ${escapeHtml(o.client_phone)} • Cód.: <strong>${escapeHtml(o.delivery_code || "")}</strong></div>
+                  <div class="muted">Total: ${fmtBRL(total)} • Pagamento: ${escapeHtml(o.payment_method)} (${escapeHtml(o.payment_status)})</div>
+                  ${occDetails}
+                  <div class="link-meta">
+                    <span><strong>Entregador:</strong> ${escapeHtml(o.courier_name || "Não atribuído")}</span>
+                    <label style="display:inline-flex;align-items:center;gap:6px;margin:0;font-size:12px;">
+                      <span>Vincular:</span>
+                      <select class="courier-select" onchange="assignCourier(${o.id}, this.value)">${courierOptions}</select>
+                    </label>
+                  </div>
                 </div>
                 <div class="actions">
-                  <span class="badge">${o.status}</span>
+                  <span class="badge">${escapeHtml(o.status)}</span>
+                  ${occBadge}
                   ${canPrep ? `<button class="btn btn-green" type="button" onclick="advanceOrder(${o.id}, 'Em preparo')">Preparar e chamar entregador</button>` : ""}
+                  <button class="btn btn-primary" type="button" onclick="openChat(${o.id}, '${escapeHtml(o.order_code)}')">Chat (${Number(o.messages_count || 0)})</button>
+                  <button class="btn btn-amber" type="button" onclick="openOccurrence(${o.id}, '${escapeHtml(o.order_code)}')">Baixa / Ocorrência</button>
                 </div>
               </div>
             `;
@@ -202,6 +343,116 @@
           .join("");
       }
     }
+
+    async function assignCourier(orderId, courierIdVal) {
+      await fetch(`/api/orders/${orderId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ courier_id: courierIdVal || null }),
+      });
+      loadStoreData();
+    }
+
+    function openOccurrence(orderId, orderCode) {
+      currentOrderId = orderId;
+      document.getElementById("occTitle").textContent = `Baixa / Ocorrência — ${orderCode}`;
+      document.getElementById("occReason").value = "Retorno";
+      document.getElementById("occAction").value = "Retornado à loja";
+      document.getElementById("occNote").value = "";
+      document.getElementById("occReleaseCourier").checked = true;
+      document.getElementById("occurrenceModal").classList.add("open");
+    }
+
+    function closeOccurrence() {
+      currentOrderId = null;
+      document.getElementById("occurrenceModal").classList.remove("open");
+    }
+
+    document.getElementById("closeOccBtn").addEventListener("click", closeOccurrence);
+    document.getElementById("cancelOccBtn").addEventListener("click", closeOccurrence);
+
+    document.getElementById("occurrenceForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!currentOrderId) return;
+      const reason = document.getElementById("occReason").value;
+      const action = document.getElementById("occAction").value;
+      const note = document.getElementById("occNote").value.trim();
+      const release = document.getElementById("occReleaseCourier").checked;
+
+      await fetch(`/api/orders/${currentOrderId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          status: action === "Pedido cancelado" ? "Cancelado" : "Retorno / Ocorrência",
+          occurrence_reason: reason,
+          occurrence_action: action,
+          occurrence_note: note,
+          release_courier: release,
+        }),
+      });
+      closeOccurrence();
+      loadStoreData();
+    });
+
+    async function fetchChatMessages(orderId) {
+      const box = document.getElementById("chatMessages");
+      const res = await fetch(`/api/orders/${orderId}/messages`);
+      if (!res.ok) return;
+      const msgs = await res.json();
+      if (!msgs.length) {
+        box.innerHTML = '<div class="muted">Nenhuma mensagem neste pedido ainda.</div>';
+        return;
+      }
+      box.innerHTML = msgs
+        .map(
+          (m) => `
+            <div class="chat-msg">
+              <small>${escapeHtml(m.sender_name || m.sender_role || "Usuário")} • ${escapeHtml(m.created_at || "")}</small>
+              <div>${escapeHtml(m.message || "")}</div>
+            </div>
+          `
+        )
+        .join("");
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function openChat(orderId, orderCode) {
+      currentOrderId = orderId;
+      document.getElementById("chatTitle").textContent = `Chat Loja ↔ Entregador — ${orderCode}`;
+      document.getElementById("chatInput").value = "";
+      document.getElementById("chatModal").classList.add("open");
+      fetchChatMessages(orderId);
+      clearInterval(chatPollTimer);
+      chatPollTimer = setInterval(() => {
+        if (currentOrderId) fetchChatMessages(currentOrderId);
+      }, 4000);
+    }
+
+    function closeChat() {
+      clearInterval(chatPollTimer);
+      currentOrderId = null;
+      document.getElementById("chatModal").classList.remove("open");
+    }
+
+    document.getElementById("closeChatBtn").addEventListener("click", closeChat);
+
+    document.getElementById("chatForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!currentOrderId) return;
+      const input = document.getElementById("chatInput");
+      const text = input.value.trim();
+      if (!text) return;
+      const res = await fetch(`/api/orders/${currentOrderId}/messages`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: text, sender_name: "Loja" }),
+      });
+      if (res.ok) {
+        input.value = "";
+        await fetchChatMessages(currentOrderId);
+        loadStoreData();
+      }
+    });
 
     async function toggleProduct(id, nextActive) {
       await fetch(`/api/products/${id}`, {
