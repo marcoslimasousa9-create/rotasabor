@@ -78,13 +78,13 @@
         <h1>RotaSabor — Central Administrativa</h1>
         <p>Visão geral da operação, lojas, entregadores e pedidos em tempo real.</p>
       </div>
-      <div class="nav-actions">
+      <div class="actions">
         <button id="refreshBtn" class="btn btn-primary" type="button">Atualizar</button>
         <button id="logoutBtn" class="btn btn-danger" type="button">Sair</button>
       </div>
     </header>
 
-    <section class="kpi-grid">
+    <section class="kpis">
       <div class="kpi">
         <span>Total de pedidos</span>
         <strong id="kpiTotalOrders">0</strong>
@@ -105,26 +105,217 @@
 
     <div class="grid-2">
       <section class="panel">
-        <h2>Estabelecimentos cadastrados</h2>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+          <h2 style="margin:0;">Estabelecimentos cadastrados</h2>
+          <input id="centralStoreFilter" type="search" placeholder="Filtrar loja..." style="width:190px;padding:7px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:12.5px;" />
+        </div>
         <div id="storesBox" class="empty">Carregando...</div>
+        <div id="storesPager" style="margin-top:10px;"></div>
       </section>
 
       <section class="panel">
-        <h2>Entregadores e status operacional</h2>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+          <h2 style="margin:0;">Entregadores e status operacional</h2>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <input id="centralCourierFilter" type="search" placeholder="Buscar entregador..." style="width:170px;padding:7px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:12.5px;" />
+            <select id="centralCourierStatus" style="padding:7px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:12.5px;">
+              <option value="ALL">Todos</option>
+              <option value="ONLINE">Online</option>
+              <option value="OFFLINE">Offline</option>
+            </select>
+          </div>
+        </div>
         <div id="couriersBox" class="empty">Carregando...</div>
+        <div id="couriersPager" style="margin-top:10px;"></div>
       </section>
     </div>
 
     <section class="panel">
-      <h2>Pedidos recentes na operação</h2>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+        <h2 style="margin:0;">Pedidos recentes na operação</h2>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <input id="centralOrderFilter" type="search" placeholder="Buscar código, cliente, loja..." style="width:230px;padding:7px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:12.5px;" />
+          <select id="centralOrderStatus" style="padding:7px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:12.5px;">
+            <option value="ALL">Todos os status</option>
+            <option value="ACTIVE">Ativos (não entregues)</option>
+            <option value="Entregue">Entregue</option>
+          </select>
+        </div>
+      </div>
       <div id="ordersBox" class="empty">Carregando...</div>
+      <div id="ordersPager" style="margin-top:10px;"></div>
     </section>
   </div>
 
   <script>
+    const PAGE_SIZE = 20;
+    let centralState = {
+      stores: [],
+      couriers: [],
+      orders: [],
+      storeLimit: PAGE_SIZE,
+      courierLimit: PAGE_SIZE,
+      orderLimit: PAGE_SIZE,
+    };
+
     function fmtBRL(v) {
       return Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
     }
+
+    function renderPager(containerEl, totalFiltered, currentLimit, onMore, onReset) {
+      if (!containerEl) return;
+      if (totalFiltered <= PAGE_SIZE && currentLimit <= PAGE_SIZE) {
+        containerEl.innerHTML = "";
+        return;
+      }
+      const shown = Math.min(totalFiltered, currentLimit);
+      const remaining = Math.max(0, totalFiltered - shown);
+      const moreBtn = remaining > 0
+        ? `<button type="button" class="btn" data-action="more" style="padding:6px 11px;font-size:12px;">Mostrar mais (${remaining} restantes)</button>`
+        : "";
+      const resetBtn = currentLimit > PAGE_SIZE
+        ? `<button type="button" class="btn" data-action="reset" style="padding:6px 11px;font-size:12px;">Mostrar apenas ${PAGE_SIZE}</button>`
+        : "";
+      containerEl.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;"><span class="meta">Exibindo ${shown} de ${totalFiltered}</span><div style="display:flex;gap:6px;">${moreBtn}${resetBtn}</div></div>`;
+      containerEl.querySelector('[data-action="more"]')?.addEventListener("click", onMore);
+      containerEl.querySelector('[data-action="reset"]')?.addEventListener("click", onReset);
+    }
+
+    function renderCentralLists() {
+      const storeQuery = (document.getElementById("centralStoreFilter")?.value || "").trim().toLowerCase();
+      const courierQuery = (document.getElementById("centralCourierFilter")?.value || "").trim().toLowerCase();
+      const courierStatus = (document.getElementById("centralCourierStatus")?.value || "ALL").toUpperCase();
+      const orderQuery = (document.getElementById("centralOrderFilter")?.value || "").trim().toLowerCase();
+      const orderStatus = document.getElementById("centralOrderStatus")?.value || "ALL";
+
+      const storesBox = document.getElementById("storesBox");
+      const storesPager = document.getElementById("storesPager");
+      const filteredStores = centralState.stores.filter((s) => {
+        if (!storeQuery) return true;
+        const hay = `${s.store_name || ""} ${s.category || ""}`.toLowerCase();
+        return hay.includes(storeQuery);
+      });
+
+      if (!filteredStores.length) {
+        storesBox.innerHTML = '<div class="empty">Nenhum estabelecimento encontrado.</div>';
+        if (storesPager) storesPager.innerHTML = "";
+      } else {
+        const visibleStores = filteredStores.slice(0, centralState.storeLimit);
+        storesBox.innerHTML = visibleStores
+          .map(
+            (s) => `
+              <div class="row-item">
+                <div>
+                  <strong>${s.store_name}</strong>
+                  <div class="meta">${s.category || "Lanches"} • Tempo: ${s.estimated_time || "20-30 min"} • Taxa: ${fmtBRL(s.default_delivery_fee)}</div>
+                </div>
+                <span class="badge">${s.is_active ? "Ativo" : "Inativo"}</span>
+              </div>
+            `
+          )
+          .join("");
+        renderPager(
+          storesPager,
+          filteredStores.length,
+          centralState.storeLimit,
+          () => { centralState.storeLimit += PAGE_SIZE; renderCentralLists(); },
+          () => { centralState.storeLimit = PAGE_SIZE; renderCentralLists(); }
+        );
+      }
+
+      const couriersBox = document.getElementById("couriersBox");
+      const couriersPager = document.getElementById("couriersPager");
+      const filteredCouriers = centralState.couriers.filter((c) => {
+        const st = String(c.online_status || "OFFLINE").toUpperCase();
+        if (courierStatus !== "ALL" && st !== courierStatus) return false;
+        if (!courierQuery) return true;
+        const hay = `${c.name || ""} ${c.phone || ""} ${c.vehicle_type || ""}`.toLowerCase();
+        return hay.includes(courierQuery);
+      });
+
+      if (!filteredCouriers.length) {
+        couriersBox.innerHTML = '<div class="empty">Nenhum entregador encontrado.</div>';
+        if (couriersPager) couriersPager.innerHTML = "";
+      } else {
+        const visibleCouriers = filteredCouriers.slice(0, centralState.courierLimit);
+        couriersBox.innerHTML = visibleCouriers
+          .map((c) => {
+            const online = String(c.online_status || "").toUpperCase() === "ONLINE";
+            return `
+              <div class="row-item">
+                <div>
+                  <strong>${c.name}</strong>
+                  <div class="meta">${c.vehicle_type || "Moto"} • Celular: ${c.phone || "-"} • Pix: ${c.pix_key || "Não informado"}</div>
+                </div>
+                <span class="badge ${online ? "ok" : "warn"}">${online ? "Online" : "Offline"}</span>
+              </div>
+            `;
+          })
+          .join("");
+        renderPager(
+          couriersPager,
+          filteredCouriers.length,
+          centralState.courierLimit,
+          () => { centralState.courierLimit += PAGE_SIZE; renderCentralLists(); },
+          () => { centralState.courierLimit = PAGE_SIZE; renderCentralLists(); }
+        );
+      }
+
+      const ordersBox = document.getElementById("ordersBox");
+      const ordersPager = document.getElementById("ordersPager");
+      const filteredOrders = centralState.orders.filter((o) => {
+        if (orderStatus === "ACTIVE" && o.status === "Entregue") return false;
+        if (orderStatus !== "ALL" && orderStatus !== "ACTIVE" && o.status !== orderStatus) return false;
+        if (!orderQuery) return true;
+        const hay = `${o.order_code || ""} ${o.store_name || ""} ${o.client_name || ""} ${o.client_phone || ""} ${o.client_address || ""}`.toLowerCase();
+        return hay.includes(orderQuery);
+      });
+
+      if (!filteredOrders.length) {
+        ordersBox.innerHTML = '<div class="empty">Nenhum pedido encontrado com os filtros atuais.</div>';
+        if (ordersPager) ordersPager.innerHTML = "";
+      } else {
+        const visibleOrders = filteredOrders.slice(0, centralState.orderLimit);
+        ordersBox.innerHTML = visibleOrders
+          .map((o) => {
+            const total = Number(o.items_total || 0) + Number(o.delivery_fee || 0);
+            return `
+              <div class="row-item">
+                <div>
+                  <strong>${o.order_code} • ${o.store_name}</strong>
+                  <div class="meta">Cliente: ${o.client_name} (${o.client_phone}) • Endereço: ${o.client_address} • Total: ${fmtBRL(total)} • Pagamento: ${o.payment_method} (${o.payment_status})</div>
+                </div>
+                <span class="badge">${o.status}</span>
+              </div>
+            `;
+          })
+          .join("");
+        renderPager(
+          ordersPager,
+          filteredOrders.length,
+          centralState.orderLimit,
+          () => { centralState.orderLimit += PAGE_SIZE; renderCentralLists(); },
+          () => { centralState.orderLimit = PAGE_SIZE; renderCentralLists(); }
+        );
+      }
+    }
+
+    ["centralStoreFilter", "centralCourierFilter", "centralOrderFilter"].forEach((id) => {
+      document.getElementById(id)?.addEventListener("input", () => {
+        centralState.storeLimit = PAGE_SIZE;
+        centralState.courierLimit = PAGE_SIZE;
+        centralState.orderLimit = PAGE_SIZE;
+        renderCentralLists();
+      });
+    });
+
+    ["centralCourierStatus", "centralOrderStatus"].forEach((id) => {
+      document.getElementById(id)?.addEventListener("change", () => {
+        centralState.courierLimit = PAGE_SIZE;
+        centralState.orderLimit = PAGE_SIZE;
+        renderCentralLists();
+      });
+    });
 
     async function loadCentralData() {
       const [stRes, coRes, orRes] = await Promise.all([
@@ -148,64 +339,10 @@
       document.getElementById("kpiVolume").textContent = fmtBRL(totalVolume);
       document.getElementById("kpiCouriers").textContent = String(couriers.length);
 
-      const storesBox = document.getElementById("storesBox");
-      if (!stores.length) {
-        storesBox.innerHTML = '<div class="empty">Nenhum estabelecimento cadastrado.</div>';
-      } else {
-        storesBox.innerHTML = stores
-          .map(
-            (s) => `
-              <div class="list-item">
-                <div>
-                  <strong>${s.store_name}</strong>
-                  <div class="meta">${s.category || "Lanches"} • Tempo: ${s.estimated_time || "20-30 min"} • Taxa: ${fmtBRL(s.default_delivery_fee)}</div>
-                </div>
-                <span class="badge online">${s.is_open ? "Ativo" : "Fechado"}</span>
-              </div>
-            `
-          )
-          .join("");
-      }
-
-      const couriersBox = document.getElementById("couriersBox");
-      if (!couriers.length) {
-        couriersBox.innerHTML = '<div class="empty">Nenhum entregador cadastrado.</div>';
-      } else {
-        couriersBox.innerHTML = couriers
-          .map((c) => {
-            const online = c.status === "Online";
-            return `
-              <div class="list-item">
-                <div>
-                  <strong>${c.full_name || "Entregador"}</strong>
-                  <div class="meta">${c.vehicle || "Moto"} • Celular: ${c.phone || "—"} • Pix: ${c.payout_info || "Não informado"}</div>
-                </div>
-                <span class="badge ${online ? "online" : ""}">${c.status || "Offline"}</span>
-              </div>
-            `;
-          })
-          .join("");
-      }
-
-      const ordersBox = document.getElementById("ordersBox");
-      if (!orders.length) {
-        ordersBox.innerHTML = '<div class="empty">Nenhum pedido registrado até o momento.</div>';
-      } else {
-        ordersBox.innerHTML = orders
-          .map((o) => {
-            const total = Number(o.items_total || 0) + Number(o.delivery_fee || 0);
-            return `
-              <div class="list-item">
-                <div>
-                  <strong>${o.order_code} • ${o.store_name}</strong>
-                  <div class="meta">Cliente: ${o.client_name} (${o.client_phone}) • Endereço: ${o.client_address} • Total: ${fmtBRL(total)} • Pagamento: ${o.payment_method} (${o.payment_status})</div>
-                </div>
-                <span class="badge">${o.status}</span>
-              </div>
-            `;
-          })
-          .join("");
-      }
+      centralState.stores = Array.isArray(stores) ? stores : [];
+      centralState.couriers = Array.isArray(couriers) ? couriers : [];
+      centralState.orders = Array.isArray(orders) ? orders : [];
+      renderCentralLists();
     }
 
     document.getElementById("refreshBtn").addEventListener("click", loadCentralData);
