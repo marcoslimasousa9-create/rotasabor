@@ -371,6 +371,22 @@
       <div id="productsList"></div>
     </section>
 
+    <section id="view-store" class="hidden">
+      <div class="box-card" id="storeDetailHeader" style="margin-top:8px;">
+        <div class="row" style="gap:8px;align-items:center;">
+          <button class="btn btn-sm" type="button" id="backToHomeFromStoreBtn">← Voltar às lojas</button>
+          <span class="muted" id="storeDetailBadge">Cardápio da loja</span>
+        </div>
+        <h2 id="storeDetailName" style="margin:10px 0 4px;font-size:20px;"></h2>
+        <div class="muted" id="storeDetailMeta"></div>
+        <input class="search-input" id="storeMenuSearchInput" type="search" placeholder="Buscar dentro desta loja..." style="margin-top:10px;" />
+        <div class="cats" id="storeCatsBar" style="margin-top:8px;"></div>
+      </div>
+
+      <div class="section-title" id="storeMenuTitle">Todos os produtos da loja</div>
+      <div id="storeProductsList"></div>
+    </section>
+
     <section id="view-orders" class="hidden">
       <div class="section-title">Meus pedidos</div>
       <div id="ordersList"></div>
@@ -921,6 +937,163 @@
       document.querySelector('.nav-btn[data-view="orders"]').click();
     });
 
+    let storeMenuQuery = "";
+    let storeMenuCat = "";
+    let activeStorePageId = null;
+
+    function syncActiveSections(tabName) {
+      const homeEl = document.getElementById("view-home");
+      const storeEl = document.getElementById("view-store");
+      const ordersEl = document.getElementById("view-orders");
+      const accountEl = document.getElementById("view-account");
+
+      if (tabName === "home") {
+        const inStore = Boolean(activeStorePageId);
+        if (homeEl) homeEl.classList.toggle("hidden", inStore);
+        if (storeEl) storeEl.classList.toggle("hidden", !inStore);
+        if (ordersEl) ordersEl.classList.add("hidden");
+        if (accountEl) accountEl.classList.add("hidden");
+      } else {
+        activeStorePageId = null;
+        if (homeEl) homeEl.classList.toggle("hidden", tabName !== "home");
+        if (storeEl) storeEl.classList.add("hidden");
+        if (ordersEl) ordersEl.classList.toggle("hidden", tabName !== "orders");
+        if (accountEl) accountEl.classList.toggle("hidden", tabName !== "account");
+      }
+    }
+
+    window.openStorePage = function (storeId) {
+      activeStorePageId = Number(storeId);
+      selectedStoreId = Number(storeId);
+      storeMenuQuery = "";
+      storeMenuCat = "";
+      const searchEl = document.getElementById("storeMenuSearchInput");
+      if (searchEl) searchEl.value = "";
+          document.getElementById("backToHomeFromStoreBtn")?.addEventListener("click", () => {
+      window.closeStorePage();
+    });
+
+    document.getElementById("storeMenuSearchInput")?.addEventListener("input", (e) => {
+      storeMenuQuery = e.target.value || "";
+      renderStoreDetail();
+    });
+
+    document.querySelectorAll(".nav-btn").forEach((b) => b.classList.toggle("on", b.dataset.view === "home"));
+      syncActiveSections("home");
+      renderStoreDetail();
+      renderCartBar();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+
+    window.closeStorePage = function () {
+      activeStorePageId = null;
+      selectedStoreId = null;
+      syncActiveSections("home");
+      renderStores();
+      renderProducts();
+      renderCartBar();
+    };
+
+    function renderStoreDetail() {
+      const listEl = document.getElementById("storeProductsList");
+      const catsEl = document.getElementById("storeCatsBar");
+      const nameEl = document.getElementById("storeDetailName");
+      const metaEl = document.getElementById("storeDetailMeta");
+      const titleEl = document.getElementById("storeMenuTitle");
+      if (!listEl || !catsEl || !nameEl || !metaEl) return;
+
+      const st = stores.find((item) => Number(item.id) === Number(activeStorePageId));
+      if (!st) {
+        window.closeStorePage();
+        return;
+      }
+
+      nameEl.textContent = st.store_name || "Estabelecimento";
+      metaEl.textContent = `${st.category || "Estabelecimento"} • ${st.estimated_time || ""} • Entrega ${brl(st.default_delivery_fee)}`;
+
+      const storeProds = products.filter((p) => Number(p.establishment_id) === Number(st.id));
+      const dynamicCats = Array.from(
+        new Set(
+          storeProds
+            .map((p) => String(p.category || "").trim())
+            .filter(Boolean)
+        )
+      );
+
+      catsEl.innerHTML = "";
+      const allBtn = el("button", storeMenuCat === "" ? "cat-btn on" : "cat-btn", "Todos");
+      allBtn.type = "button";
+      allBtn.addEventListener("click", () => {
+        storeMenuCat = "";
+        renderStoreDetail();
+      });
+      catsEl.appendChild(allBtn);
+
+      dynamicCats.forEach((catName) => {
+        const cBtn = el("button", storeMenuCat === catName ? "cat-btn on" : "cat-btn", catName);
+        cBtn.type = "button";
+        cBtn.addEventListener("click", () => {
+          storeMenuCat = storeMenuCat === catName ? "" : catName;
+          renderStoreDetail();
+        });
+        catsEl.appendChild(cBtn);
+      });
+
+      const q = storeMenuQuery.trim().toLowerCase();
+      const filtered = storeProds.filter((p) => {
+        if (storeMenuCat && String(p.category || "").trim().toLowerCase() !== storeMenuCat.toLowerCase()) {
+          return false;
+        }
+        if (q) {
+          const hay = ((p.name || "") + " " + (p.description || "") + " " + (p.category || "")).toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      if (titleEl) {
+        titleEl.textContent = `Cardápio completo (${filtered.length} ${filtered.length === 1 ? "item" : "itens"})`;
+      }
+
+      listEl.innerHTML = "";
+      if (!filtered.length) {
+        listEl.appendChild(el("div", "muted", "Nenhum produto encontrado nesta loja com os filtros atuais."));
+        return;
+      }
+
+      filtered.forEach((p) => {
+        const card = el("div", "prod-card");
+        const img = el("img", "prod-img");
+        img.src = p.image_url || "/static/img/placeholder.png";
+        img.alt = p.name || "Produto";
+        img.onerror = () => { img.style.display = "none"; };
+        card.appendChild(img);
+
+        const body = el("div", "prod-body");
+        body.appendChild(el("div", "prod-title", p.name || "Item"));
+        if (p.description) body.appendChild(el("div", "muted", p.description));
+
+        const foot = el("div", "prod-foot");
+        const promo = hasPromo(p);
+        const priceWrap = el("div", "");
+        if (promo) {
+          const oldP = el("span", "price-old", brl(p.original_price));
+          priceWrap.appendChild(oldP);
+        }
+        priceWrap.appendChild(el("span", "price", brl(effectivePrice(p))));
+        foot.appendChild(priceWrap);
+
+        const addBtn = el("button", "btn btn-sm btn-yellow", "Personalizar");
+        addBtn.type = "button";
+        addBtn.addEventListener("click", () => openItemModal(p));
+        foot.appendChild(addBtn);
+
+        body.appendChild(foot);
+        card.appendChild(body);
+        listEl.appendChild(card);
+      });
+    }
+
     function renderStores() {
       const box = document.getElementById("storesList");
       box.innerHTML = "";
@@ -929,7 +1102,7 @@
         return;
       }
       stores.forEach((s) => {
-        const active = Number(selectedStoreId) === Number(s.id);
+        const active = Number(activeStorePageId || selectedStoreId) === Number(s.id);
         const card = el("div", "store-card");
         if (active) card.style.borderColor = "#16a34a";
 
@@ -941,13 +1114,9 @@
         const bottom = el("div", "row");
         bottom.style.marginTop = "8px";
         bottom.appendChild(el("span", "muted", (s.category || "") + " • " + (s.estimated_time || "")));
-        const btn = el("button", active ? "btn btn-sm btn-green" : "btn btn-sm", active ? "Filtrado" : "Ver itens");
-        btn.type = "button";
+        const btn = el("button", active ? "btn btn-sm btn-green" : "btn btn-sm", active ? "Ver loja" : "Abrir loja");
         btn.addEventListener("click", () => {
-          selectedStoreId = active ? null : s.id;
-          renderStores();
-          renderProducts();
-          renderCartBar();
+          window.openStorePage(s.id);
         });
         bottom.appendChild(btn);
         card.appendChild(bottom);
@@ -1152,9 +1321,7 @@
       btn.addEventListener("click", () => {
         const v = btn.dataset.view;
         document.querySelectorAll(".nav-btn").forEach((b) => b.classList.toggle("on", b === btn));
-        document.getElementById("view-home").classList.toggle("hidden", v !== "home");
-        document.getElementById("view-orders").classList.toggle("hidden", v !== "orders");
-        document.getElementById("view-account").classList.toggle("hidden", v !== "account");
+        syncActiveSections(v);
         if (v === "orders") loadOrders();
       });
     });
