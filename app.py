@@ -313,7 +313,11 @@ def login_required(allowed_roles=None):
             if allowed_roles and urole not in allowed_roles and urole != "admin":
                 if request.path.startswith("/api/"):
                     return jsonify({"error": "Acesso negado para este perfil."}), 403
-                return redirect(_role_home(urole))
+                if request.path.startswith("/motoboy") or request.path.startswith("/entregador") or allowed_roles == ["motoboy"]:
+                    return redirect("/motoboy/entrar")
+                if request.path.startswith("/loja") or allowed_roles == ["loja"]:
+                    return redirect("/loja/entrar")
+                return redirect("/central/entrar")
 
             return fn(*args, **kwargs)
 
@@ -482,6 +486,7 @@ def page_loja():
 
 
 @app.get("/motoboy")
+@app.get("/entregador")
 @login_required(["motoboy", "admin"])
 def page_motoboy():
     return render_template("app_motoboy.html")
