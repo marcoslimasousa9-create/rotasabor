@@ -529,8 +529,13 @@
     };
 
     window.acceptOrder = async function (orderId) {
-      const matchedOrder = (Array.isArray(window.__lastOrders) ? window.__lastOrders : []).find((item) => Number(item.id) === Number(orderId));
-      const destAddress = matchedOrder ? matchedOrder.client_address : "";
+      const findOrder = () =>
+        (Array.isArray(window.__lastOrders) ? window.__lastOrders : []).find(
+          (item) => String(item.id) === String(orderId)
+        );
+
+      const initialOrder = findOrder();
+      let destAddress = initialOrder ? String(initialOrder.client_address || "").trim() : "";
       let popupWin = null;
       if (destAddress) {
         try {
@@ -545,9 +550,17 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ courier_accepted: true }),
       });
+      const patchData = await res.json().catch(() => ({}));
       if (res.ok) {
         showToast("Corrida aceita! Abrindo GPS...");
         await loadOrders();
+        const updatedOrder = findOrder();
+        if (!destAddress && patchData && patchData.client_address) {
+          destAddress = String(patchData.client_address).trim();
+        }
+        if (!destAddress && updatedOrder && updatedOrder.client_address) {
+          destAddress = String(updatedOrder.client_address).trim();
+        }
         openNavToAddress(destAddress, popupWin);
       } else if (popupWin && !popupWin.closed) {
         try { popupWin.close(); } catch (_) {}
