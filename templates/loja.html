@@ -259,9 +259,6 @@ Porção extra | 4.00"></textarea>
     function fmtBRL(v) {
       return Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
     }
-   function fmtBRL(v) {
-      return Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-    }
 
     function escapeHtml(str) {
       return String(str || "")
@@ -270,12 +267,13 @@ Porção extra | 4.00"></textarea>
         .replace(/>/g, ">")
         .replace(/"/g, """);
     }
+```[cite: 10]
 
-    function parseAddonsTextarea(rawText) {
-```[cite: 5, 6, 7, 8, 9]
+### Próximos passos
 
-Cola aqui o conteúdo do teu `loja.html` se quiseres que eu o devolva completo e revisado.
-
+* Confirma que a linha `function parseAddonsTextarea(rawText) {` fica logo abaixo desse bloco, sem texto solto nem marcas `` ou ```` ``` ```` entre as funções[cite: 10].
+* Clica em **Commit changes...** no GitHub para gravar no `main`.
+* Espera o **Render** concluir o novo *deploy* e ficar **Live**, e depois recarrega `/loja` com `Ctrl + F5`.
     function parseAddonsTextarea(rawText) {
       const lines = String(rawText || "").split(/\r?\n/);
       const list = [];
