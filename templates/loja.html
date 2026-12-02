@@ -262,10 +262,10 @@ Porção extra | 4.00"></textarea>
 
     function escapeHtml(str) {
       return String(str || "")
-        .replace(/&/g, "&")
-        .replace(/</g, "<")
-        .replace(/>/g, ">")
-        .replace(/"/g, """);
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
     }
 
     function parseAddonsTextarea(rawText) {
