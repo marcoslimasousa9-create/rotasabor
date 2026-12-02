@@ -37,9 +37,14 @@ OCCURRENCE_REASONS = [
 
 
 def get_db():
-    conn = sqlite3.connect(DB_PATH, check_same_thread=False, timeout=15)
+    conn = sqlite3.connect(DB_PATH, check_same_thread=False, timeout=30)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
+    try:
+        conn.execute("PRAGMA journal_mode = WAL")
+        conn.execute("PRAGMA synchronous = NORMAL")
+    except Exception:
+        pass
     return conn
 
 
@@ -675,10 +680,33 @@ def api_update_establishment_me():
 @app.get("/api/products")
 def api_products():
     conn = get_db()
-    if session.get("role") in ("admin", "loja"):
-        rows = conn.execute("SELECT * FROM products ORDER BY id DESC").fetchall()
-        return jsonify([serialize_product(r) for r in rows])
-    rows = conn.execute("SELECT * FROM products WHERE is_active = 1 ORDER BY id DESC").fetchall()
+    raw_est = request.args.get("establishment_id")
+    raw_limit = request.args.get("limit")
+    limit_val = None
+    if raw_limit:
+        try:
+            limit_val = max(1, min(1000, int(raw_limit)))
+        except Exception:
+            limit_val = None
+
+    est_id = None
+    if raw_est not in (None, ""):
+        try:
+            est_id = int(raw_est)
+        except Exception:
+            est_id = None
+
+    clauses = []
+    params = []
+    if session.get("role") not in ("admin", "loja"):
+        clauses.append("is_active = 1")
+    if est_id is not None:
+        clauses.append("establishment_id = ?")
+        params.append(est_id)
+
+    where_sql = (" WHERE " + " AND ".join(clauses)) if clauses else ""
+    limit_sql = f" LIMIT {limit_val}" if limit_val else ""
+    rows = conn.execute(f"SELECT * FROM products{where_sql} ORDER BY id DESC{limit_sql}", params).fetchall()
     return jsonify([serialize_product(r) for r in rows])
 
 
@@ -1030,7 +1058,27 @@ def api_track_orders():
 @login_required(["motoboy", "loja", "admin"])
 def api_list_orders():
     conn = get_db()
-    rows = conn.execute("SELECT * FROM orders ORDER BY id DESC").fetchall()
+    status_filter = str(request.args.get("status") or "").strip()
+    raw_limit = request.args.get("limit")
+    limit_val = None
+    if raw_limit:
+        try:
+            limit_val = max(1, min(2000, int(raw_limit)))
+        except Exception:
+            limit_val = None
+
+    clauses = []
+    params = []
+    if status_filter and status_filter.upper() != "ALL":
+        if status_filter.upper() == "ACTIVE":
+            clauses.append("status != 'Entregue'")
+        else:
+            clauses.append("status = ?")
+            params.append(status_filter)
+
+    where_sql = (" WHERE " + " AND ".join(clauses)) if clauses else ""
+    limit_sql = f" LIMIT {limit_val}" if limit_val else ""
+    rows = conn.execute(f"SELECT * FROM orders{where_sql} ORDER BY id DESC{limit_sql}", params).fetchall()
     return jsonify([serialize_order(conn, r) for r in rows])
 
 
