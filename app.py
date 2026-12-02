@@ -1114,6 +1114,3 @@ init_db()
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)), debug=False)
-```[cite: 8]
-
-Salva este código exclusivamente em **`app.py`**, mantém o HTML da loja em **`templates/loja.html`** e o do cliente em **`templates/app_cliente.html`**, faz *commit* e *push* e acompanha o *deploy* no Render.
