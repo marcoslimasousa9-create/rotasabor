@@ -122,6 +122,23 @@
       </div>
     </section>
 
+    <section class="panel" style="margin-top:12px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+        <h2 style="margin:0;">Repasses disponíveis (Lojas e Entregadores)</h2>
+        <input id="payoutRefInput" type="text" placeholder="Ref. / comprovante (opcional)" style="width:220px;padding:7px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:12.5px;" />
+      </div>
+      <div class="grid-2">
+        <div>
+          <div class="muted" style="margin-bottom:6px;font-weight:700;">Lojas com saldo disponível</div>
+          <div id="storePayoutsBox" class="empty">Sem repasses pendentes.</div>
+        </div>
+        <div>
+          <div class="muted" style="margin-bottom:6px;font-weight:700;">Entregadores com saldo disponível</div>
+          <div id="courierPayoutsBox" class="empty">Sem repasses pendentes.</div>
+        </div>
+      </div>
+    </section>
+
     <div class="grid-2">
       <section class="panel">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
@@ -198,6 +215,66 @@
       containerEl.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;"><span class="meta">Exibindo ${shown} de ${totalFiltered}</span><div style="display:flex;gap:6px;">${moreBtn}${resetBtn}</div></div>`;
       containerEl.querySelector('[data-action="more"]')?.addEventListener("click", onMore);
       containerEl.querySelector('[data-action="reset"]')?.addEventListener("click", onReset);
+    }
+
+    async function settlePayout(targetType, targetId, labelName) {
+      const refVal = (document.getElementById("payoutRefInput")?.value || "").trim();
+      const res = await fetch("/api/financial/payouts/settle", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          target_type: targetType,
+          target_id: targetId,
+          payout_ref: refVal,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        alert(data.error || "Não foi possível registrar o repasse.");
+        return;
+      }
+      alert(`Repasse registrado para ${labelName} (${data.settled_entries || 0} lançamento(s) • Ref: ${data.payout_ref || ""}).`);
+      await loadCentralData();
+    }
+
+    function renderPayoutList(boxId, rows, targetType) {
+      const box = document.getElementById(boxId);
+      if (!box) return;
+      box.innerHTML = "";
+      if (!Array.isArray(rows) || !rows.length) {
+        box.className = "empty";
+        box.textContent = "Sem repasses disponíveis no momento.";
+        return;
+      }
+      box.className = "";
+      rows.forEach((r) => {
+        const card = document.createElement("div");
+        card.className = "item";
+        card.style.display = "flex";
+        card.style.justifyContent = "space-between";
+        card.style.alignItems = "center";
+        card.style.gap = "10px";
+        card.style.flexWrap = "wrap";
+
+        const left = document.createElement("div");
+        const title = document.createElement("strong");
+        title.textContent = r.name || `#${r.id}`;
+        const meta = document.createElement("div");
+        meta.className = "muted";
+        meta.textContent = `${r.orders_count || 0} pedido(s) • Disponível: ${fmtBRL(r.available_amount)}`;
+        left.appendChild(title);
+        left.appendChild(meta);
+
+        const btn = document.createElement("button");
+        btn.className = "btn btn-sm";
+        btn.type = "button";
+        btn.textContent = "Marcar repassado";
+        btn.addEventListener("click", () => settlePayout(targetType, r.id, r.name || `#${r.id}`));
+
+        card.appendChild(left);
+        card.appendChild(btn);
+        box.appendChild(card);
+      });
     }
 
     function renderCentralLists() {
@@ -366,6 +443,15 @@
           document.getElementById("finStoreAvailable").textContent = fmtBRL(fin.store_available_payout);
           document.getElementById("finCourierAvailable").textContent = fmtBRL(fin.courier_available_payout);
           document.getElementById("finPendingRelease").textContent = fmtBRL(fin.pending_release_total);
+        }
+      } catch (_) {}
+
+      try {
+        const payRes = await fetch("/api/financial/payouts");
+        if (payRes.ok) {
+          const payData = await payRes.json();
+          renderPayoutList("storePayoutsBox", payData.stores || [], "store");
+          renderPayoutList("courierPayoutsBox", payData.couriers || [], "courier");
         }
       } catch (_) {}
 
