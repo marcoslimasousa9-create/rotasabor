@@ -46,9 +46,10 @@
     .btn-secondary { width: 100%; padding: 11px 14px; border-radius: 10px; border: 1px solid var(--border); background: var(--card-elev); color: var(--text-main); font-size: 13.5px; font-weight: 600; cursor: pointer; }
     .order-card { background: var(--card-elev); border: 1px solid var(--border); border-radius: 14px; padding: 12px; margin-top: 12px; }
     .order-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
-    .order-actions { display: flex; gap: 8px; margin-top: 10px; }
-    .btn-accept { flex: 1; padding: 10px; border: none; border-radius: 10px; background: var(--green); color: #fff; font-weight: 700; cursor: pointer; }
+    .order-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .btn-accept { flex: 1; min-width: 140px; padding: 10px; border: none; border-radius: 10px; background: var(--green); color: #fff; font-weight: 700; cursor: pointer; }
     .btn-decline { padding: 10px 14px; border: 1px solid var(--border); border-radius: 10px; background: #111827; color: #f87171; font-weight: 600; cursor: pointer; }
+    .btn-chat { padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: rgba(0, 150, 255, 0.18); color: #7dd3fc; font-weight: 700; cursor: pointer; }
     .drawer-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.65); z-index: 40; display: none; }
     .drawer-backdrop.open { display: block; }
     .drawer { position: fixed; top: 0; left: 0; bottom: 0; width: 82%; max-width: 330px; background: var(--bg-dark); border-right: 1px solid var(--border); z-index: 50; transform: translateX(-100%); transition: transform 0.22s ease; display: flex; flex-direction: column; overflow-y: auto; }
@@ -70,6 +71,9 @@
     .field { margin-bottom: 12px; }
     .field label { display: block; font-size: 12.5px; color: var(--text-muted); margin-bottom: 5px; }
     .field input { width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border); background: #0f141c; color: #f9fafb; font-size: 14px; }
+    .chat-box { background: #0f141c; border: 1px solid var(--border); border-radius: 10px; padding: 10px; max-height: 240px; overflow-y: auto; margin-bottom: 12px; display: flex; flex-direction: column; gap: 8px; }
+    .chat-msg { background: var(--card-elev); border: 1px solid var(--border); border-radius: 9px; padding: 8px 10px; font-size: 13px; }
+    .chat-msg small { display: block; color: var(--text-muted); font-size: 11px; margin-bottom: 3px; }
     .toast { position: fixed; top: 66px; left: 50%; transform: translateX(-50%); z-index: 80; background: #111827; border: 1px solid #374151; color: #f9fafb; padding: 9px 16px; border-radius: 999px; font-size: 13px; display: none; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5); }
     .toast.show { display: block; }
   </style>
@@ -167,6 +171,8 @@
     let courierData = null;
     let isOnline = false;
     let ordersList = [];
+    let chatOrderId = null;
+    let chatPollTimer = null;
 
     const toastEl = document.getElementById("toast");
     const statusPill = document.getElementById("statusPill");
@@ -187,6 +193,14 @@
 
     function fmtBRL(val) {
       return Number(val || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&")
+        .replace(/</g, "<")
+        .replace(/>/g, ">")
+        .replace(/"/g, """);
     }
 
     function initMap() {
@@ -219,8 +233,18 @@
 
     function openDrawer() { drawer.classList.add("open"); drawerBackdrop.classList.add("open"); }
     function closeDrawer() { drawer.classList.remove("open"); drawerBackdrop.classList.remove("open"); }
-    function openModal(title, html) { modalTitle.textContent = title; modalBody.innerHTML = html; modalBackdrop.classList.add("open"); }
-    function closeModal() { modalBackdrop.classList.remove("open"); }
+    function openModal(title, html) {
+      clearInterval(chatPollTimer);
+      chatOrderId = null;
+      modalTitle.textContent = title;
+      modalBody.innerHTML = html;
+      modalBackdrop.classList.add("open");
+    }
+    function closeModal() {
+      clearInterval(chatPollTimer);
+      chatOrderId = null;
+      modalBackdrop.classList.remove("open");
+    }
 
     function updateStatusUI() {
       statusPill.classList.toggle("online", isOnline);
@@ -298,7 +322,7 @@
       const box = document.getElementById("activeOrdersBox");
       if (!ordersList.length) { box.innerHTML = ""; return; }
       box.innerHTML = ordersList
-        .filter((o) => o.status !== "Entregue")
+        .filter((o) => o.status !== "Entregue" && o.status !== "Cancelado")
         .map((o) => {
           const isOffer = !o.courier_id && o.status === "Aguardando entregador";
           const isAccepted = o.status === "Aceito pelo entregador";
@@ -309,23 +333,44 @@
               <div class="order-actions">
                 <button class="btn-accept" onclick="acceptOrder(${o.id})">Aceitar corrida (${fmtBRL(o.courier_net_earning || o.delivery_fee)})</button>
                 <button class="btn-decline" onclick="declineOrder(${o.id})">Recusar</button>
+                <button class="btn-chat" onclick="openCourierChat(${o.id}, '${escapeHtml(o.order_code)}')">Chat (${Number(o.messages_count || 0)})</button>
               </div>
             `;
           } else if (isAccepted) {
-            actionsHtml = `<div class="order-actions"><button class="btn-accept" onclick="startRoute(${o.id})">Iniciar rota de entrega</button></div>`;
+            actionsHtml = `
+              <div class="order-actions">
+                <button class="btn-accept" onclick="startRoute(${o.id})">Iniciar rota de entrega</button>
+                <button class="btn-chat" onclick="openCourierChat(${o.id}, '${escapeHtml(o.order_code)}')">Chat (${Number(o.messages_count || 0)})</button>
+              </div>
+            `;
           } else if (isInRoute) {
-            actionsHtml = `<div class="order-actions"><button class="btn-accept" onclick="openCompleteModal(${o.id})">Concluir entrega (código 4 dígitos)</button></div>`;
+            actionsHtml = `
+              <div class="order-actions">
+                <button class="btn-accept" onclick="openCompleteModal(${o.id})">Concluir entrega (código 4 dígitos)</button>
+                <button class="btn-chat" onclick="openCourierChat(${o.id}, '${escapeHtml(o.order_code)}')">Chat (${Number(o.messages_count || 0)})</button>
+              </div>
+            `;
+          } else {
+            actionsHtml = `
+              <div class="order-actions">
+                <button class="btn-chat" onclick="openCourierChat(${o.id}, '${escapeHtml(o.order_code)}')">Chat com a loja (${Number(o.messages_count || 0)})</button>
+              </div>
+            `;
           }
+          const occLine = o.occurrence_reason
+            ? `<div style="color:#fcd34d;margin-top:4px;"><strong>Ocorrência:</strong> ${escapeHtml(o.occurrence_reason)}${o.occurrence_note ? " — " + escapeHtml(o.occurrence_note) : ""}</div>`
+            : "";
           return `
             <div class="order-card">
               <div class="order-head">
-                <strong>Pedido ${o.order_code} • ${o.store_name}</strong>
-                <span class="badge">${o.status}</span>
+                <strong>Pedido ${escapeHtml(o.order_code)} • ${escapeHtml(o.store_name)}</strong>
+                <span class="badge">${escapeHtml(o.status)}</span>
               </div>
               <div style="font-size:12.5px;color:#d1d5db;">
-                <div><strong>Cliente:</strong> ${o.client_name} (${o.client_phone})</div>
-                <div><strong>Endereço:</strong> ${o.client_address}</div>
-                <div><strong>Ganho líquido:</strong> ${fmtBRL(o.courier_net_earning || o.delivery_fee)} • <strong>Pagamento:</strong> ${o.payment_method} (${o.payment_status})</div>
+                <div><strong>Cliente:</strong> ${escapeHtml(o.client_name)} (${escapeHtml(o.client_phone)})</div>
+                <div><strong>Endereço:</strong> ${escapeHtml(o.client_address)}</div>
+                <div><strong>Ganho líquido:</strong> ${fmtBRL(o.courier_net_earning || o.delivery_fee)} • <strong>Pagamento:</strong> ${escapeHtml(o.payment_method)} (${escapeHtml(o.payment_status)})</div>
+                ${occLine}
               </div>
               ${actionsHtml}
             </div>
@@ -333,6 +378,67 @@
         })
         .join("");
     }
+
+    async function refreshCourierChat(orderId) {
+      const box = document.getElementById("courierChatBox");
+      if (!box) return;
+      const res = await fetch(`/api/orders/${orderId}/messages`);
+      if (!res.ok) return;
+      const msgs = await res.json();
+      if (!msgs.length) {
+        box.innerHTML = '<div style="font-size:12.5px;color:#9ca3af;">Nenhuma mensagem ainda. Fale com a loja se precisar.</div>';
+        return;
+      }
+      box.innerHTML = msgs
+        .map(
+          (m) => `
+            <div class="chat-msg">
+              <small>${escapeHtml(m.sender_name || m.sender_role || "Usuário")} • ${escapeHtml(m.created_at || "")}</small>
+              <div>${escapeHtml(m.message || "")}</div>
+            </div>
+          `
+        )
+        .join("");
+      box.scrollTop = box.scrollHeight;
+    }
+
+    window.openCourierChat = function (orderId, orderCode) {
+      openModal(
+        `Chat com a loja — ${orderCode}`,
+        `
+          <div class="chat-box" id="courierChatBox">
+            <div style="font-size:12.5px;color:#9ca3af;">Carregando mensagens...</div>
+          </div>
+          <form id="courierChatForm" style="display:flex;gap:8px;">
+            <input id="courierChatInput" type="text" placeholder="Mensagem para a loja..." required style="flex:1;padding:10px 12px;border-radius:8px;border:1px solid var(--border);background:#0f141c;color:#f9fafb;font-size:14px;" />
+            <button class="btn-accept" style="flex:0 0 auto;padding:10px 14px;" type="submit">Enviar</button>
+          </form>
+        `
+      );
+      chatOrderId = orderId;
+      refreshCourierChat(orderId);
+      chatPollTimer = setInterval(() => {
+        if (chatOrderId) refreshCourierChat(chatOrderId);
+      }, 4000);
+
+      document.getElementById("courierChatForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const input = document.getElementById("courierChatInput");
+        const text = input.value.trim();
+        if (!text) return;
+        const senderName = (courierData && courierData.full_name) || "Entregador";
+        const res = await fetch(`/api/orders/${orderId}/messages`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message: text, sender_name: senderName }),
+        });
+        if (res.ok) {
+          input.value = "";
+          await refreshCourierChat(orderId);
+          loadOrders();
+        }
+      });
+    };
 
     async function loadOrders() {
       const res = await fetch("/api/orders");
