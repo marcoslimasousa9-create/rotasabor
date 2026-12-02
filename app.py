@@ -865,7 +865,7 @@ def api_create_order():
             qty = max(1, int(raw_item.get("qty") or 1))
         except Exception:
             qty = 1
-        prod = conn.execute("SELECT * FROM products WHERE id = ?", (pid,)).fetchone()
+        prod = conn.execute("SELECT * FROM products WHERE id = ? AND is_active = 1", (pid,)).fetchone()
         if not prod:
             return jsonify({"error": "Um dos itens selecionados não existe mais."}), 400
         if store_id is None:
