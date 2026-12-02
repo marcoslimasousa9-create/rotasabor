@@ -511,9 +511,12 @@
   <!-- Modal pagamento Pix -->
   <div class="modal" id="pixModal">
     <div class="sheet">
-      <div class="row">
+      <div class="row" style="gap:8px;align-items:center;">
         <h2 style="margin:0;">Aguardando pagamento</h2>
-        <button class="btn btn-sm" type="button" id="closePixBtn">Ver pedidos</button>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <button class="btn btn-sm" type="button" id="closePixBtn">Ver pedidos</button>
+          <button class="btn btn-sm" type="button" id="dismissPixModalBtn" aria-label="Fechar" title="Fechar" style="padding:6px 10px;">Fechar ×</button>
+        </div>
       </div>
       <div class="muted" style="margin-top:6px;">Conclua o pagamento no aplicativo do seu banco para agilizar o preparo.</div>
       <div class="box-card" style="margin-top:12px;">
@@ -896,6 +899,11 @@
       pixCountdown = setInterval(paintTimer, 1000);
       document.getElementById("pixModal").classList.add("open");
     }
+
+        document.getElementById("dismissPixModalBtn")?.addEventListener("click", () => {
+      const m = document.getElementById("pixModal");
+      if (m) m.classList.remove("open");
+    });
 
     document.getElementById("copyPixBtn").addEventListener("click", async () => {
       const txt = document.getElementById("pixCodeBox").textContent || "";
