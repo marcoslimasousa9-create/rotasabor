@@ -327,11 +327,26 @@
       }
     });
 
+    function isDeliveredOrder(o) {
+      return String((o && o.status) || "").trim().toLowerCase() === "entregue";
+    }
+
+    function getOrderCourierEarning(o) {
+      if (!o) return 0;
+      const net = Number(o.courier_net_earning);
+      if (Number.isFinite(net) && net > 0) return net;
+      const fee = Number(o.delivery_fee);
+      return Number.isFinite(fee) ? fee : 0;
+    }
+
     function renderKPIs() {
-      const completed = ordersList.filter((o) => o.status === "Entregue");
-      const earnings = completed.reduce((acc, o) => acc + Number(o.courier_net_earning || o.delivery_fee || 0), 0);
-      document.getElementById("kpiEarnings").textContent = fmtBRL(earnings);
-      document.getElementById("kpiDeliveries").textContent = String(completed.length);
+      const list = Array.isArray(ordersList) ? ordersList : [];
+      const completed = list.filter(isDeliveredOrder);
+      const earnings = completed.reduce((acc, o) => acc + getOrderCourierEarning(o), 0);
+      const earnEl = document.getElementById("kpiEarnings");
+      const delivEl = document.getElementById("kpiDeliveries");
+      if (earnEl) earnEl.textContent = fmtBRL(earnings);
+      if (delivEl) delivEl.textContent = String(completed.length);
     }
 
     let routeMarkersLayer = null;
@@ -656,7 +671,7 @@
         `);
       });
 
-      const completedOrders = ordersList.filter((o) => o.status === "Entregue");
+      const completedOrders = ordersList.filter(isDeliveredOrder);
       if (completedOrders.length) {
         const histCards = completedOrders
           .slice(0, 20)
@@ -922,6 +937,7 @@
       } else {
         stopRinger();
       }
+      renderKPIs();
       renderOrders();
       if (typeof window.bindCallSliders === "function") {
         window.bindCallSliders();
@@ -1024,7 +1040,7 @@
         profile: ["Perfil do entregador", `<div class="info-row"><strong>Nome:</strong> ${c.full_name || "Entregador"}</div><div class="info-row"><strong>Veículo:</strong> ${c.vehicle || "Moto"}</div><div class="info-row"><strong>Status:</strong> ${isOnline ? "Online" : "Offline"}</div>`],
         schedule: ["Agendamentos", `<div class="info-row">Modo livre: fique online quando desejar.</div>`],
         performance: ["Desempenho e Histórico", (() => {
-          const doneList = ordersList.filter((o) => o.status === "Entregue");
+          const doneList = ordersList.filter(isDeliveredOrder);
           const rowsHtml = doneList.length
             ? doneList.map((o) => `<div class="info-row"><strong>${escapeHtml(o.order_code || "#" + o.id)}</strong> • ${escapeHtml(o.store_name || "Loja")} • <strong>${fmtBRL(o.courier_net_earning || o.delivery_fee || 0)}</strong></div>`).join("")
             : `<div class="info-row">Nenhuma entrega concluída ainda.</div>`;
