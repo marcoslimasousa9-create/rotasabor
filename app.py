@@ -1033,6 +1033,11 @@ def api_create_order():
         "cartão de débito": "Cartão de Débito",
     }
     payment_method = pm_map.get(raw_pm.lower(), raw_pm or "Pix")
+    if payment_method == "Cartão Online (Mercado Pago)":
+        mp_res = create_mp_card_preference(order_code, total, data)
+        resp["card_payment"] = mp_res
+        if mp_res.get("checkout_url"):
+            resp["checkout_url"] = mp_res["checkout_url"]
     items = data.get("items") or []
 
     if not client_name or not client_phone or not client_address:
@@ -1195,6 +1200,58 @@ def resolve_real_pix_key(order_data=None):
         if val and "SUA_CHAVE_PIX_AQUI" not in val.upper():
             return val
     return ""
+
+def create_mp_card_preference(order_code, total_amount, customer_data=None):
+    token = (os.environ.get("MP_ACCESS_TOKEN") or "").strip()
+    if not token:
+        return {"error": "MP_ACCESS_TOKEN não configurado no ambiente."}
+    try:
+        import urllib.request
+        import json as _json
+    except Exception as exc:
+        return {"error": f"Falha ao importar cliente HTTP: {exc}"}
+
+    customer = customer_data if isinstance(customer_data, dict) else {}
+    payload = {
+        "items": [
+            {
+                "title": f"Pedido RotaSabor #{order_code}",
+                "quantity": 1,
+                "unit_price": round(float(total_amount), 2),
+                "currency_id": "BRL",
+            }
+        ],
+        "external_reference": str(order_code),
+        "payer": {
+            "name": str(customer.get("name") or customer.get("customer_name") or "Cliente RotaSabor"),
+        },
+        "payment_methods": {
+            "excluded_payment_types": [{"id": "ticket"}],
+        },
+    }
+
+    req = urllib.request.Request(
+        "https://api.mercadopago.com/checkout/preferences",
+        data=_json.dumps(payload).encode("utf-8"),
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Content-Type": "application/json",
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            body = _json.loads(resp.read().decode("utf-8"))
+        url = body.get("init_point") or body.get("sandbox_init_point") or ""
+        if not url:
+            return {"error": "Mercado Pago não retornou URL de checkout."}
+        return {
+            "preference_id": body.get("id", ""),
+            "checkout_url": url,
+            "init_point": body.get("init_point", ""),
+        }
+    except Exception as exc:
+        return {"error": f"Erro ao criar cobrança no Mercado Pago: {exc}"}
 
 def build_static_pix_brcode(pix_key, amount, merchant_name="ROTASABOR", merchant_city="CATANDUVA", txid="***"):
     key = str(pix_key or "").strip()
