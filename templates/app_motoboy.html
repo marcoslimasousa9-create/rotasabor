@@ -518,10 +518,10 @@
               <div><strong>Pedido:</strong> ${escapeHtml(o.order_code)} • ${countOrderItems(o)} item(ns)</div>
             </div>
             <div class="order-actions" style="flex-direction:column;gap:8px;">
-              <div data-swipe-order-id="${o.id}" style="position:relative;display:flex;align-items:center;justify-content:space-between;padding:6px 10px;border-radius:999px;background:rgba(15,23,42,0.85);border:1px solid rgba(148,163,184,0.35);user-select:none;touch-action:none;min-height:60px;width:100%;overflow:hidden;padding:8px 12px;">
-                <button type="button" onclick="event.stopPropagation(); if (typeof stopRinger==='function') stopRinger(); window.declineOrder(${o.id});" style="position:relative;z-index:2;background:transparent;border:none;color:#f87171;font-weight:700;font-size:14px;cursor:pointer;padding:10px 12px;min-height:44px;display:inline-flex;align-items:center;white-space:nowrap;">← Rejeitar</button>
+              <div data-swipe-order-id="${o.id}" style="position:relative;display:flex;align-items:center;justify-content:space-between;padding:6px 10px;border-radius:999px;background:rgba(15,23,42,0.85);border:1px solid rgba(148,163,184,0.35);user-select:none;touch-action:none;min-height:68px;width:100%;overflow:hidden;padding:10px 14px;gap:8px;">
+                <button type="button" onclick="event.stopPropagation(); if (typeof stopRinger==='function') stopRinger(); window.declineOrder(${o.id});" style="position:relative;z-index:2;background:transparent;border:none;color:#f87171;font-weight:700;font-size:15px;font-weight:800;cursor:pointer;padding:12px 16px;min-height:48px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;">← Rejeitar</button>
                 <span data-swipe-knob style="position:relative;z-index:3;width:40px;height:40px;flex:0 0 40px;border-radius:50%;background:#ffffff;color:#0f172a;display:inline-flex;align-items:center;justify-content:center;font-weight:800;box-shadow:0 2px 6px rgba(0,0,0,0.4);cursor:grab;touch-action:none;">↔</span>
-                <button type="button" onclick="event.stopPropagation(); if (typeof stopRinger==='function') stopRinger(); window.acceptOrder(${o.id});" style="position:relative;z-index:2;background:transparent;border:none;color:#4ade80;font-weight:700;font-size:14px;cursor:pointer;padding:10px 12px;min-height:44px;display:inline-flex;align-items:center;white-space:nowrap;">Aceitar →</button>
+                <button type="button" onclick="event.stopPropagation(); if (typeof stopRinger==='function') stopRinger(); window.acceptOrder(${o.id});" style="position:relative;z-index:2;background:transparent;border:none;color:#4ade80;font-weight:700;font-size:15px;font-weight:800;cursor:pointer;padding:12px 16px;min-height:48px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;">Aceitar →</button>
               </div>
             </div>
           </div>
@@ -790,14 +790,14 @@
         const osc1 = audioCtx.createOscillator();
         const osc2 = audioCtx.createOscillator();
         const gain = audioCtx.createGain();
-        osc1.type = "sine";
-        osc2.type = "triangle";
+        osc1.type = "sawtooth";
+        osc2.type = "square";
         osc1.frequency.setValueAtTime(880, now);
         osc1.frequency.setValueAtTime(1174.66, now + 0.14);
         osc2.frequency.setValueAtTime(659.25, now);
         osc2.frequency.setValueAtTime(880, now + 0.14);
         gain.gain.setValueAtTime(0.001, now);
-        gain.gain.exponentialRampToValueAtTime(0.16, now + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.85, now + 0.02);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
         osc1.connect(gain);
         osc2.connect(gain);
@@ -943,16 +943,26 @@
     async function loadOrders() {
       const res = await fetch("/api/orders");
       if (!res.ok) return;
-      ordersList = await res.json();
-      window.__lastOrders = Array.isArray(ordersList) ? ordersList : [];
-      const hasIncomingCall = window.__lastOrders.some((o) => {
-        const st = String(o.status || "").toLowerCase();
+      const rawList = await res.json();
+      const declinedSet = window.declinedOrderIds || new Set();
+      const filteredList = Array.isArray(rawList)
+        ? rawList.filter((o) => !declinedSet.has(Number(o && o.id)))
+        : [];
+      ordersList = filteredList;
+      window.ordersList = filteredList;
+      window.__lastOrders = filteredList;
+      const hasIncomingCall = filteredList.some((o) => {
+        const st = String((o && o.status) || "").toLowerCase();
         return st === "chamando" || st === "aguardando entregador" || st === "aguardando_entregador";
       });
       if (hasIncomingCall) {
-        startRinger();
+        if (typeof startRinger === "function") startRinger();
       } else {
-        stopRinger();
+        if (typeof window.forceStopCallAudio === "function") {
+          window.forceStopCallAudio();
+        } else if (typeof stopRinger === "function") {
+          stopRinger();
+        }
       }
       renderKPIs();
       renderOrders();
