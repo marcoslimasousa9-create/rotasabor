@@ -105,6 +105,7 @@
       <span id="statusLabel">Offline</span>
     </div>
     <div class="top-right">
+      <button class="security-pill" id="voiceToggleBtn" type="button" onclick="window.toggleVoiceNarration()">Voz ON</button>
       <button id="securityBtn" class="security-pill" type="button">🛡 Segurança</button>
     </div>
   </header>
@@ -652,6 +653,13 @@
         `);
       });
 
+      // 3b. Retornos pendentes (maquininha/troco)
+      Object.keys(window.__pendingReturns || {}).forEach((retId) => {
+        const info = window.__pendingReturns[retId];
+        if (!info || !ordersList.some((ord) => String(ord.id) === String(retId) && isDeliveredOrder(ord))) return;
+        htmlParts.push(`<div class="order-card" style="border-color:#f59e0b;background:#1e1b0b;"><div class="order-head"><strong>Retorno pendente • ${escapeHtml(info.store_name || "Loja")}</strong><span class="badge" style="background:rgba(245,158,11,0.25);color:#fcd34d;">Maquininha / Troco</span></div><div style="font-size:12.5px;color:#e5e7eb;line-height:1.45;margin-bottom:8px;"><div><strong>Devolver em:</strong> ${escapeHtml(info.store_address || info.store_name || "Estabelecimento")}</div><div><strong>Pedido:</strong> ${escapeHtml(info.order_code || ("#" + retId))}</div></div><button type="button" class="btn-step-solid" onclick="window.completeReturnTrip(${Number(retId)})">Concluir retorno na loja</button></div>`);
+      });
+
       // 4. Outros status ativos
       others.forEach((o) => {
         htmlParts.push(`
@@ -953,6 +961,70 @@
       }
     }
 
+        window.voiceEnabled = localStorage.getItem("rotasabor_voice_enabled") !== "0";
+    window.__pendingReturns = JSON.parse(localStorage.getItem("rotasabor_pending_returns") || "{}");
+    window.__weatherSafetyNote = "";
+    window.__lastWeatherFetch = 0;
+    function savePendingReturns() { try { localStorage.setItem("rotasabor_pending_returns", JSON.stringify(window.__pendingReturns || {})); } catch (_) {} }
+    function syncVoiceBtn() { const b = document.getElementById("voiceToggleBtn"); if (b) b.textContent = window.voiceEnabled ? "Voz ON" : "Voz OFF"; }
+    window.toggleVoiceNarration = function () {
+      window.voiceEnabled = !window.voiceEnabled;
+      try { localStorage.setItem("rotasabor_voice_enabled", window.voiceEnabled ? "1" : "0"); } catch (_) {}
+      if (!window.voiceEnabled && typeof window.speechSynthesis !== "undefined") { try { window.speechSynthesis.cancel(); } catch (_) {} }
+      syncVoiceBtn();
+      showToast(window.voiceEnabled ? "Narração por voz ativada." : "Narração por voz silenciada.");
+      if (window.voiceEnabled) window.speakCourierText("Narração por voz ativada. Trabalhe com segurança.");
+    };
+    window.speakCourierText = function (text, priority = false) {
+      if (!window.voiceEnabled || !text || typeof window.speechSynthesis === "undefined" || typeof SpeechSynthesisUtterance === "undefined") return;
+      try {
+        if (priority) window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(String(text));
+        u.lang = "pt-BR"; u.rate = 1.03; u.pitch = 1.0; u.volume = 1.0;
+        const v = (window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : []).find((x) => String(x.lang || "").toLowerCase().startsWith("pt"));
+        if (v) u.voice = v;
+        window.speechSynthesis.speak(u);
+      } catch (_) {}
+    };
+    function orderHasReturn(o) {
+      if (!o) return false;
+      if (o.has_return === true || o.has_return === 1 || String(o.has_return || "").toLowerCase() === "sim") return true;
+      const txt = [o.return_type, o.return_info, o.return_notes, o.notes, o.observation, o.description, o.occurrence_notes].filter(Boolean).join(" ").toLowerCase();
+      if (!txt || /sem retorno|nao tem retorno|não tem retorno/.test(txt)) return false;
+      return /retorno|maquininha|troco|devolver/.test(txt);
+    }
+    function getOrderNotesText(o) { return o ? String(o.notes || o.observation || o.description || o.occurrence_notes || "").trim() : ""; }
+    async function refreshRoadAndWeatherAlert(o = null) {
+      const alerts = [];
+      if (o) { const raw = String(o.occurrence_notes || o.road_alert || o.weather_alert || "").trim(); if (/chuva|instabil|acidente|interdit|alagad|neblina|vento|perigo/i.test(raw)) alerts.push(raw); }
+      const now = Date.now();
+      if (now - Number(window.__lastWeatherFetch || 0) > 600000) {
+        window.__lastWeatherFetch = now;
+        const lat = (window.__lastCourierCoords && window.__lastCourierCoords.lat) || -21.1376;
+        const lng = (window.__lastCourierCoords && window.__lastCourierCoords.lng) || -48.9726;
+        try {
+          const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}¤t=temperature_2m,precipitation,rain,showers,weather_code,wind_speed_10m&timezone=America%2FSao_Paulo`);
+          if (r.ok) {
+            const d = await r.json(); const c = (d && d.current) || {};
+            if (Number(c.precipitation || c.rain || c.showers || 0) > 0 || (Number(c.weather_code || 0) >= 51 && Number(c.weather_code || 0) <= 99)) {
+              window.__weatherSafetyNote = "Atenção: há chuva ou instabilidade no tempo agora. Não corra muito, redobre a atenção na pista molhada e trabalhe com segurança.";
+            } else if (Number(c.wind_speed_10m || 0) >= 35) {
+              window.__weatherSafetyNote = "Atenção: há ventos fortes e instabilidade na via. Não corra muito e trabalhe com segurança.";
+            } else { window.__weatherSafetyNote = ""; }
+          }
+        } catch (_) {}
+      }
+      if (window.__weatherSafetyNote) alerts.push(window.__weatherSafetyNote);
+      return alerts.join(" ");
+    }
+    window.completeReturnTrip = async function (orderId) {
+      const o = (Array.isArray(window.__lastOrders) ? window.__lastOrders : []).find((x) => String(x.id) === String(orderId)) || {};
+      if (window.__pendingReturns && Object.prototype.hasOwnProperty.call(window.__pendingReturns, String(orderId))) { delete window.__pendingReturns[String(orderId)]; savePendingReturns(); }
+      showToast("Retorno concluído com sucesso! Parabéns pela entrega.");
+      window.speakCourierText(`Retorno concluído com sucesso! Parabéns, entrega finalizada. Ganho da corrida: ${fmtBRL(getOrderCourierEarning(o))}. Receba seu saque e trabalhe com segurança.`, true);
+      await loadOrders();
+    };
+
     window.acceptOrder = async function (orderId) {
       const res = await fetch(`/api/orders/${orderId}`, {
         method: "PATCH",
@@ -962,14 +1034,24 @@
       const patchData = await res.json().catch(() => ({}));
       if (res.ok) {
         if (typeof stopRinger === "function") stopRinger();
+        const orig = (Array.isArray(window.__lastOrders) ? window.__lastOrders : []).find((x) => String(x.id) === String(orderId)) || {};
         showToast("Corrida aceita! Vá até a loja para coletar o pedido.");
         await loadOrders();
+        const m = Object.assign({}, orig, patchData || {});
+        const hasRet = orderHasReturn(m);
+        const notes = getOrderNotesText(m);
+        const alertTxt = await refreshRoadAndWeatherAlert(m);
+        let msg = `Você aceitou o pedido. Você tem uma entrega para pegar em ${m.store_address || m.store_name || "estabelecimento"}, no estabelecimento ${m.store_name || "estabelecimento"}, e entregar em ${m.client_address || "endereço do cliente"}, ${hasRet ? "com retorno" : "sem retorno"}.`;
+        if (notes) msg += ` Descrição do pedido: ${notes}.`;
+        msg += alertTxt ? ` ${alertTxt}` : " Não corra muito e trabalhe com segurança.";
+        window.speakCourierText(msg, true);
       } else {
         showToast(patchData.error || "Não foi possível aceitar a corrida.");
       }
     };
 
     window.declineOrder = async function (orderId) {
+      if (typeof window.speechSynthesis !== "undefined") { try { window.speechSynthesis.cancel(); } catch (_) {} }
       await fetch(`/api/orders/${orderId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -1008,8 +1090,22 @@
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) { showToast(data.error || "Código inválido."); return; }
+        const doneO = (Array.isArray(window.__lastOrders) ? window.__lastOrders : []).find((x) => String(x.id) === String(orderId)) || {};
+        const hasRet = orderHasReturn(doneO);
+        const stName = doneO.store_name || "estabelecimento";
+        const stAddr = doneO.store_address || stName;
+        const earn = getOrderCourierEarning(doneO);
+        const alertTxt = await refreshRoadAndWeatherAlert(doneO);
         closeModal();
-        showToast("Entrega concluída!");
+        if (hasRet) {
+          window.__pendingReturns[String(orderId)] = { id: orderId, order_code: doneO.order_code || ("#" + orderId), store_name: stName, store_address: stAddr, earning: earn };
+          savePendingReturns();
+          showToast("Entrega concluída! Agora devolva o retorno na loja.");
+          window.speakCourierText(`Entrega concluída. Agora você vai voltar o retorno para ${stName}, em ${stAddr}, para devolver maquininha ou troco. ${alertTxt || "Não corra muito e trabalhe com segurança."}`, true);
+        } else {
+          showToast("Entrega concluída!");
+          window.speakCourierText(`Entrega concluída com sucesso! Parabéns, ganho da corrida: ${fmtBRL(earn)}. ${alertTxt || "Trabalhe com segurança."}`, true);
+        }
         loadOrders();
       });
     };
