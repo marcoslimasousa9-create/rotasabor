@@ -524,6 +524,8 @@ def serialize_order(conn, row):
         "delivery_code": row["delivery_code"],
         "establishment_id": row["establishment_id"],
         "store_name": st["store_name"] if st else "Estabelecimento",
+        "store_address": (est["address"] if est and "address" in est.keys() else ""),
+        "store_phone": (est["phone"] if est and "phone" in est.keys() else ""),
         "courier_id": row["courier_id"],
         "courier_name": courier_name,
         "courier_phone": courier_phone,

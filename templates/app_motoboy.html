@@ -76,6 +76,22 @@
     .chat-msg small { display: block; color: var(--text-muted); font-size: 11px; margin-bottom: 3px; }
     .toast { position: fixed; top: 66px; left: 50%; transform: translateX(-50%); z-index: 80; background: #111827; border: 1px solid #374151; color: #f9fafb; padding: 9px 16px; border-radius: 999px; font-size: 13px; display: none; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5); }
     .toast.show { display: block; }
+    .stage-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--border); margin-bottom: 10px; }
+    .stage-title { font-size: 16px; font-weight: 800; color: #f9fafb; }
+    .stage-sub { font-size: 12.5px; color: var(--text-muted); margin-top: 3px; line-height: 1.35; }
+    .quick-pills { display: flex; gap: 8px; flex-shrink: 0; }
+    .pill-action { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 56px; padding: 7px 10px; border-radius: 12px; border: 1px solid var(--border); background: #111827; color: #f3f4f6; font-size: 11px; font-weight: 700; cursor: pointer; text-decoration: none; }
+    .pill-action:hover { border-color: #22c55e; color: #86efac; }
+    .sub-order-box { background: #111827; border: 1px solid var(--border); border-radius: 12px; padding: 11px 12px; margin-top: 10px; }
+    .pickup-code-banner { margin-top: 9px; padding: 10px 12px; border-radius: 10px; background: rgba(22, 163, 74, 0.16); border: 1px solid rgba(34, 197, 94, 0.45); display: flex; justify-content: space-between; align-items: center; }
+    .pickup-code-banner strong { font-size: 16px; color: #4ade80; letter-spacing: 0.4px; }
+    .btn-step-outline { width: 100%; padding: 11px 14px; border-radius: 10px; border: 1.5px solid #22c55e; background: rgba(22, 163, 74, 0.12); color: #86efac; font-size: 14px; font-weight: 700; cursor: pointer; margin-top: 10px; }
+    .btn-step-solid { width: 100%; padding: 12px 14px; border-radius: 10px; border: none; background: #16a34a; color: #ffffff; font-size: 14.5px; font-weight: 800; cursor: pointer; margin-top: 10px; box-shadow: 0 4px 14px rgba(22, 163, 74, 0.35); }
+    .btn-step-solid:hover { background: #15803d; }
+    .confirm-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+    .btn-cancel-modal { padding: 11px; border-radius: 10px; border: 1px solid var(--border); background: #111827; color: #d1d5db; font-weight: 700; cursor: pointer; }
+    .stop-pin { background: #facc15; color: #111827; border: 2px solid #111827; border-radius: 999px; font-weight: 900; font-size: 12px; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(0,0,0,0.45); }
+    .stop-pin.delivery { background: #16a34a; color: #ffffff; border-color: #ffffff; }
   </style>
 </head>
 <body>
@@ -318,66 +334,334 @@
       document.getElementById("kpiDeliveries").textContent = String(completed.length);
     }
 
+    let routeMarkersLayer = null;
+    const pickupStageState = {}; // { [orderId]: "code_revealed" }
+
+    function openExternalNav(address, label) {
+      const addr = String(address || "").trim();
+      if (!addr) {
+        showToast(`Endereço de ${label || "destino"} não informado.`);
+        return;
+      }
+      const navUrl =
+        "https://www.google.com/maps/dir/?api=1&destination=" +
+        encodeURIComponent(addr) +
+        "&travelmode=driving";
+      window.open(navUrl, "_blank", "noopener");
+    }
+
+    window.openNavForOrder = function (orderId, targetType) {
+      const o = ordersList.find((x) => String(x.id) === String(orderId));
+      if (!o) return;
+      if (targetType === "store") {
+        openExternalNav(o.store_address || o.store_name, "loja");
+      } else {
+        openExternalNav(o.client_address, "cliente");
+      }
+    };
+
+    window.callClientPhone = function (phone) {
+      const clean = String(phone || "").replace(/\D+/g, "");
+      if (!clean) {
+        showToast("Telefone do cliente não disponível.");
+        return;
+      }
+      window.open("tel:" + clean, "_self");
+    };
+
+    function countOrderItems(o) {
+      if (o.items_count != null) return Number(o.items_count) || 1;
+      if (Array.isArray(o.items)) {
+        return o.items.reduce((acc, it) => acc + (Number(it.qty || it.quantity || 1) || 1), 0) || 1;
+      }
+      return 1;
+    }
+
+    function updateMapStops(activeOrders) {
+      if (!map || typeof L === "undefined") return;
+      if (!routeMarkersLayer) {
+        routeMarkersLayer = L.layerGroup().addTo(map);
+      }
+      routeMarkersLayer.clearLayers();
+      const boundsPts = [currentCoords];
+
+      activeOrders.forEach((o, idx) => {
+        const isDelivery = o.status === "Em rota";
+        const lat = isDelivery ? Number(o.client_lat || 0) : Number(o.store_lat || 0);
+        const lng = isDelivery ? Number(o.client_lng || 0) : Number(o.store_lng || 0);
+        if (lat && lng) {
+          const icon = L.divIcon({
+            className: "",
+            html: `<div class="stop-pin ${isDelivery ? "delivery" : ""}" style="width:28px;height:28px;">${idx + 1}</div>`,
+            iconSize: [28, 28],
+            iconAnchor: [14, 14],
+          });
+          L.marker([lat, lng], { icon })
+            .bindPopup(
+              isDelivery
+                ? `Entrega ${escapeHtml(o.order_code)} • ${escapeHtml(o.client_name)}`
+                : `Coleta ${escapeHtml(o.order_code)} • ${escapeHtml(o.store_name)}`
+            )
+            .addTo(routeMarkersLayer);
+          boundsPts.push([lat, lng]);
+        }
+      });
+
+      if (boundsPts.length > 1) {
+        try {
+          map.fitBounds(boundsPts, { padding: [55, 55], maxZoom: 16 });
+        } catch (_) {}
+      }
+    }
+
+    window.promptStartPickup = function (orderId, orderCode) {
+      openModal(
+        "Iniciar a coleta do pedido?",
+        `
+          <div class="info-row">Confirme se você já chegou ao balcão da loja para retirar o pedido <strong>${escapeHtml(orderCode)}</strong>.</div>
+          <div class="confirm-grid">
+            <button type="button" class="btn-cancel-modal" onclick="closeModal()">Cancelar</button>
+            <button type="button" class="btn-step-solid" style="margin-top:0;" onclick="confirmStartPickup(${orderId})">Confirmar</button>
+          </div>
+        `
+      );
+    };
+
+    window.confirmStartPickup = function (orderId) {
+      pickupStageState[String(orderId)] = "code_revealed";
+      closeModal();
+      showToast("Código de coleta exibido! Confira na loja.");
+      renderOrders();
+    };
+
+    window.promptFinishPickup = function (orderId, orderCode) {
+      openModal(
+        "Confirmar coleta?",
+        `
+          <div class="info-row">Você já está com o pedido <strong>${escapeHtml(orderCode)}</strong> conferido e pronto para sair para entrega?</div>
+          <div class="confirm-grid">
+            <button type="button" class="btn-cancel-modal" onclick="closeModal()">Cancelar</button>
+            <button type="button" class="btn-step-solid" style="margin-top:0;" onclick="confirmFinishPickup(${orderId})">Confirmar</button>
+          </div>
+        `
+      );
+    };
+
+    window.confirmFinishPickup = async function (orderId) {
+      const res = await fetch(`/api/orders/${orderId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: "Em rota" }),
+      });
+      closeModal();
+      if (res.ok) {
+        delete pickupStageState[String(orderId)];
+        showToast("Coleta confirmada! Rota de entrega iniciada.");
+        await loadOrders();
+      } else {
+        const d = await res.json().catch(() => ({}));
+        showToast(d.error || "Erro ao confirmar coleta.");
+      }
+    };
+
     function renderOrders() {
       const box = document.getElementById("activeOrdersBox");
-      if (!ordersList.length) { box.innerHTML = ""; return; }
-      box.innerHTML = ordersList
-        .filter((o) => o.status !== "Entregue" && o.status !== "Cancelado")
-        .map((o) => {
-          const isOffer = o.status === "Chamando" || o.status === "Aguardando entregador";
-          const isAccepted = o.status === "Aceito pelo entregador";
-          const isInRoute = o.status === "Em rota";
-          let actionsHtml = "";
-          if (isOffer) {
-            actionsHtml = `
-              <div class="order-actions">
-                <div data-swipe-order-id="${o.id}" style="position:relative;display:flex;align-items:center;justify-content:space-between;padding:6px 12px;border-radius:999px;background:rgba(148,163,184,0.18);border:1px solid rgba(148,163,184,0.35);user-select:none;touch-action:pan-y;min-height:46px;margin-bottom:8px;"><span style="color:#ef4444;font-weight:700;font-size:12px;">← Rejeitar</span><span data-swipe-knob style="width:34px;height:34px;border-radius:50%;background:#ffffff;color:#0f172a;display:inline-flex;align-items:center;justify-content:center;font-weight:800;box-shadow:0 2px 6px rgba(0,0,0,0.35);cursor:grab;">↔</span><span style="color:#22c55e;font-weight:700;font-size:12px;">Aceitar →</span></div>
-                <button class="btn-chat" onclick="openCourierChat(${o.id}, '${escapeHtml(o.order_code)}')">Chat (${Number(o.messages_count || 0)})</button>
-              </div>
-            `;
-          } else if (isAccepted) {
-            actionsHtml = `
-              <div class="order-actions">
-                <button class="btn-accept" onclick="startRoute(${o.id})">Iniciar rota de entrega</button>
-                <button class="btn-chat" onclick="openNavForOrder(${o.id})">GPS / Rota</button>
-                <button class="btn-chat" onclick="openCourierChat(${o.id}, '${escapeHtml(o.order_code)}')">Chat (${Number(o.messages_count || 0)})</button>
-              </div>
-            `;
-          } else if (isInRoute) {
-            actionsHtml = `
-              <div class="order-actions">
-                <button class="btn-accept" onclick="openCompleteModal(${o.id})">Concluir entrega (código 4 dígitos)</button>
-                <button class="btn-chat" onclick="openNavForOrder(${o.id})">GPS / Rota</button>
-                <button class="btn-chat" onclick="openCourierChat(${o.id}, '${escapeHtml(o.order_code)}')">Chat (${Number(o.messages_count || 0)})</button>
-              </div>
-            `;
-          } else {
-            actionsHtml = `
-              <div class="order-actions">
-                <button class="btn-chat" onclick="openCourierChat(${o.id}, '${escapeHtml(o.order_code)}')">Chat com a loja (${Number(o.messages_count || 0)})</button>
-              </div>
-            `;
-          }
-          const occLine = o.occurrence_reason
-            ? `<div style="color:#fcd34d;margin-top:4px;"><strong>Ocorrência:</strong> ${escapeHtml(o.occurrence_reason)}${o.occurrence_note ? " — " + escapeHtml(o.occurrence_note) : ""}</div>`
-            : "";
-          return `
-            <div class="order-card">
-              <div class="order-head">
-                <strong>Pedido ${escapeHtml(o.order_code)} • ${escapeHtml(o.store_name)}</strong>
-                <span class="badge">${escapeHtml(o.status)}</span>
-              </div>
-              <div style="font-size:12.5px;color:#d1d5db;">
-                <div><strong>Cliente:</strong> ${escapeHtml(o.client_name)} (${escapeHtml(o.client_phone)})</div>
-                <div><strong>Endereço:</strong> ${escapeHtml(o.client_address)}</div>
-                <div><strong>Ganho líquido:</strong> ${fmtBRL(o.courier_net_earning || o.delivery_fee)} • <strong>Pagamento:</strong> ${escapeHtml(o.payment_method)} (${escapeHtml(o.payment_status)})</div>
-                ${occLine}
-              </div>
-              ${actionsHtml}
+      if (!ordersList.length) {
+        box.innerHTML = "";
+        updateMapStops([]);
+        return;
+      }
+
+      const active = ordersList.filter((o) => o.status !== "Entregue" && o.status !== "Cancelado");
+      updateMapStops(active);
+
+      if (!active.length) {
+        box.innerHTML = "";
+        return;
+      }
+
+      const offers = active.filter((o) => o.status === "Chamando" || o.status === "Aguardando entregador");
+      const pickups = active.filter((o) => o.status === "Aceito pelo entregador");
+      const deliveries = active.filter((o) => o.status === "Em rota");
+      const others = active.filter(
+        (o) =>
+          o.status !== "Chamando" &&
+          o.status !== "Aguardando entregador" &&
+          o.status !== "Aceito pelo entregador" &&
+          o.status !== "Em rota"
+      );
+
+      let htmlParts = [];
+
+      // 1. Novas ofertas (Swipe para aceitar / rejeitar)
+      offers.forEach((o) => {
+        htmlParts.push(`
+          <div class="order-card" style="border-color:#22c55e;">
+            <div class="order-head">
+              <strong>Nova corrida • ${escapeHtml(o.store_name || "Estabelecimento")}</strong>
+              <span class="badge">${fmtBRL(o.courier_net_earning || o.delivery_fee)}</span>
             </div>
-          `;
-        })
-        .join("");
+            <div style="font-size:12.5px;color:#d1d5db;line-height:1.45;">
+              <div><strong>Coleta:</strong> ${escapeHtml(o.store_address || o.store_name || "Loja")}</div>
+              <div><strong>Entrega:</strong> ${escapeHtml(o.client_address)}</div>
+              <div><strong>Pedido:</strong> ${escapeHtml(o.order_code)} • ${countOrderItems(o)} item(ns)</div>
+            </div>
+            <div class="order-actions" style="flex-direction:column;">
+              <div data-swipe-order-id="${o.id}" style="position:relative;display:flex;align-items:center;justify-content:space-between;padding:6px 12px;border-radius:999px;background:rgba(148,163,184,0.18);border:1px solid rgba(148,163,184,0.35);user-select:none;touch-action:pan-y;min-height:46px;width:100%;">
+                <span style="color:#ef4444;font-weight:700;font-size:12px;">← Rejeitar</span>
+                <span data-swipe-knob style="width:34px;height:34px;border-radius:50%;background:#ffffff;color:#0f172a;display:inline-flex;align-items:center;justify-content:center;font-weight:800;box-shadow:0 2px 6px rgba(0,0,0,0.35);cursor:grab;">↔</span>
+                <span style="color:#22c55e;font-weight:700;font-size:12px;">Aceitar →</span>
+              </div>
+            </div>
+          </div>
+        `);
+      });
+
+      // 2. Etapa de Coleta na Loja (agrupada por loja)
+      const byStore = {};
+      pickups.forEach((o) => {
+        const key = String(o.establishment_id || o.store_name || "loja");
+        if (!byStore[key]) {
+          byStore[key] = {
+            store_name: o.store_name || "Estabelecimento",
+            store_address: o.store_address || "Endereço da loja",
+            orders: [],
+          };
+        }
+        byStore[key].orders.push(o);
+      });
+
+      Object.values(byStore).forEach((grp) => {
+        const firstOrder = grp.orders[0];
+        const countLabel = grp.orders.length > 1 ? `Coletar ${grp.orders.length} pedidos` : "Coletar pedido na loja";
+        const subCards = grp.orders
+          .map((o) => {
+            const isRevealed = pickupStageState[String(o.id)] === "code_revealed";
+            const shortCode = escapeHtml(o.order_code || `#${o.id}`);
+            const itemsQty = countOrderItems(o);
+            const codeBanner = isRevealed
+              ? `
+                <div class="pickup-code-banner">
+                  <div>
+                    <div style="font-size:11px;color:#bbf7d0;font-weight:700;">CÓDIGO DE COLETA</div>
+                    <strong>${shortCode} • ${escapeHtml(o.client_name)}</strong>
+                  </div>
+                  <span class="badge" style="background:rgba(34,197,94,0.25);color:#86efac;">Conferir</span>
+                </div>
+                <button type="button" class="btn-step-solid" onclick="promptFinishPickup(${o.id}, '${shortCode}')">Confirmar coleta</button>
+              `
+              : `
+                <button type="button" class="btn-step-outline" onclick="promptStartPickup(${o.id}, '${shortCode}')">Coletar o pedido</button>
+              `;
+
+            return `
+              <div class="sub-order-box">
+                <div class="order-head" style="margin-bottom:4px;">
+                  <strong style="font-size:14.5px;color:#f9fafb;">Pedido ${shortCode}</strong>
+                  <button type="button" class="btn-chat" style="padding:6px 10px;font-size:12px;" onclick="openCourierChat(${o.id}, '${shortCode}')">Chat (${Number(o.messages_count || 0)})</button>
+                </div>
+                <div style="font-size:12.5px;color:#9ca3af;">
+                  ${itemsQty} ${itemsQty === 1 ? "item" : "itens"} • Cliente: <strong style="color:#e5e7eb;">${escapeHtml(o.client_name)}</strong>
+                </div>
+                <div style="font-size:12px;color:#9ca3af;margin-top:2px;">
+                  Ganho: <strong style="color:#86efac;">${fmtBRL(o.courier_net_earning || o.delivery_fee)}</strong> • ${escapeHtml(o.payment_method)}
+                </div>
+                ${codeBanner}
+              </div>
+            `;
+          })
+          .join("");
+
+        htmlParts.push(`
+          <div class="order-card">
+            <div style="font-size:11.5px;font-weight:800;color:#facc15;text-transform:uppercase;letter-spacing:0.4px;margin-bottom:4px;">
+              ${countLabel}
+            </div>
+            <div class="stage-header">
+              <div>
+                <div class="stage-title">${escapeHtml(grp.store_name)}</div>
+                <div class="stage-sub">${escapeHtml(grp.store_address)}</div>
+              </div>
+              <div class="quick-pills">
+                <button type="button" class="pill-action" onclick="openNavForOrder(${firstOrder.id}, 'store')">
+                  <span>🧭</span>
+                  <span>Rotas</span>
+                </button>
+                <button type="button" class="pill-action" onclick="openCourierChat(${firstOrder.id}, '${escapeHtml(firstOrder.order_code)}')">
+                  <span>🏪</span>
+                  <span>Loja</span>
+                </button>
+              </div>
+            </div>
+            ${subCards}
+          </div>
+        `);
+      });
+
+      // 3. Etapa de Entrega ao Cliente (Em rota)
+      deliveries.forEach((o) => {
+        const shortCode = escapeHtml(o.order_code || `#${o.id}`);
+        const itemsQty = countOrderItems(o);
+        const occLine = o.occurrence_reason
+          ? `<div style="color:#fcd34d;margin-top:6px;font-size:12px;"><strong>Ocorrência:</strong> ${escapeHtml(o.occurrence_reason)}${o.occurrence_note ? " — " + escapeHtml(o.occurrence_note) : ""}</div>`
+          : "";
+
+        htmlParts.push(`
+          <div class="order-card" style="border-color:rgba(34, 197, 94, 0.55);">
+            <div style="font-size:11.5px;font-weight:800;color:#4ade80;text-transform:uppercase;letter-spacing:0.4px;margin-bottom:4px;">
+              Em rota de entrega • Pedido ${shortCode}
+            </div>
+            <div class="stage-header">
+              <div>
+                <div class="stage-title">${escapeHtml(o.client_name)}</div>
+                <div class="stage-sub">${escapeHtml(o.client_address)}</div>
+              </div>
+              <div class="quick-pills">
+                <button type="button" class="pill-action" onclick="openNavForOrder(${o.id}, 'client')">
+                  <span>🧭</span>
+                  <span>Rotas</span>
+                </button>
+                <button type="button" class="pill-action" onclick="callClientPhone('${escapeHtml(o.client_phone || "")}')">
+                  <span>📞</span>
+                  <span>Cliente</span>
+                </button>
+              </div>
+            </div>
+            <div class="sub-order-box" style="margin-top:0;">
+              <div class="order-head" style="margin-bottom:4px;">
+                <span style="font-size:12.5px;color:#d1d5db;"><strong>Loja:</strong> ${escapeHtml(o.store_name)} • ${itemsQty} ${itemsQty === 1 ? "item" : "itens"}</span>
+                <button type="button" class="btn-chat" style="padding:5px 9px;font-size:11.5px;" onclick="openCourierChat(${o.id}, '${shortCode}')">Chat (${Number(o.messages_count || 0)})</button>
+              </div>
+              <div style="font-size:12.5px;color:#9ca3af;">
+                Ganho líquido: <strong style="color:#4ade80;">${fmtBRL(o.courier_net_earning || o.delivery_fee)}</strong> • ${escapeHtml(o.payment_method)} (${escapeHtml(o.payment_status)})
+              </div>
+              ${occLine}
+            </div>
+            <button type="button" class="btn-step-solid" onclick="openCompleteModal(${o.id})">Cheguei na entrega (validar código)</button>
+          </div>
+        `);
+      });
+
+      // 4. Outros status ativos
+      others.forEach((o) => {
+        htmlParts.push(`
+          <div class="order-card">
+            <div class="order-head">
+              <strong>Pedido ${escapeHtml(o.order_code)} • ${escapeHtml(o.store_name)}</strong>
+              <span class="badge">${escapeHtml(o.status)}</span>
+            </div>
+            <div style="font-size:12.5px;color:#d1d5db;">
+              <div><strong>Cliente:</strong> ${escapeHtml(o.client_name)}</div>
+              <div><strong>Endereço:</strong> ${escapeHtml(o.client_address)}</div>
+            </div>
+            <div class="order-actions">
+              <button class="btn-chat" onclick="openCourierChat(${o.id}, '${escapeHtml(o.order_code)}')">Chat com a loja (${Number(o.messages_count || 0)})</button>
+            </div>
+          </div>
+        `);
+      });
+
+      box.innerHTML = htmlParts.join("");
     }
 
     async function refreshCourierChat(orderId) {
