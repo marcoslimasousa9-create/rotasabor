@@ -134,7 +134,7 @@
           </div>
           <div class="field">
             <label for="storeFee">Taxa de entrega (R$)</label>
-            <input id="storeFee" type="number" step="0.5" min="0" />
+            <input id="storeFee" type="text" inputmode="decimal" placeholder="0" />
           </div>
         </div>
         <button class="btn btn-primary" type="submit">Salvar dados da loja</button>
@@ -554,17 +554,30 @@ Porção extra | 4.00"></textarea>
 
     document.getElementById("storeForm").addEventListener("submit", async (e) => {
       e.preventDefault();
-      await fetch("/api/establishments/me", {
+      const submitBtn = e.target.querySelector("button[type=submit]");
+      const rawFee = String(document.getElementById("storeFee").value ?? "0").replace(",", ".").trim();
+      const parsedFee = Math.max(0, Number(rawFee === "" ? 0 : rawFee) || 0);
+      const res = await fetch("/api/establishments/me", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           store_name: document.getElementById("storeName").value.trim(),
           category: document.getElementById("storeCategory").value.trim(),
           estimated_time: document.getElementById("storeTime").value.trim(),
-          default_delivery_fee: Number(document.getElementById("storeFee").value || 0),
+          default_delivery_fee: parsedFee,
         }),
       });
-      loadStoreData();
+      if (res.ok) {
+        await loadStoreData();
+        if (submitBtn) {
+          const prevTxt = submitBtn.textContent;
+          submitBtn.textContent = "Salvo!";
+          setTimeout(() => { submitBtn.textContent = prevTxt; }, 1400);
+        }
+      } else {
+        const err = await res.json().catch(() => ({}));
+        alert(err.error || "Não foi possível salvar os dados da loja.");
+      }
     });
 
     document.getElementById("productForm").addEventListener("submit", async (e) => {
