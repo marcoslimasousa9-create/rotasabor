@@ -1031,6 +1031,12 @@ def api_create_order():
         "débito": "Cartão de Débito",
         "cartao de debito": "Cartão de Débito",
         "cartão de débito": "Cartão de Débito",
+        "cartão de crédito (maquininha na entrega)": "Cartão de Crédito (Maquininha na entrega)",
+        "cartao de credito (maquininha na entrega)": "Cartão de Crédito (Maquininha na entrega)",
+        "cartão de débito (maquininha na entrega)": "Cartão de Débito (Maquininha na entrega)",
+        "cartao de debito (maquininha na entrega)": "Cartão de Débito (Maquininha na entrega)",
+        "cartão na entrega": "Cartão de Crédito (Maquininha na entrega)",
+        "cartao na entrega": "Cartão de Crédito (Maquininha na entrega)",
     }
     payment_method = pm_map.get(raw_pm.lower(), raw_pm or "Pix")
     if payment_method == "Cartão Online (Mercado Pago)":
