@@ -1050,15 +1050,48 @@
       }
     };
 
+    window.declinedOrderIds = window.declinedOrderIds || new Set(
+      (() => {
+        try {
+          const raw = JSON.parse(sessionStorage.getItem("rotasabor_declined_orders") || "[]");
+          return Array.isArray(raw) ? raw.map(Number).filter(Boolean) : [];
+        } catch (_) {
+          return [];
+        }
+      })()
+    );
+
     window.declineOrder = async function (orderId) {
-      if (typeof window.speechSynthesis !== "undefined") { try { window.speechSynthesis.cancel(); } catch (_) {} }
-      await fetch(`/api/orders/${orderId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ decline: true }),
-      });
-      showToast("Oferta recusada.");
-      loadOrders();
+      const id = Number(orderId);
+      if (!id) return;
+      try { if (typeof stopRinger === "function") stopRinger(); } catch (_) {}
+      try { if (typeof window.speechSynthesis !== "undefined") window.speechSynthesis.cancel(); } catch (_) {}
+
+      window.declinedOrderIds.add(id);
+      try {
+        sessionStorage.setItem("rotasabor_declined_orders", JSON.stringify(Array.from(window.declinedOrderIds)));
+      } catch (_) {}
+
+      try {
+        if (Array.isArray(window.ordersList)) {
+          window.ordersList = window.ordersList.filter((item) => Number(item && item.id) !== id);
+        }
+      } catch (_) {}
+
+      const card = document.querySelector(`[data-swipe-order-id="${id}"]`)?.closest(".order-card, .card, [data-order-id]")
+        || document.querySelector(`[data-order-id="${id}"]`);
+      if (card) card.remove();
+
+      try {
+        await fetch(`/api/orders/${id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ decline: true }),
+        }).catch(() => null);
+      } catch (_) {}
+
+      try { if (typeof showToast === "function") showToast("Oferta recusada."); } catch (_) {}
+      try { if (typeof loadOrders === "function") loadOrders(); } catch (_) {}
     };
 
     window.startRoute = async function (orderId) {
