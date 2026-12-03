@@ -475,11 +475,6 @@
       const active = ordersList.filter((o) => o.status !== "Entregue" && o.status !== "Cancelado");
       updateMapStops(active);
 
-      if (!active.length) {
-        box.innerHTML = "";
-        return;
-      }
-
       const offers = active.filter((o) => o.status === "Chamando" || o.status === "Aguardando entregador");
       const pickups = active.filter((o) => o.status === "Aceito pelo entregador");
       const deliveries = active.filter((o) => o.status === "Em rota");
@@ -661,6 +656,38 @@
         `);
       });
 
+      const completedOrders = ordersList.filter((o) => o.status === "Entregue");
+      if (completedOrders.length) {
+        const histCards = completedOrders
+          .slice(0, 20)
+          .map((o) => {
+            const netVal = fmtBRL(o.courier_net_earning || o.delivery_fee || 0);
+            return `
+              <div class="order-card" style="border-color:rgba(34,197,94,0.35);background:#0f172a;">
+                <div class="order-head">
+                  <strong>${escapeHtml(o.order_code || "#" + o.id)} • ${escapeHtml(o.store_name || "Loja")}</strong>
+                  <span class="badge" style="background:rgba(34,197,94,0.2);color:#86efac;">${netVal}</span>
+                </div>
+                <div style="font-size:12px;color:#9ca3af;line-height:1.4;">
+                  <div><strong>Cliente:</strong> ${escapeHtml(o.client_name || "")} — ${escapeHtml(o.client_address || "")}</div>
+                  <div><strong>Status:</strong> Entregue • <strong>Pagamento:</strong> ${escapeHtml(o.payment_status || "Pago")}</div>
+                </div>
+              </div>
+            `;
+          })
+          .join("");
+        htmlParts.push(`
+          <div style="margin-top:14px;">
+            <div style="font-size:13px;font-weight:800;color:#d1d5db;margin-bottom:8px;">Histórico de entregas concluídas (${completedOrders.length})</div>
+            ${histCards}
+          </div>
+        `);
+      }
+
+      if (!htmlParts.length) {
+        box.innerHTML = '<div style="text-align:center;color:#9ca3af;padding:20px 10px;font-size:13px;">Nenhuma corrida ativa no momento. Fique online para receber chamadas.</div>';
+        return;
+      }
       box.innerHTML = htmlParts.join("");
     }
 
@@ -996,7 +1023,13 @@
       const mapSections = {
         profile: ["Perfil do entregador", `<div class="info-row"><strong>Nome:</strong> ${c.full_name || "Entregador"}</div><div class="info-row"><strong>Veículo:</strong> ${c.vehicle || "Moto"}</div><div class="info-row"><strong>Status:</strong> ${isOnline ? "Online" : "Offline"}</div>`],
         schedule: ["Agendamentos", `<div class="info-row">Modo livre: fique online quando desejar.</div>`],
-        performance: ["Desempenho", `<div class="info-row"><strong>Entregas hoje:</strong> ${document.getElementById("kpiDeliveries").textContent}</div><div class="info-row"><strong>Ganhos hoje:</strong> ${document.getElementById("kpiEarnings").textContent}</div>`],
+        performance: ["Desempenho e Histórico", (() => {
+          const doneList = ordersList.filter((o) => o.status === "Entregue");
+          const rowsHtml = doneList.length
+            ? doneList.map((o) => `<div class="info-row"><strong>${escapeHtml(o.order_code || "#" + o.id)}</strong> • ${escapeHtml(o.store_name || "Loja")} • <strong>${fmtBRL(o.courier_net_earning || o.delivery_fee || 0)}</strong></div>`).join("")
+            : `<div class="info-row">Nenhuma entrega concluída ainda.</div>`;
+          return `<div class="info-row"><strong>Entregas concluídas:</strong> ${document.getElementById("kpiDeliveries").textContent}</div><div class="info-row"><strong>Ganhos acumulados:</strong> ${document.getElementById("kpiEarnings").textContent}</div>${rowsHtml}`;
+        })()],
         promotions: ["Promoções", `<div class="info-row">Taxa de entrega repassada ao entregador na conclusão.</div>`],
         messages: ["Recados", `<div class="info-row">Confira o código de 4 dígitos com o cliente ao concluir.</div>`],
         random_check: ["Verificação aleatória", `<div class="info-row">Nenhuma verificação pendente.</div>`],

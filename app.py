@@ -837,6 +837,14 @@ def api_products():
 
     clauses = []
     params = []
+    if session.get("role") == "motoboy" and session.get("user_id"):
+        cr_row = conn.execute(
+            "SELECT id FROM couriers WHERE user_id = ? ORDER BY id DESC LIMIT 1",
+            (session.get("user_id"),),
+        ).fetchone()
+        if cr_row:
+            clauses.append("(courier_id = ? OR (courier_id IS NULL AND status IN ('Chamando', 'Aguardando entregador')))")
+            params.append(cr_row["id"])
     if session.get("role") not in ("admin", "loja"):
         clauses.append("is_active = 1")
     if est_id is not None:
@@ -1287,7 +1295,10 @@ def api_update_order(order_id):
                 (accepted_cid, order_id),
             )
         elif data.get("decline"):
-            conn.execute("UPDATE orders SET offer_expires_at = '' WHERE id = ?", (order_id,))
+            conn.execute(
+                "UPDATE orders SET courier_id = NULL, status = 'Aguardando entregador', offer_expires_at = '' WHERE id = ?",
+                (order_id,),
+            )
         elif data.get("occurrence_reason") or str(data.get("status") or "").strip() in ("Devolvido", "Retorno", "Ocorrência"):
             reason = str(data.get("occurrence_reason") or data.get("status") or "Retorno").strip()
             note = str(data.get("occurrence_note") or "").strip()
