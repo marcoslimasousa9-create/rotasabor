@@ -516,11 +516,11 @@
               <div><strong>Entrega:</strong> ${escapeHtml(o.client_address)}</div>
               <div><strong>Pedido:</strong> ${escapeHtml(o.order_code)} • ${countOrderItems(o)} item(ns)</div>
             </div>
-            <div class="order-actions" style="flex-direction:column;">
-              <div data-swipe-order-id="${o.id}" style="position:relative;display:flex;align-items:center;justify-content:space-between;padding:6px 12px;border-radius:999px;background:rgba(148,163,184,0.18);border:1px solid rgba(148,163,184,0.35);user-select:none;touch-action:pan-y;min-height:46px;width:100%;">
-                <span style="color:#ef4444;font-weight:700;font-size:12px;">← Rejeitar</span>
-                <span data-swipe-knob style="width:34px;height:34px;border-radius:50%;background:#ffffff;color:#0f172a;display:inline-flex;align-items:center;justify-content:center;font-weight:800;box-shadow:0 2px 6px rgba(0,0,0,0.35);cursor:grab;">↔</span>
-                <span style="color:#22c55e;font-weight:700;font-size:12px;">Aceitar →</span>
+            <div class="order-actions" style="flex-direction:column;gap:8px;">
+              <div data-swipe-order-id="${o.id}" style="position:relative;display:flex;align-items:center;justify-content:space-between;padding:6px 10px;border-radius:999px;background:rgba(15,23,42,0.85);border:1px solid rgba(148,163,184,0.35);user-select:none;touch-action:none;min-height:46px;width:100%;overflow:hidden;">
+                <button type="button" onclick="event.stopPropagation(); if (typeof stopRinger==='function') stopRinger(); window.declineOrder(${o.id});" style="position:relative;z-index:2;background:transparent;border:none;color:#f87171;font-weight:700;font-size:12px;cursor:pointer;padding:4px 6px;white-space:nowrap;">← Rejeitar</button>
+                <span data-swipe-knob style="position:relative;z-index:3;width:34px;height:34px;flex:0 0 34px;border-radius:50%;background:#ffffff;color:#0f172a;display:inline-flex;align-items:center;justify-content:center;font-weight:800;box-shadow:0 2px 6px rgba(0,0,0,0.4);cursor:grab;touch-action:none;">↔</span>
+                <button type="button" onclick="event.stopPropagation(); if (typeof stopRinger==='function') stopRinger(); window.acceptOrder(${o.id});" style="position:relative;z-index:2;background:transparent;border:none;color:#4ade80;font-weight:700;font-size:12px;cursor:pointer;padding:4px 6px;white-space:nowrap;">Aceitar →</button>
               </div>
             </div>
           </div>
@@ -891,13 +891,22 @@
         }
       };
 
-      knobEl.addEventListener("touchstart", (e) => {
+      const startTouch = (e) => {
         if (e.touches && e.touches.length) onStart(e.touches[0].clientX);
-      }, { passive: true });
-      knobEl.addEventListener("touchmove", (e) => {
-        if (e.touches && e.touches.length) onMove(e.touches[0].clientX);
-      }, { passive: true });
+      };
+      const moveTouch = (e) => {
+        if (e.touches && e.touches.length) {
+          onMove(e.touches[0].clientX);
+        }
+      };
+      knobEl.addEventListener("touchstart", startTouch, { passive: true });
+      trackEl.addEventListener("touchstart", startTouch, { passive: true });
+      knobEl.addEventListener("touchmove", moveTouch, { passive: true });
+      trackEl.addEventListener("touchmove", moveTouch, { passive: true });
       knobEl.addEventListener("touchend", onEnd);
+      trackEl.addEventListener("touchend", onEnd);
+      knobEl.addEventListener("touchcancel", onEnd);
+      trackEl.addEventListener("touchcancel", onEnd);
 
       knobEl.addEventListener("mousedown", (e) => {
         e.preventDefault();
@@ -945,14 +954,6 @@
     }
 
     window.acceptOrder = async function (orderId) {
-      const findOrder = () =>
-        (Array.isArray(window.__lastOrders) ? window.__lastOrders : []).find(
-          (item) => String(item.id) === String(orderId)
-        );
-
-      const initialOrder = findOrder();
-      let destAddress = initialOrder ? String(initialOrder.client_address || "").trim() : "";
-
       const res = await fetch(`/api/orders/${orderId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -961,28 +962,8 @@
       const patchData = await res.json().catch(() => ({}));
       if (res.ok) {
         if (typeof stopRinger === "function") stopRinger();
+        showToast("Corrida aceita! Vá até a loja para coletar o pedido.");
         await loadOrders();
-        const updatedOrder = findOrder();
-        if (!destAddress && patchData && patchData.client_address) {
-          destAddress = String(patchData.client_address).trim();
-        }
-        if (!destAddress && updatedOrder && updatedOrder.client_address) {
-          destAddress = String(updatedOrder.client_address).trim();
-        }
-        if (destAddress) {
-          showToast("Corrida aceita! Abrindo GPS...");
-          const navUrl =
-            "https://www.google.com/maps/dir/?api=1&destination=" +
-            encodeURIComponent(destAddress) +
-            "&travelmode=driving";
-          try {
-            window.location.href = navUrl;
-          } catch (_) {
-            window.open(navUrl, "_self");
-          }
-        } else {
-          showToast("Corrida aceita! Endereço não informado.");
-        }
       } else {
         showToast(patchData.error || "Não foi possível aceitar a corrida.");
       }
