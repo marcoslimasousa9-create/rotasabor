@@ -530,6 +530,7 @@
       <div class="row" style="gap:8px;align-items:center;">
         <h2 style="margin:0;">Aguardando pagamento</h2>
         <div style="display:flex;gap:6px;align-items:center;">
+          <button class="btn btn-sm btn-green" type="button" id="testCallCourierPixBtn">Chamar motoboy (Teste)</button>
           <button class="btn btn-sm" type="button" id="closePixBtn">Ver pedidos</button>
           <button class="btn btn-sm" type="button" id="dismissPixModalBtn" aria-label="Fechar" title="Fechar" style="padding:6px 10px;">Fechar ×</button>
         </div>
@@ -841,9 +842,55 @@
       }
       document.getElementById("itemModal").classList.remove("open");
       renderCartBar();
+      refreshStoresFee();
     });
 
+    async function refreshStoresFee() {
+      try {
+        const res = await fetch("/api/establishments?_t=" + Date.now(), { cache: "no-store" });
+        if (res.ok) {
+          const fresh = await res.json();
+          if (Array.isArray(fresh) && fresh.length) {
+            stores = fresh;
+            renderCartBar();
+          }
+        }
+      } catch (_) {}
+    }
+
+    window.triggerTestCourierCall = async function (orderId, btnEl) {
+      if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.textContent = "Chamando motoboy...";
+      }
+      try {
+        const res = await fetch(`/api/orders/${orderId}/dispatch-test`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          alert(data.error || "Nao foi possivel chamar o motoboy.");
+          if (btnEl) {
+            btnEl.disabled = false;
+            btnEl.textContent = "Chamar motoboy (Teste sem pagar)";
+          }
+          return;
+        }
+        document.getElementById("pixModal")?.classList.remove("open");
+        document.querySelector('.nav-btn[data-view="orders"]')?.click();
+        await loadOrders();
+      } catch (_) {
+        alert("Erro de conexao ao chamar motoboy.");
+        if (btnEl) {
+          btnEl.disabled = false;
+          btnEl.textContent = "Chamar motoboy (Teste sem pagar)";
+        }
+      }
+    };
+
     function openCheckout() {
+      refreshStoresFee();
       const prof = loadProfile();
       document.getElementById("chkName").value = (document.getElementById("accName").value || prof.name || "").trim();
       document.getElementById("chkPhone").value = (document.getElementById("accPhone").value || prof.phone || "").trim();
@@ -1256,6 +1303,14 @@
           codeInfo.appendChild(el("strong", "", String(o.delivery_code)));
           card.appendChild(codeInfo);
         }
+        if (o.status === "Novo") {
+          const testDispatchBtn = el("button", "btn btn-sm btn-green", "Chamar motoboy (Teste sem pagar)");
+          testDispatchBtn.type = "button";
+          testDispatchBtn.style.marginTop = "8px";
+          testDispatchBtn.style.marginRight = "6px";
+          testDispatchBtn.addEventListener("click", () => window.triggerTestCourierCall(o.id, testDispatchBtn));
+          card.appendChild(testDispatchBtn);
+        }
         if (o.payment_method === "Pix" && o.payment_status !== "Pago" && o.pix_copia_e_cola) {
           const pixBtn = el("button", "btn btn-sm btn-yellow", "Ver código Pix");
           pixBtn.type = "button";
@@ -1339,6 +1394,17 @@
           return;
         }
         if (data.tracking_token) addToken(data.tracking_token);
+        window.__lastTestOrderId = data.id || null;
+        const testPixBtn = document.getElementById("testCallCourierPixBtn");
+        if (testPixBtn) {
+          testPixBtn.disabled = false;
+          testPixBtn.textContent = "Chamar motoboy (Teste)";
+          testPixBtn.onclick = () => {
+            if (window.__lastTestOrderId) {
+              window.triggerTestCourierCall(window.__lastTestOrderId, testPixBtn);
+            }
+          };
+        }
         cart = [];
         tipAmount = 0;
         document.querySelectorAll(".tip-btn").forEach((b, idx) => b.classList.toggle("on", idx === 0));

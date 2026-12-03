@@ -805,6 +805,13 @@ def api_update_establishment_me():
             """,
             (store_name, category, est_time, fee, st["id"]),
         )
+        # Sincroniza tambem estabelecimentos sem dono (seed inicial) se houver apenas esta loja ativa
+        total_ests = conn.execute("SELECT COUNT(*) AS c FROM establishments").fetchone()["c"]
+        if total_ests <= 2:
+            conn.execute(
+                "UPDATE establishments SET default_delivery_fee = ? WHERE owner_user_id IS NULL OR id = ?",
+                (fee, st["id"]),
+            )
     updated = conn.execute("SELECT * FROM establishments WHERE id = ?", (st["id"],)).fetchone()
     return jsonify(dict(updated))
 
@@ -997,6 +1004,35 @@ def api_courier_payout():
         if c:
             conn.execute("UPDATE couriers SET payout_info = ? WHERE id = ?", (payout_info, c["id"]))
     return jsonify({"ok": True})
+
+
+# MODO DE TESTE: quando True, permite chamar motoboy sem exigir pagamento confirmado.
+# Para producao real, mude para False (exigira pagamento confirmado antes de chamar motoboy).
+TEST_AUTO_DISPATCH_UNPAID = True
+
+
+@app.post("/api/orders/<int:order_id>/dispatch-test")
+def api_order_dispatch_test(order_id):
+    if not TEST_AUTO_DISPATCH_UNPAID:
+        return jsonify({"error": "Modo de teste desativado. Aguarde a confirmacao do pagamento."}), 403
+    conn = get_db()
+    order = conn.execute("SELECT * FROM orders WHERE id = ?", (order_id,)).fetchone()
+    if not order:
+        return jsonify({"error": "Pedido nao encontrado."}), 404
+    courier = conn.execute(
+        "SELECT id, full_name FROM couriers WHERE status = 'Online' ORDER BY id ASC LIMIT 1"
+    ).fetchone()
+    if not courier:
+        courier = conn.execute("SELECT id, full_name FROM couriers ORDER BY id ASC LIMIT 1").fetchone()
+    if not courier:
+        return jsonify({"error": "Nenhum entregador cadastrado no sistema."}), 400
+    with conn:
+        conn.execute(
+            "UPDATE orders SET courier_id = ?, status = 'Chamando', offer_expires_at = '' WHERE id = ?",
+            (courier["id"], order_id),
+        )
+    updated = conn.execute("SELECT * FROM orders WHERE id = ?", (order_id,)).fetchone()
+    return jsonify(serialize_order(conn, updated))
 
 
 @app.post("/api/orders")
