@@ -1128,18 +1128,25 @@ def api_create_order():
         "total": total,
     }
     if payment_method == "Pix":
-        pix_key_env = os.environ.get("PIX_KEY", "SUA_CHAVE_PIX_AQUI").strip()
-        brcode = build_static_pix_brcode(
-            pix_key=pix_key_env,
-            amount=total,
-            merchant_name="ROTASABOR",
-            merchant_city="CATANDUVA",
-            txid=order_code,
-        )
-        resp["pix"] = {
-            "amount": total,
-            "qr_code": brcode,
-        }
+        real_pix_key = resolve_real_pix_key(data)
+        if real_pix_key:
+            brcode = build_static_pix_brcode(
+                pix_key=real_pix_key,
+                amount=total,
+                merchant_name="ROTASABOR",
+                merchant_city="CATANDUVA",
+                txid=order_code,
+            )
+            resp["pix"] = {
+                "amount": total,
+                "qr_code": brcode,
+            }
+        else:
+            resp["pix"] = {
+                "amount": total,
+                "qr_code": "",
+                "error": "Chave Pix real não configurada (defina PIX_KEY no ambiente).",
+            }
     return jsonify(resp), 201
 
 
@@ -1159,6 +1166,23 @@ def _crc16_ccitt(payload):
                 crc = (crc << 1) & 0xFFFF
     return f"{crc:04X}"
 
+
+def resolve_real_pix_key(order_data=None):
+    candidates = [
+        os.environ.get("PIX_KEY", ""),
+        os.environ.get("ROTASABOR_PIX_KEY", ""),
+        os.environ.get("CHAVE_PIX", ""),
+    ]
+    if isinstance(order_data, dict):
+        candidates.extend([
+            order_data.get("pix_key", ""),
+            order_data.get("establishment_pix_key", ""),
+        ])
+    for raw in candidates:
+        val = str(raw or "").strip()
+        if val and "SUA_CHAVE_PIX_AQUI" not in val.upper():
+            return val
+    return ""
 
 def build_static_pix_brcode(pix_key, amount, merchant_name="ROTASABOR", merchant_city="CATANDUVA", txid="***"):
     key = str(pix_key or "").strip()
