@@ -30,7 +30,7 @@
     .status-pill.online .dot { background: #22c55e; box-shadow: 0 0 8px #22c55e; }
     .top-right { display: flex; align-items: center; gap: 8px; }
     .security-pill { padding: 9px 12px; border-radius: 999px; background: rgba(19, 27, 38, 0.92); border: 1px solid rgba(255, 255, 255, 0.14); color: #e5e7eb; font-size: 12px; font-weight: 700; cursor: pointer; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4); }
-    .locate-btn { position: fixed; right: 14px; bottom: 248px; z-index: 20; width: 42px; height: 42px; border-radius: 999px; background: rgba(19, 27, 38, 0.92); border: 1px solid rgba(255, 255, 255, 0.14); color: #f3f4f6; font-size: 18px; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35); }
+    .locate-btn { position: fixed; right: 14px; bottom: 256px; z-index: 20; width: 48px; height: 48px; border-radius: 999px; background: rgba(19, 27, 38, 0.92); border: 1px solid rgba(255, 255, 255, 0.14); color: #f3f4f6; font-size: 18px; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35); }
     .bottom-sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 25; background: var(--card-dark); border-top-left-radius: 20px; border-top-right-radius: 20px; border-top: 1px solid var(--border); padding: 14px 16px 20px; box-shadow: 0 -10px 35px rgba(0, 0, 0, 0.55); max-height: 82vh; overflow-y: auto; transform: translateY(0px); transition: transform 0.22s ease; will-change: transform; } .bottom-sheet.dragging { transition: none; } .sheet-handle { touch-action: none; cursor: grab; padding: 4px 0 10px; }
     .sheet-handle { width: 38px; height: 4px; border-radius: 999px; background: #4b5563; margin: 0 auto 12px; }
     .promo-banner { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: linear-gradient(90deg, rgba(22, 163, 74, 0.22), rgba(0, 150, 255, 0.18)); border: 1px solid rgba(34, 197, 94, 0.35); border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; font-size: 12.5px; }
@@ -106,7 +106,7 @@
     </div>
     <div class="top-right">
       <button class="security-pill" id="voiceToggleBtn" type="button" onclick="window.toggleVoiceNarration()">Voz ON</button>
-      <button id="securityBtn" class="security-pill" type="button">🛡 Segurança</button>
+      <button id="securityBtn" class="security-pill" type="button" title="Ver ganhos e entregas">💰 Ganhos</button>
     </div>
   </header>
 
@@ -149,15 +149,9 @@
     </div>
     <ul class="drawer-menu">
       <li><button type="button" data-section="profile"><span>👤 Perfil</span><span>›</span></button></li>
-      <li><button type="button" data-section="schedule"><span>🗓 Agendamentos</span><span>›</span></button></li>
-      <li><button type="button" data-section="performance"><span>📊 Desempenho</span><span>›</span></button></li>
-      <li><button type="button" data-section="promotions"><span>🎁 Promoções</span><span>›</span></button></li>
-      <li><button type="button" data-section="messages"><span>✉️ Recados</span><span>›</span></button></li>
-      <li><button type="button" data-section="random_check"><span>📸 Verificação aleatória</span><span>›</span></button></li>
-      <li><button type="button" data-section="appeal"><span>⚖️ Contestação</span><span>›</span></button></li>
-      <li><button type="button" data-section="learning"><span>🎓 Aprendizado</span><span>›</span></button></li>
-      <li><button type="button" data-section="help"><span>🎧 Central de Ajuda</span><span>›</span></button></li>
-      <li><button type="button" data-section="settings"><span>⚙️ Configurações</span><span>›</span></button></li>
+      <li><button type="button" data-section="performance"><span>💰 Ganhos e Histórico</span><span>›</span></button></li>
+      <li><button type="button" data-section="settings"><span>🔑 Repasse Pix</span><span>›</span></button></li>
+      <li><button type="button" data-section="help"><span>⚠️ Ajuda e Ocorrência</span><span>›</span></button></li>
     </ul>
     <div class="drawer-footer">
       <button id="logoutBtn" class="btn-secondary" type="button">Sair da conta</button>
@@ -1206,7 +1200,7 @@
         random_check: ["Verificação aleatória", `<div class="info-row">Nenhuma verificação pendente.</div>`],
         appeal: ["Contestação", `<div class="info-row">Sem ocorrências para contestar.</div>`],
         learning: ["Aprendizado", `<div class="info-row">Confirme o pedido e valide o código de 4 dígitos.</div>`],
-        help: ["Central de Ajuda", `<div class="info-row">Suporte RotaSabor disponível durante as rotas.</div>`],
+        help: ["Ajuda e Ocorrência", `<div class="info-row"><strong>Rotas e entregas:</strong> confira endereço, forma de pagamento e código de 4 dígitos com o cliente.</div><div class="info-row"><strong>Emergência:</strong> SAMU 192 • Polícia Militar 190</div>`],
         settings: ["Configurações e repasse Pix", `<div class="field"><label for="pixPayoutInput">Chave Pix</label><input id="pixPayoutInput" type="text" value="${c.payout_info || ""}" /></div><button id="savePayoutBtn" class="btn-primary" type="button">Salvar chave Pix</button>`],
       };
       const [title, body] = mapSections[section] || ["Detalhes", `<div class="info-row">Secção disponível.</div>`];
@@ -1229,7 +1223,7 @@
     document.getElementById("closeModalBtn").addEventListener("click", closeModal);
     modalBackdrop.addEventListener("click", (e) => { if (e.target === modalBackdrop) closeModal(); });
     document.getElementById("securityBtn").addEventListener("click", () => {
-      openModal("Centro de segurança", `<div class="info-row">SAMU 192 • Polícia Militar 190</div>`);
+      renderSection("performance");
     });
     document.getElementById("locateBtn").addEventListener("click", () => {
       map.setView(currentCoords, 15);
