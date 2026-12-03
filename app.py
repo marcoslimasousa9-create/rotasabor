@@ -785,10 +785,16 @@ def api_update_establishment_me():
     store_name = str(data.get("store_name") or st["store_name"]).strip() or st["store_name"]
     category = str(data.get("category") if data.get("category") is not None else st["category"]).strip()
     est_time = str(data.get("estimated_time") if data.get("estimated_time") is not None else st["estimated_time"]).strip()
-    try:
-        fee = max(0.0, round(float(data.get("default_delivery_fee", st["default_delivery_fee"]) or 0.0), 2))
-    except Exception:
-        fee = float(st["default_delivery_fee"] or 0.0)
+    if "default_delivery_fee" in data and data.get("default_delivery_fee") is not None and str(data.get("default_delivery_fee")).strip() != "":
+        try:
+            fee = max(0.0, round(float(str(data.get("default_delivery_fee")).replace(",", ".")), 2))
+        except Exception:
+            fee = 0.0
+    else:
+        try:
+            fee = max(0.0, round(float(st["default_delivery_fee"] if st["default_delivery_fee"] is not None else 0.0), 2))
+        except Exception:
+            fee = 0.0
 
     with conn:
         conn.execute(
@@ -1225,6 +1231,8 @@ def api_update_order(order_id):
     default_courier_id = c["id"] if c else None
 
     with conn:
+        # TODO_PROD_PAID_ONLY: quando for usar em producao real, exigir pagamento confirmado antes de chamar o motoboy.
+        # Em modo de teste atual, a chamada ao motoboy fica liberada independentemente do status de pagamento.
         if data.get("call_courier") and not data.get("courier_accepted"):
             raw_cid = data.get("courier_id")
             if raw_cid in (None, "", 0, "0", "none"):
