@@ -495,7 +495,7 @@ def _sync_order_ledger(conn, order_id, force_status=None):
 
 def serialize_order(conn, row):
     st = conn.execute(
-        "SELECT store_name, default_delivery_fee FROM establishments WHERE id = ?",
+        "SELECT * FROM establishments WHERE id = ?",
         (row["establishment_id"],),
     ).fetchone()
     courier_name = ""
@@ -524,8 +524,8 @@ def serialize_order(conn, row):
         "delivery_code": row["delivery_code"],
         "establishment_id": row["establishment_id"],
         "store_name": st["store_name"] if st else "Estabelecimento",
-        "store_address": (est["address"] if est and "address" in est.keys() else ""),
-        "store_phone": (est["phone"] if est and "phone" in est.keys() else ""),
+        "store_address": (st["address"] if st and "address" in st.keys() else ""),
+        "store_phone": (st["phone"] if st and "phone" in st.keys() else ""),
         "courier_id": row["courier_id"],
         "courier_name": courier_name,
         "courier_phone": courier_phone,
