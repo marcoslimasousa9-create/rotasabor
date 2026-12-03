@@ -1020,7 +1020,19 @@ def api_create_order():
     client_name = str(data.get("client_name") or "").strip()
     client_phone = str(data.get("client_phone") or "").strip()
     client_address = str(data.get("client_address") or "").strip()
-    payment_method = str(data.get("payment_method") or "Pix").strip()
+    raw_pm = str(data.get("payment_method") or "Pix").strip()
+    pm_map = {
+        "pix": "Pix",
+        "credito": "Cartão de Crédito",
+        "crédito": "Cartão de Crédito",
+        "cartao de credito": "Cartão de Crédito",
+        "cartão de crédito": "Cartão de Crédito",
+        "debito": "Cartão de Débito",
+        "débito": "Cartão de Débito",
+        "cartao de debito": "Cartão de Débito",
+        "cartão de débito": "Cartão de Débito",
+    }
+    payment_method = pm_map.get(raw_pm.lower(), raw_pm or "Pix")
     items = data.get("items") or []
 
     if not client_name or not client_phone or not client_address:
