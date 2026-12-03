@@ -518,10 +518,10 @@
               <div><strong>Pedido:</strong> ${escapeHtml(o.order_code)} • ${countOrderItems(o)} item(ns)</div>
             </div>
             <div class="order-actions" style="flex-direction:column;gap:8px;">
-              <div data-swipe-order-id="${o.id}" style="position:relative;display:flex;align-items:center;justify-content:space-between;padding:6px 10px;border-radius:999px;background:rgba(15,23,42,0.85);border:1px solid rgba(148,163,184,0.35);user-select:none;touch-action:none;min-height:46px;width:100%;overflow:hidden;">
-                <button type="button" onclick="event.stopPropagation(); if (typeof stopRinger==='function') stopRinger(); window.declineOrder(${o.id});" style="position:relative;z-index:2;background:transparent;border:none;color:#f87171;font-weight:700;font-size:12px;cursor:pointer;padding:4px 6px;white-space:nowrap;">← Rejeitar</button>
-                <span data-swipe-knob style="position:relative;z-index:3;width:34px;height:34px;flex:0 0 34px;border-radius:50%;background:#ffffff;color:#0f172a;display:inline-flex;align-items:center;justify-content:center;font-weight:800;box-shadow:0 2px 6px rgba(0,0,0,0.4);cursor:grab;touch-action:none;">↔</span>
-                <button type="button" onclick="event.stopPropagation(); if (typeof stopRinger==='function') stopRinger(); window.acceptOrder(${o.id});" style="position:relative;z-index:2;background:transparent;border:none;color:#4ade80;font-weight:700;font-size:12px;cursor:pointer;padding:4px 6px;white-space:nowrap;">Aceitar →</button>
+              <div data-swipe-order-id="${o.id}" style="position:relative;display:flex;align-items:center;justify-content:space-between;padding:6px 10px;border-radius:999px;background:rgba(15,23,42,0.85);border:1px solid rgba(148,163,184,0.35);user-select:none;touch-action:none;min-height:60px;width:100%;overflow:hidden;padding:8px 12px;">
+                <button type="button" onclick="event.stopPropagation(); if (typeof stopRinger==='function') stopRinger(); window.declineOrder(${o.id});" style="position:relative;z-index:2;background:transparent;border:none;color:#f87171;font-weight:700;font-size:14px;cursor:pointer;padding:10px 12px;min-height:44px;display:inline-flex;align-items:center;white-space:nowrap;">← Rejeitar</button>
+                <span data-swipe-knob style="position:relative;z-index:3;width:40px;height:40px;flex:0 0 40px;border-radius:50%;background:#ffffff;color:#0f172a;display:inline-flex;align-items:center;justify-content:center;font-weight:800;box-shadow:0 2px 6px rgba(0,0,0,0.4);cursor:grab;touch-action:none;">↔</span>
+                <button type="button" onclick="event.stopPropagation(); if (typeof stopRinger==='function') stopRinger(); window.acceptOrder(${o.id});" style="position:relative;z-index:2;background:transparent;border:none;color:#4ade80;font-weight:700;font-size:14px;cursor:pointer;padding:10px 12px;min-height:44px;display:inline-flex;align-items:center;white-space:nowrap;">Aceitar →</button>
               </div>
             </div>
           </div>
@@ -1061,11 +1061,43 @@
       })()
     );
 
+    window.declinedOrderIds = window.declinedOrderIds || new Set(
+      (() => {
+        try {
+          const raw = JSON.parse(sessionStorage.getItem("rotasabor_declined_orders") || "[]");
+          return Array.isArray(raw) ? raw.map((x) => Number(x)).filter(Boolean) : [];
+        } catch (_) {
+          return [];
+        }
+      })()
+    );
+
+    window.forceStopCallAudio = function () {
+      try { if (typeof stopRinger === "function") stopRinger(); } catch (_) {}
+      try { if (window._callRingerTimer) { clearInterval(window._callRingerTimer); window._callRingerTimer = null; } } catch (_) {}
+      try { if (window._callRingerTimeout) { clearTimeout(window._callRingerTimeout); window._callRingerTimeout = null; } } catch (_) {}
+      try {
+        document.querySelectorAll("audio").forEach((el) => {
+          try { el.pause(); el.currentTime = 0; } catch (_) {}
+        });
+      } catch (_) {}
+      try {
+        if (window._ringerAudioCtx && typeof window._ringerAudioCtx.close === "function") {
+          window._ringerAudioCtx.close().catch(() => {});
+          window._ringerAudioCtx = null;
+        }
+      } catch (_) {}
+      try {
+        if (typeof window.speechSynthesis !== "undefined") {
+          window.speechSynthesis.cancel();
+        }
+      } catch (_) {}
+    };
+
     window.declineOrder = async function (orderId) {
       const id = Number(orderId);
       if (!id) return;
-      try { if (typeof stopRinger === "function") stopRinger(); } catch (_) {}
-      try { if (typeof window.speechSynthesis !== "undefined") window.speechSynthesis.cancel(); } catch (_) {}
+      window.forceStopCallAudio();
 
       window.declinedOrderIds.add(id);
       try {
@@ -1078,20 +1110,23 @@
         }
       } catch (_) {}
 
-      const card = document.querySelector(`[data-swipe-order-id="${id}"]`)?.closest(".order-card, .card, [data-order-id]")
-        || document.querySelector(`[data-order-id="${id}"]`);
-      if (card) card.remove();
+      document.querySelectorAll(`[data-swipe-order-id="${id}"], [data-order-id="${id}"]`).forEach((el) => {
+        const container = el.closest(".order-card, .card, .call-card, [data-order-id]") || el;
+        try { container.remove(); } catch (_) {}
+      });
 
       try {
         await fetch(`/api/orders/${id}`, {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ decline: true }),
+          body: JSON.stringify({ decline: true, status: "Recusado" }),
         }).catch(() => null);
       } catch (_) {}
 
-      try { if (typeof showToast === "function") showToast("Oferta recusada."); } catch (_) {}
-      try { if (typeof loadOrders === "function") loadOrders(); } catch (_) {}
+      window.forceStopCallAudio();
+      try { if (typeof showToast === "function") showToast("Chamada rejeitada."); } catch (_) {}
+      try { if (typeof renderOrders === "function") renderOrders(); } catch (_) {}
+      try { if (typeof renderAll === "function") renderAll(); } catch (_) {}
     };
 
     window.startRoute = async function (orderId) {
