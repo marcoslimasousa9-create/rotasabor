@@ -360,13 +360,47 @@
       window.open(navUrl, "_blank", "noopener");
     }
 
+    window.buildRouteSummaryText = function (o) {
+      const pickupAddr = String((o && (o.store_address || o.establishment_address)) || "").trim();
+      const pickupLabel = pickupAddr
+        ? `${o.store_name || "Loja"} (${pickupAddr})`
+        : `${o.store_name || "Loja"} (Endereço da loja não informado)`;
+      const dropAddr = String((o && o.client_address) || "").trim() || "Endereço do cliente não informado";
+      const hasReturn = Boolean(
+        (o && (o.occurrence_reason || o.occurrence_action)) ||
+        String((o && o.status) || "").toLowerCase().includes("retorno") ||
+        String((o && o.status) || "").toLowerCase().includes("ocorr") ||
+        String((o && o.status) || "").toLowerCase().includes("devolv")
+      );
+      const returnAddr = pickupAddr || `${o && o.store_name ? o.store_name : "Loja"}`;
+      const parts = [
+        `Pegar em: ${pickupLabel}`,
+        `Entregar em: ${dropAddr}`,
+      ];
+      if (hasReturn) {
+        parts.push(`Retorno em: ${returnAddr}`);
+      }
+      return parts.join(" • ");
+    };
+
     window.openNavForOrder = function (orderId, targetType) {
       const o = ordersList.find((x) => String(x.id) === String(orderId));
       if (!o) return;
-      if (targetType === "store") {
-        openExternalNav(o.store_address || o.store_name, "loja");
+      const storeFull = String((o.store_address || o.establishment_address || "")).trim();
+      const clientFull = String((o.client_address || "")).trim();
+      if (targetType === "store" || targetType === "return") {
+        const dest = storeFull || (o.store_name ? `${o.store_name}, Catanduva - SP` : "");
+        if (!dest) {
+          showToast("Endereço da loja não cadastrado.");
+          return;
+        }
+        openExternalNav(dest, targetType === "return" ? "retorno na loja" : "loja");
       } else {
-        openExternalNav(o.client_address, "cliente");
+        if (!clientFull) {
+          showToast("Endereço do cliente não informado.");
+          return;
+        }
+        openExternalNav(clientFull, "cliente");
       }
     };
 
@@ -563,6 +597,7 @@
               <div class="sub-order-box">
                 <div class="order-head" style="margin-bottom:4px;">
                   <strong style="font-size:14.5px;color:#f9fafb;">Pedido ${shortCode}</strong>
+                  <button type="button" class="btn-chat" style="padding:6px 10px;font-size:12px;" onclick="openCentralMessagesModal(${o.id}, '${shortCode}')">Mensagens (${Number(o.messages_count || 0)})</button>
                   <button type="button" class="btn-chat" style="padding:6px 10px;font-size:12px;" onclick="openCourierChat(${o.id}, '${shortCode}')">Chat (${Number(o.messages_count || 0)})</button>
                 </div>
                 <div style="font-size:12.5px;color:#9ca3af;">
@@ -570,6 +605,10 @@
                 </div>
                 <div style="font-size:12px;color:#9ca3af;margin-top:2px;">
                   Ganho: <strong style="color:#86efac;">${fmtBRL(o.courier_net_earning || o.delivery_fee)}</strong> • ${escapeHtml(o.payment_method)}
+                </div>
+                <div style="margin-top:6px;padding:8px 10px;border-radius:8px;background:#0f172a;border:1px solid #1e293b;font-size:12px;color:#cbd5e1;line-height:1.45;">
+                  <strong style="color:#93c5fd;">Rota:</strong> ${escapeHtml(window.buildRouteSummaryText(o))}
+                  ${o.occurrence_note ? `<div style="color:#fcd34d;margin-top:4px;"><strong>Obs./Central:</strong> ${escapeHtml(o.occurrence_note)}</div>` : ""}
                 </div>
                 ${codeBanner}
               </div>
@@ -939,8 +978,23 @@
       if (!res.ok) return;
       const rawList = await res.json();
       const declinedSet = window.declinedOrderIds || new Set();
+      const declinedOffers = window.declinedOfferKeys || new Set();
+      try {
+        JSON.parse(localStorage.getItem("rotasabor_declined_offers") || "[]").forEach((k) => declinedOffers.add(String(k)));
+      } catch (_) {}
       const filteredList = Array.isArray(rawList)
-        ? rawList.filter((o) => !declinedSet.has(Number(o && o.id)))
+        ? rawList.filter((o) => {
+            if (!o) return false;
+            const oid = Number(o.id);
+            const okey = `${oid}:${String(o.offer_key || o.status || "").trim()}`;
+            if (declinedSet.has(oid) || declinedOffers.has(okey)) {
+              const st = String(o.status || "").toLowerCase();
+              if (st === "chamando" || st === "aguardando entregador" || st === "aguardando_entregador") {
+                return false;
+              }
+            }
+            return true;
+          })
         : [];
       ordersList = filteredList;
       window.ordersList = filteredList;
@@ -1296,6 +1350,90 @@
       handle.addEventListener("pointerup", finishDrag);
       handle.addEventListener("pointercancel", finishDrag);
     })();
+  
+    window.openCentralMessagesModal = async function (orderId, orderCode) {
+      const o = ordersList.find((x) => String(x.id) === String(orderId)) || {};
+      let msgs = [];
+      try {
+        const res = await fetch(`/api/orders/${orderId}/messages`);
+        if (res.ok) msgs = await res.json();
+      } catch (_) {}
+
+      const routeDesc = typeof window.buildRouteSummaryText === "function"
+        ? window.buildRouteSummaryText(o)
+        : `${o.store_name || "Loja"} -> ${o.client_address || ""}`;
+
+      const noteHtml = o.occurrence_note
+        ? `<div class="info-row" style="border-color:#d97706;background:rgba(217,119,6,0.12);color:#fde68a;"><strong>Aviso da Loja / Central:</strong> ${escapeHtml(o.occurrence_note)}</div>`
+        : "";
+
+      const msgsHtml = Array.isArray(msgs) && msgs.length
+        ? msgs.map((m) => `
+            <div class="info-row" style="margin-bottom:8px;">
+              <div style="font-size:11px;color:#9ca3af;margin-bottom:3px;"><strong>${escapeHtml(m.sender_name || m.sender_role || "Loja / Central")}</strong> • ${escapeHtml(m.created_at || "")}</div>
+              <div style="font-size:13px;color:#f9fafb;">${escapeHtml(m.message || "")}</div>
+            </div>
+          `).join("")
+        : `<div class="info-row" style="color:#9ca3af;">Nenhuma mensagem enviada pela loja ou central ainda.</div>`;
+
+      openModal(
+        `Mensagens da Loja / Central — ${orderCode || "#" + orderId}`,
+        `
+          <div class="info-row" style="font-size:12px;color:#93c5fd;"><strong>Descrição da rota:</strong> ${escapeHtml(routeDesc)}</div>
+          ${noteHtml}
+          <div style="max-height:240px;overflow-y:auto;margin-bottom:10px;">${msgsHtml}</div>
+          <div style="display:flex;gap:8px;">
+            <input id="centralReplyInput" type="text" placeholder="Responder para loja ou central..." style="flex:1;padding:10px;border-radius:10px;border:1px solid var(--border);background:#111827;color:#fff;" />
+            <button id="sendCentralReplyBtn" class="btn-primary" type="button" style="width:auto;padding:10px 14px;">Enviar</button>
+          </div>
+        `
+      );
+
+      document.getElementById("sendCentralReplyBtn")?.addEventListener("click", async () => {
+        const inp = document.getElementById("centralReplyInput");
+        const txt = (inp && inp.value || "").trim();
+        if (!txt) return;
+        const r = await fetch(`/api/orders/${orderId}/messages`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message: txt, sender_role: "courier" }),
+        });
+        if (r.ok) {
+          await openCentralMessagesModal(orderId, orderCode);
+          if (typeof loadOrders === "function") loadOrders();
+        }
+      });
+    };
+
+    (function hookDeclinePersistence() {
+      if (!window.declinedOrderIds) window.declinedOrderIds = new Set();
+      if (!window.declinedOfferKeys) window.declinedOfferKeys = new Set();
+      const origFetch = window.fetch;
+      window.fetch = async function (...args) {
+        const resp = await origFetch.apply(this, args);
+        try {
+          const url = typeof args[0] === "string" ? args[0] : (args[0] && args[0].url) || "";
+          const opts = args[1] || {};
+          if (url.includes("/api/orders/") && String(opts.method || "").toUpperCase() === "PATCH" && opts.body) {
+            const parsed = JSON.parse(opts.body);
+            if (parsed && parsed.decline) {
+              const m = url.match(/\/api\/orders\/(\d+)/);
+              if (m) {
+                const oid = Number(m[1]);
+                window.declinedOrderIds.add(oid);
+                const found = (window.ordersList || []).find((x) => Number(x.id) === oid);
+                const key = `${oid}:${String((found && (found.offer_key || found.status)) || "").trim()}`;
+                window.declinedOfferKeys.add(key);
+                const arr = Array.from(window.declinedOfferKeys);
+                localStorage.setItem("rotasabor_declined_offers", JSON.stringify(arr.slice(-100)));
+              }
+            }
+          }
+        } catch (_) {}
+        return resp;
+      };
+    })();
+
   </script>
 </body>
 </html>
