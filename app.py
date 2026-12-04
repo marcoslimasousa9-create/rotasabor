@@ -308,20 +308,6 @@ def init_db():
                 ],
                 ensure_ascii=False,
             )
-            conn.execute(
-                """
-                INSERT INTO products (establishment_id, name, description, price, promo_price, max_addons, addons_json, is_active)
-                VALUES (?, ?, ?, ?, ?, ?, ?, 1)
-                """,
-                (st_id, "X-Sabor Especial", "Hambúrguer artesanal com queijo e molho da casa", 24.0, 18.9, 3, default_addons),
-            )
-            conn.execute(
-                """
-                INSERT INTO products (establishment_id, name, description, price, promo_price, max_addons, addons_json, is_active)
-                VALUES (?, ?, ?, ?, ?, ?, ?, 1)
-                """,
-                (st_id, "Marmita Executiva", "Arroz, feijão, carne grelhada e salada", 22.0, None, 2, default_addons),
-            )
 
         courier_count = conn.execute("SELECT COUNT(*) AS c FROM couriers").fetchone()["c"]
         if courier_count == 0:
@@ -889,6 +875,8 @@ def api_create_product():
     description = str(data.get("description") or "").strip()
     image_url = str(data.get("image_url") or "").strip()
     is_active = 1 if int(data.get("is_active", 1)) != 0 else 0
+    category = str(data.get("category") or "Lanche").strip() or "Lanche"
+    is_featured = 1 if str(data.get("is_featured") or "0").strip().lower() in ("1", "true", "on", "yes") else 0
 
     conn = get_db()
     st = conn.execute("SELECT id FROM establishments LIMIT 1").fetchone()
@@ -901,7 +889,7 @@ def api_create_product():
             INSERT INTO products (establishment_id, name, description, image_url, price, promo_price, max_addons, addons_json, is_active, category, is_featured)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
-            (st["id"], name, description, image_url, price, promo, max_addons, addons_json, is_active),
+            (st["id"], name, description, image_url, price, promo, max_addons, addons_json, is_active, category, is_featured),
         )
         row = conn.execute("SELECT * FROM products WHERE id = ?", (cur.lastrowid,)).fetchone()
     return jsonify(serialize_product(row)), 201
