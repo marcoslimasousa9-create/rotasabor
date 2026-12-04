@@ -1752,5 +1752,74 @@
 })();
 </script>
 
+
+<script>
+(function () {
+  const KEY_ONLINE = "rotasabor_courier_online_v1";
+
+  function getPersistedOnline() {
+    try { return localStorage.getItem(KEY_ONLINE) === "1"; } catch (_) { return false; }
+  }
+
+  function setPersistedOnline(val) {
+    try {
+      if (val) localStorage.setItem(KEY_ONLINE, "1");
+      else localStorage.setItem(KEY_ONLINE, "0");
+    } catch (_) {}
+  }
+
+  if (typeof window.setOnlineState === "function") {
+    const origSetOnline = window.setOnlineState;
+    window.setOnlineState = async function (targetOnline) {
+      setPersistedOnline(Boolean(targetOnline));
+      if (!targetOnline) {
+        try { if (typeof window.stopCallAlertsNow === "function") window.stopCallAlertsNow(); } catch (_) {}
+        try { if (typeof stopRinger === "function") stopRinger(); } catch (_) {}
+      }
+      return await origSetOnline.apply(this, arguments);
+    };
+  }
+
+  document.addEventListener("click", function (ev) {
+    const logoutBtn = ev.target && ev.target.closest ? ev.target.closest("#logoutBtn") : null;
+    if (logoutBtn) {
+      setPersistedOnline(false);
+      try { if (typeof window.stopCallAlertsNow === "function") window.stopCallAlertsNow(); } catch (_) {}
+      try { if (typeof stopRinger === "function") stopRinger(); } catch (_) {}
+    }
+  }, true);
+
+  function enforceOnlineGateOnCalls() {
+    try {
+      const onlineNow = (typeof isOnline !== "undefined") ? Boolean(isOnline) : getPersistedOnline();
+      if (!onlineNow) {
+        try { if (typeof stopRinger === "function") stopRinger(); } catch (_) {}
+        try { if (typeof window.forceStopCallAudio === "function") window.forceStopCallAudio(); } catch (_) {}
+      }
+    } catch (_) {}
+  }
+
+  setInterval(enforceOnlineGateOnCalls, 1200);
+
+  async function restoreOnlineIfDesired() {
+    try {
+      if (!getPersistedOnline()) return;
+      if (typeof isOnline !== "undefined" && !isOnline && typeof setOnlineState === "function") {
+        await setOnlineState(true).catch(() => {});
+      }
+    } catch (_) {}
+  }
+
+  window.addEventListener("load", () => {
+    setTimeout(restoreOnlineIfDesired, 1200);
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") {
+      setTimeout(restoreOnlineIfDesired, 600);
+    }
+  });
+})();
+</script>
+
 </body>
 </html>

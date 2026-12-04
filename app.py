@@ -9,6 +9,13 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY", "rotasabor-dev-secret-change-in-prod")
+from datetime import timedelta as _td
+app.permanent_session_lifetime = _td(days=365)
+app.config["SESSION_PERMANENT"] = True
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+app.config["SESSION_COOKIE_SECURE"] = True
+
 
 DEFAULT_USERNAME = os.environ.get("DEFAULT_USERNAME", "MarcosRLS1987")
 DEFAULT_PASSWORD = os.environ.get("DEFAULT_PASSWORD", "Marcos1987@")
@@ -645,7 +652,8 @@ def api_login():
     if raw_identifier.lower() == DEFAULT_USERNAME.lower() and password == DEFAULT_PASSWORD:
         if requested_role == "motoboy":
             session["user_id"] = 0
-            session["role"] = "motoboy"
+            session.permanent = True
+    session["role"] = "motoboy"
             return jsonify({"ok": True, "role": "motoboy", "redirect": "/motoboy"})
         if requested_role == "loja":
             session["user_id"] = 0
