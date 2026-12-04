@@ -1452,6 +1452,8 @@
     setInterval(loadOrders, 8000);
   </script>
 
+
+
 <script>
 (function () {
   function categoryArtDataUri(cat, name) {
@@ -1459,7 +1461,7 @@
     let emoji = "🍽️", c1 = "#16a34a", c2 = "#15803d", tag = "DESTAQUE";
     if (raw.includes("marmit") || raw.includes("prato") || raw.includes("refei")) {
       emoji = "🍱"; c1 = "#ea580c"; c2 = "#c2410c"; tag = "MARMITA";
-    } else if (raw.includes("lanch") || raw.includes("burg") || raw.includes("x-") || raw.includes("dog")) {
+    } else if (raw.includes("lanch") || raw.includes("lanhc") || raw.includes("burg") || raw.includes("x-") || raw.includes("dog")) {
       emoji = "🍔"; c1 = "#d97706"; c2 = "#b45309"; tag = "LANCHE";
     } else if (raw.includes("pizz")) {
       emoji = "🍕"; c1 = "#dc2626"; c2 = "#b91c1c"; tag = "PIZZA";
@@ -1470,14 +1472,31 @@
     return "data:image/svg+xml;utf8," + encodeURIComponent(svg);
   }
 
-  let selectedCat = "";
+  function getSelectedCat() {
+    const active = document.querySelector("#catsBar .cat-btn.on, .cat-btn.on[data-cat]");
+    return active ? String(active.getAttribute("data-cat") || "").trim() : "";
+  }
 
-  document.addEventListener("click", function (ev) {
-    const btn = ev.target && ev.target.closest ? ev.target.closest("#catsBar .cat-btn, .cat-btn[data-cat]") : null;
-    if (!btn) return;
-    selectedCat = String(btn.getAttribute("data-cat") || "").trim();
-    setTimeout(enhanceClientVitrine, 60);
-  }, true);
+  function matchesCategory(card, catFilter) {
+    if (!catFilter) return true;
+    const f = catFilter.toLowerCase();
+    const txt = String(card.textContent || "").toLowerCase();
+    const dCat = String(card.dataset.category || "").toLowerCase();
+    if (dCat.includes(f) || txt.includes(f)) return true;
+    if (f.includes("lanch")) {
+      return txt.includes("lanhc") || txt.includes("burg") || txt.includes("x-") || txt.includes("dog") || txt.includes("lanche");
+    }
+    if (f.includes("marmit")) {
+      return txt.includes("marmit") || txt.includes("prato") || txt.includes("refei");
+    }
+    if (f.includes("pizz")) {
+      return txt.includes("pizz");
+    }
+    if (f.includes("bebid")) {
+      return txt.includes("bebid") || txt.includes("refri") || txt.includes("suco") || txt.includes("água") || txt.includes("agua") || txt.includes("cerv");
+    }
+    return false;
+  }
 
   function enhanceClientVitrine() {
     try {
@@ -1486,12 +1505,12 @@
       const cards = Array.from(prodContainer.children || []);
       if (!cards.length) return;
 
-      const catFilter = selectedCat.toLowerCase();
+      const selectedCat = getSelectedCat();
       const scored = cards.map((card, idx) => {
         const txt = String(card.textContent || "").toLowerCase();
         const isFeat = txt.includes("destaque") || txt.includes("patrocin") || card.dataset.featured === "1";
-        const matchesCat = !catFilter || txt.includes(catFilter) || String(card.dataset.category || "").toLowerCase().includes(catFilter);
-        card.style.display = matchesCat ? "" : "none";
+        const ok = matchesCategory(card, selectedCat);
+        card.style.display = ok ? "" : "none";
 
         const imgs = card.querySelectorAll("img");
         imgs.forEach((img) => {
@@ -1509,30 +1528,36 @@
           card.prepend(badge);
         }
 
-        return { card, isFeat, matchesCat, idx };
+        return { card, isFeat, ok, idx };
       });
 
       scored
-        .filter((x) => x.matchesCat)
+        .filter((x) => x.ok)
         .sort((a, b) => (b.isFeat ? 1 : 0) - (a.isFeat ? 1 : 0) || a.idx - b.idx)
         .forEach((item) => prodContainer.appendChild(item.card));
     } catch (_) {}
   }
 
-  const obs = new MutationObserver(() => setTimeout(enhanceClientVitrine, 50));
+  document.addEventListener("click", function (ev) {
+    const btn = ev.target && ev.target.closest ? ev.target.closest("#catsBar .cat-btn, .cat-btn[data-cat]") : null;
+    if (!btn) return;
+    setTimeout(enhanceClientVitrine, 40);
+    setTimeout(enhanceClientVitrine, 180);
+  }, true);
+
+  const obs = new MutationObserver(() => setTimeout(enhanceClientVitrine, 40));
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", () => {
       const target = document.getElementById("productsList") || document.body;
       obs.observe(target, { childList: true, subtree: true });
-      setTimeout(enhanceClientVitrine, 300);
+      setTimeout(enhanceClientVitrine, 250);
     });
   } else {
     const target = document.getElementById("productsList") || document.body;
     obs.observe(target, { childList: true, subtree: true });
-    setTimeout(enhanceClientVitrine, 300);
+    setTimeout(enhanceClientVitrine, 250);
   }
 })();
 </script>
-
 </body>
 </html>
