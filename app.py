@@ -873,32 +873,32 @@ def _ensure_product_columns(conn):
 @app.post("/api/products")
 @login_required(["loja", "admin"])
 def api_create_product():
-    data = request.get_json(silent=True) or {}
-    name = str(data.get("name") or "").strip()
-    if not name:
-        return jsonify({"error": "Informe o nome do item."}), 400
-
     try:
-        price = max(0.0, round(float(data.get("price") or 0.0), 2))
-    except Exception:
-        return jsonify({"error": "Preço inválido."}), 400
+        data = request.get_json(silent=True) or {}
+        name = str(data.get("name") or "").strip()
+        if not name:
+            return jsonify({"error": "Informe o nome do item."}), 400
 
-    promo = _clean_promo_price(price, data.get("promo_price"))
-    max_addons = max(0, min(10, int(data.get("max_addons", 3) or 0)))
-    addons_json = json.dumps(_normalize_addons(data.get("addons", [])), ensure_ascii=False)
-    description = str(data.get("description") or "").strip()
-    image_url = str(data.get("image_url") or "").strip()
-    is_active = 1 if int(data.get("is_active", 1)) != 0 else 0
-    category = str(data.get("category") or "Lanche").strip() or "Lanche"
-    is_featured = 1 if str(data.get("is_featured") or "0").strip().lower() in ("1", "true", "on", "yes") else 0
+        try:
+            price = max(0.0, round(float(data.get("price") or 0.0), 2))
+        except Exception:
+            return jsonify({"error": "Preço inválido."}), 400
 
-    conn = get_db()
-    _ensure_product_columns(conn)
-    st = conn.execute("SELECT id FROM establishments LIMIT 1").fetchone()
-    if not st:
-        return jsonify({"error": "Estabelecimento não encontrado."}), 404
+        promo = _clean_promo_price(price, data.get("promo_price"))
+        max_addons = max(0, min(10, int(data.get("max_addons", 3) or 0)))
+        addons_json = json.dumps(_normalize_addons(data.get("addons", [])), ensure_ascii=False)
+        description = str(data.get("description") or "").strip()
+        image_url = str(data.get("image_url") or "").strip()
+        is_active = 1 if int(data.get("is_active", 1)) != 0 else 0
+        category = str(data.get("category") or "Lanche").strip() or "Lanche"
+        is_featured = 1 if str(data.get("is_featured") or "0").strip().lower() in ("1", "true", "on", "yes") else 0
 
-    try:
+        conn = get_db()
+        _ensure_product_columns(conn)
+        st = conn.execute("SELECT id FROM establishments LIMIT 1").fetchone()
+        if not st:
+            return jsonify({"error": "Estabelecimento não encontrado."}), 404
+
         with conn:
             cur = conn.execute(
                 """
@@ -910,7 +910,7 @@ def api_create_product():
             row = conn.execute("SELECT * FROM products WHERE id = ?", (cur.lastrowid,)).fetchone()
         return jsonify(serialize_product(row)), 201
     except Exception as exc:
-        return jsonify({"error": f"Falha ao salvar produto: {exc}"}), 400
+        return jsonify({"error": f"Erro no servidor ao criar produto: {type(exc).__name__}: {exc}"}), 500
 
 
 @app.patch("/api/products/<int:product_id>")
