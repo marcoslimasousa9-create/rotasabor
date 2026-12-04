@@ -1392,3 +1392,110 @@ Porção extra | 4.00"></textarea>
 
 </body>
 </html>
+
+<!-- rota_direct_create_v2 -->
+
+<script>
+(function () {
+  if (window.__rotaLojaDirectCreateBound) return;
+  window.__rotaLojaDirectCreateBound = true;
+
+  function splitAddons(raw) {
+    return String(raw || "")
+      .split("\n")
+      .map((l) => l.trim())
+      .filter(Boolean)
+      .map((l) => {
+        const parts = l.split("|");
+        const name = String(parts[0] || "").trim();
+        const extra = Number(String(parts[1] || "0").replace(",", ".").trim()) || 0;
+        return name ? { name, extra } : null;
+      })
+      .filter(Boolean);
+  }
+
+  async function handleDirectAdd(ev) {
+    const btn = ev.target && ev.target.closest ? ev.target.closest("button[type='submit']") : null;
+    const form = btn ? btn.closest("form") : (ev.target && ev.target.tagName === "FORM" ? ev.target : null);
+    if (!form) return;
+
+    const nameInput = form.querySelector("input[placeholder*='X-Bacon'], #prodName, [name='name']");
+    const priceInput = form.querySelector("#prodPrice, [name='price']");
+    if (!nameInput || !priceInput) return;
+
+    ev.preventDefault();
+    ev.stopImmediatePropagation();
+
+    const promoInput = form.querySelector("#prodPromo, [name='promo_price']");
+    const maxAddInput = form.querySelector("#prodMaxAddons, [name='max_addons']");
+    const catSelect = form.querySelector("#prodCategory, select");
+    const featCheck = form.querySelector("#prodFeatured, input[type='checkbox']");
+    const imgInput = form.querySelector("#prodImage, [name='image_url']");
+    const descInput = form.querySelector("#prodDesc, [name='description']");
+    const addonsArea = form.querySelector("#prodAddonsText, textarea");
+
+    const name = String(nameInput.value || "").trim();
+    const price = Number(String(priceInput.value || "0").replace(",", ".").trim());
+    const promoRaw = String((promoInput && promoInput.value) || "").replace(",", ".").trim();
+    const promo_price = promoRaw ? Number(promoRaw) : null;
+    const max_addons = Number((maxAddInput && maxAddInput.value) || 3) || 0;
+    const category = String((catSelect && catSelect.value) || "Lanche").trim() || "Lanche";
+    const is_featured = featCheck ? (featCheck.checked ? 1 : 0) : 0;
+    let image_url = String((imgInput && imgInput.value) || "").trim();
+    if (!image_url && typeof window.rotaCategorySvg === "function") {
+      image_url = window.rotaCategorySvg(category);
+    }
+    const description = String((descInput && descInput.value) || "").trim();
+    const addons = splitAddons(addonsArea && addonsArea.value);
+
+    if (!name) {
+      alert("Digite o nome do item.");
+      return;
+    }
+    if (!Number.isFinite(price) || price <= 0) {
+      alert("Digite um preço válido maior que zero.");
+      return;
+    }
+
+    try {
+      const r = await fetch("/api/products", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name,
+          price,
+          promo_price,
+          max_addons,
+          category,
+          is_featured,
+          image_url,
+          description,
+          addons,
+          is_active: 1,
+        }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        alert(j.error || ("Erro " + r.status + " ao salvar o produto."));
+        return;
+      }
+      nameInput.value = "";
+      priceInput.value = "";
+      if (promoInput) promoInput.value = "";
+      if (descInput) descInput.value = "";
+      if (imgInput) imgInput.value = "";
+      if (featCheck) featCheck.checked = false;
+
+      if (typeof window.loadProducts === "function") {
+        await window.loadProducts();
+      } else {
+        location.reload();
+      }
+    } catch (e) {
+      alert("Erro de rede ao salvar produto: " + (e && e.message ? e.message : e));
+    }
+  }
+
+  document.addEventListener("submit", handleDirectAdd, true);
+})();
+</script>
