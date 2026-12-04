@@ -1002,5 +1002,140 @@ Porção extra | 4.00"></textarea>
     </div>
   </div>
 
+
+<style>
+  @keyframes rotaBlinkRed {
+    0%, 100% { background-color: rgba(220, 38, 38, 0.22); border-color: #ef4444; box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+    50% { background-color: rgba(220, 38, 38, 0.85); border-color: #fca5a5; box-shadow: 0 0 18px 4px rgba(239, 68, 68, 0.85); color: #ffffff; }
+  }
+  .rota-msg-alert-blink {
+    animation: rotaBlinkRed 0.9s infinite !important;
+  }
+</style>
+<script>
+(function () {
+  function closeActionModalNow() {
+    const m = document.getElementById("actionDescModal");
+    if (m) {
+      m.classList.remove("open");
+      m.style.display = "none";
+      setTimeout(() => { if (!m.classList.contains("open")) m.style.display = ""; }, 50);
+    }
+    try { if (typeof actionDescState !== "undefined") actionDescState = null; } catch (_) {}
+  }
+
+  document.addEventListener("click", function (ev) {
+    const btn = ev.target && ev.target.closest ? ev.target.closest("#closeActionDescBtn, [data-close-action-desc]") : null;
+    if (btn) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      closeActionModalNow();
+    }
+  }, true);
+
+  let lojaMsgBeepCtx = null;
+  let lojaUnreadMsgCount = 0;
+  let lojaSeenMsgKeys = new Set();
+  try {
+    JSON.parse(localStorage.getItem("rotasabor_loja_seen_msgs") || "[]").forEach((k) => lojaSeenMsgKeys.add(String(k)));
+  } catch (_) {}
+
+  function playLojaMessageChime() {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!lojaMsgBeepCtx) lojaMsgBeepCtx = new AC();
+      if (lojaMsgBeepCtx.state === "suspended") lojaMsgBeepCtx.resume().catch(() => {});
+      const now = lojaMsgBeepCtx.currentTime;
+      const notes = [880, 1174.66, 880, 1318.5];
+      notes.forEach((freq, idx) => {
+        const osc = lojaMsgBeepCtx.createOscillator();
+        const gain = lojaMsgBeepCtx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(freq, now + idx * 0.11);
+        gain.gain.setValueAtTime(0.001, now + idx * 0.11);
+        gain.gain.exponentialRampToValueAtTime(0.35, now + idx * 0.11 + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.11 + 0.1);
+        osc.connect(gain);
+        gain.connect(lojaMsgBeepCtx.destination);
+        osc.start(now + idx * 0.11);
+        osc.stop(now + idx * 0.11 + 0.11);
+      });
+    } catch (_) {}
+  }
+
+  function applyLojaBlinkState(active) {
+    const targets = document.querySelectorAll('button[onclick*="openChat"], .btn-chat, #lojaMsgAlertBanner');
+    targets.forEach((el) => {
+      if (active) el.classList.add("rota-msg-alert-blink");
+      else el.classList.remove("rota-msg-alert-blink");
+    });
+  }
+
+  function ensureLojaBanner() {
+    let banner = document.getElementById("lojaMsgAlertBanner");
+    if (!banner) {
+      banner = document.createElement("div");
+      banner.id = "lojaMsgAlertBanner";
+      banner.style.cssText = "display:none;position:fixed;top:12px;right:12px;z-index:9999;padding:10px 14px;border-radius:10px;border:2px solid #ef4444;background:#7f1d1d;color:#fff;font-weight:700;cursor:pointer;";
+      banner.textContent = "Nova mensagem no pedido! Clique para abrir";
+      banner.addEventListener("click", () => {
+        lojaUnreadMsgCount = 0;
+        applyLojaBlinkState(false);
+        banner.style.display = "none";
+      });
+      document.body.appendChild(banner);
+    }
+    if (lojaUnreadMsgCount > 0) {
+      banner.textContent = `Nova mensagem (${lojaUnreadMsgCount}) • Clique para ver`;
+      banner.style.display = "block";
+      applyLojaBlinkState(true);
+    } else {
+      banner.style.display = "none";
+      applyLojaBlinkState(false);
+    }
+  }
+
+  async function pollLojaIncomingMessages() {
+    try {
+      const list = Array.isArray(window.ordersCache) ? window.ordersCache : [];
+      let foundNew = false;
+      for (const o of list.slice(0, 12)) {
+        if (!o || !o.id) continue;
+        const r = await fetch(`/api/orders/${o.id}/messages`);
+        if (!r.ok) continue;
+        const msgs = await r.json();
+        if (!Array.isArray(msgs)) continue;
+        for (const m of msgs) {
+          const role = String((m && (m.sender_role || m.sender_name)) || "").toLowerCase();
+          if (role.includes("loja") || role.includes("store")) continue;
+          const key = `${o.id}:${m.id || m.created_at || ""}:${m.message || ""}`;
+          if (!lojaSeenMsgKeys.has(key)) {
+            lojaSeenMsgKeys.add(key);
+            lojaUnreadMsgCount += 1;
+            foundNew = true;
+          }
+        }
+      }
+      if (foundNew) {
+        try { localStorage.setItem("rotasabor_loja_seen_msgs", JSON.stringify(Array.from(lojaSeenMsgKeys).slice(-300))); } catch (_) {}
+        playLojaMessageChime();
+      }
+      ensureLojaBanner();
+    } catch (_) {}
+  }
+
+  setInterval(() => {
+    if (lojaUnreadMsgCount > 0) {
+      playLojaMessageChime();
+      ensureLojaBanner();
+    }
+  }, 60000);
+
+  setInterval(pollLojaIncomingMessages, 6000);
+  setTimeout(pollLojaIncomingMessages, 1500);
+})();
+</script>
+
 </body>
 </html>

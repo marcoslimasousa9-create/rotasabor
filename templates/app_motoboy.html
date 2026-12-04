@@ -1435,5 +1435,190 @@
     })();
 
   </script>
+
+<style>
+  @keyframes rotaMotoboyBlinkRed {
+    0%, 100% { background-color: rgba(185, 28, 28, 0.25); border-color: #ef4444; box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.75); }
+    50% { background-color: rgba(220, 38, 38, 0.92); border-color: #fecaca; box-shadow: 0 0 20px 5px rgba(239, 68, 68, 0.95); color: #ffffff; }
+  }
+  .rota-motoboy-blink {
+    animation: rotaMotoboyBlinkRed 0.85s infinite !important;
+  }
+</style>
+<script>
+(function () {
+  try {
+    const savedOnline = localStorage.getItem("rotasabor_courier_keep_online");
+    if (savedOnline === "1") {
+      window.__keepCourierOnline = true;
+    }
+  } catch (_) {}
+
+  let msgAudioCtx = null;
+  let unreadCentralLojaCount = 0;
+  let lastOrderIdForMsg = null;
+  let lastCodeForMsg = null;
+  const seenCourierMsgKeys = new Set();
+  try {
+    JSON.parse(localStorage.getItem("rotasabor_mb_seen_msgs") || "[]").forEach((k) => seenCourierMsgKeys.add(String(k)));
+  } catch (_) {}
+
+  function playMessageAlertSound() {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!msgAudioCtx) msgAudioCtx = new AC();
+      if (msgAudioCtx.state === "suspended") msgAudioCtx.resume().catch(() => {});
+      const t0 = msgAudioCtx.currentTime;
+      const freqs = [987.77, 1318.51, 987.77, 1567.98];
+      freqs.forEach((f, i) => {
+        const osc = msgAudioCtx.createOscillator();
+        const g = msgAudioCtx.createGain();
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(f, t0 + i * 0.11);
+        g.gain.setValueAtTime(0.001, t0 + i * 0.11);
+        g.gain.exponentialRampToValueAtTime(0.45, t0 + i * 0.11 + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.001, t0 + i * 0.11 + 0.1);
+        osc.connect(g);
+        g.connect(msgAudioCtx.destination);
+        osc.start(t0 + i * 0.11);
+        osc.stop(t0 + i * 0.11 + 0.11);
+      });
+      if (navigator.vibrate) navigator.vibrate([250, 120, 250]);
+    } catch (_) {}
+  }
+
+  function playLoudCallBoost() {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!msgAudioCtx) msgAudioCtx = new AC();
+      if (msgAudioCtx.state === "suspended") msgAudioCtx.resume().catch(() => {});
+      const t0 = msgAudioCtx.currentTime;
+      for (let k = 0; k < 3; k++) {
+        const start = t0 + k * 0.28;
+        const osc = msgAudioCtx.createOscillator();
+        const g = msgAudioCtx.createGain();
+        osc.type = "square";
+        osc.frequency.setValueAtTime(1046.5, start);
+        osc.frequency.setValueAtTime(1396.9, start + 0.12);
+        g.gain.setValueAtTime(0.001, start);
+        g.gain.exponentialRampToValueAtTime(0.65, start + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.001, start + 0.24);
+        osc.connect(g);
+        g.connect(msgAudioCtx.destination);
+        osc.start(start);
+        osc.stop(start + 0.25);
+      }
+      if (navigator.vibrate) navigator.vibrate([500, 150, 500, 150, 700]);
+      if ("Notification" in window && Notification.permission === "granted") {
+        new Notification("ROTA SABOR — NOVA CHAMADA DE CORRIDA!", {
+          body: "Toque para abrir o app e aceitar ou recusar a corrida.",
+          requireInteraction: true,
+          tag: "rotasabor-call-alert",
+        });
+      }
+    } catch (_) {}
+  }
+
+  function syncCourierBlinkUI() {
+    const btns = document.querySelectorAll('button[onclick*="openCentralMessagesModal"], button[onclick*="openCourierChat"]');
+    btns.forEach((b) => {
+      if (unreadCentralLojaCount > 0) b.classList.add("rota-motoboy-blink");
+      else b.classList.remove("rota-motoboy-blink");
+    });
+    let floatBtn = document.getElementById("motoboyMsgBlinkFloat");
+    if (unreadCentralLojaCount > 0) {
+      if (!floatBtn) {
+        floatBtn = document.createElement("button");
+        floatBtn.id = "motoboyMsgBlinkFloat";
+        floatBtn.type = "button";
+        floatBtn.style.cssText = "position:fixed;top:58px;right:12px;z-index:9999;padding:9px 13px;border-radius:10px;border:2px solid #fecaca;background:#dc2626;color:#fff;font-weight:800;cursor:pointer;";
+        floatBtn.addEventListener("click", () => {
+          const oid = lastOrderIdForMsg || ((window.ordersList && window.ordersList[0] && window.ordersList[0].id) || null);
+          const code = lastCodeForMsg || ((window.ordersList && window.ordersList[0] && window.ordersList[0].order_code) || "");
+          unreadCentralLojaCount = 0;
+          syncCourierBlinkUI();
+          if (oid && typeof window.openCentralMessagesModal === "function") {
+            window.openCentralMessagesModal(oid, code);
+          }
+        });
+        document.body.appendChild(floatBtn);
+      }
+      floatBtn.textContent = `🚨 Msg Loja/Central (${unreadCentralLojaCount})`;
+      floatBtn.classList.add("rota-motoboy-blink");
+      floatBtn.style.display = "block";
+    } else if (floatBtn) {
+      floatBtn.classList.remove("rota-motoboy-blink");
+      floatBtn.style.display = "none";
+    }
+  }
+
+  async function pollCourierMessages() {
+    try {
+      const list = Array.isArray(window.ordersList) ? window.ordersList : [];
+      let hasNew = false;
+      for (const o of list.slice(0, 10)) {
+        if (!o || !o.id) continue;
+        const r = await fetch(`/api/orders/${o.id}/messages`);
+        if (!r.ok) continue;
+        const msgs = await r.json();
+        if (!Array.isArray(msgs)) continue;
+        for (const m of msgs) {
+          const role = String((m && (m.sender_role || m.sender_name)) || "").toLowerCase();
+          if (role.includes("courier") || role.includes("motoboy") || role.includes("entregador")) continue;
+          const key = `${o.id}:${m.id || m.created_at || ""}:${m.message || ""}`;
+          if (!seenCourierMsgKeys.has(key)) {
+            seenCourierMsgKeys.add(key);
+            unreadCentralLojaCount += 1;
+            lastOrderIdForMsg = o.id;
+            lastCodeForMsg = o.order_code || `#${o.id}`;
+            hasNew = true;
+          }
+        }
+      }
+      if (hasNew) {
+        try { localStorage.setItem("rotasabor_mb_seen_msgs", JSON.stringify(Array.from(seenCourierMsgKeys).slice(-300))); } catch (_) {}
+        playMessageAlertSound();
+      }
+      syncCourierBlinkUI();
+    } catch (_) {}
+  }
+
+  let lastCallBoostAt = 0;
+  setInterval(() => {
+    if (unreadCentralLojaCount > 0) {
+      playMessageAlertSound();
+      syncCourierBlinkUI();
+    }
+    const list = Array.isArray(window.ordersList) ? window.ordersList : [];
+    const calling = list.some((o) => {
+      const st = String((o && o.status) || "").toLowerCase();
+      return st === "chamando" || st === "aguardando entregador" || st === "aguardando_entregador";
+    });
+    if (calling && Date.now() - lastCallBoostAt > 4500) {
+      lastCallBoostAt = Date.now();
+      playLoudCallBoost();
+    }
+  }, 4000);
+
+  setInterval(() => {
+    if (unreadCentralLojaCount > 0) playMessageAlertSound();
+  }, 60000);
+
+  setInterval(pollCourierMessages, 6000);
+  setTimeout(pollCourierMessages, 1500);
+
+  window.addEventListener("focus", () => {
+    try {
+      if (localStorage.getItem("rotasabor_courier_keep_online") === "1" && typeof setOnlineState === "function") {
+        setOnlineState(true).catch(() => {});
+      }
+    } catch (_) {}
+    pollCourierMessages();
+  });
+})();
+</script>
+
 </body>
 </html>
