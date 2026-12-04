@@ -1559,5 +1559,137 @@
   }
 })();
 </script>
+
+<script>
+(function () {
+  const SNAP_KEY = "rotasabor_all_products_snap_v1";
+
+  function artFor(cat, name) {
+    const raw = `${cat || ""} ${name || ""}`.toLowerCase();
+    let emoji = "🍽️", c1 = "#16a34a", c2 = "#15803d", tag = "ITEM";
+    if (raw.includes("marmit") || raw.includes("prato") || raw.includes("refei")) {
+      emoji = "🍱"; c1 = "#ea580c"; c2 = "#c2410c"; tag = "MARMITA";
+    } else if (raw.includes("lanch") || raw.includes("lanhc") || raw.includes("burg") || raw.includes("x-") || raw.includes("dog")) {
+      emoji = "🍔"; c1 = "#d97706"; c2 = "#b45309"; tag = "LANCHE";
+    } else if (raw.includes("pizz")) {
+      emoji = "🍕"; c1 = "#dc2626"; c2 = "#b91c1c"; tag = "PIZZA";
+    } else if (raw.includes("bebid") || raw.includes("refri") || raw.includes("suco") || raw.includes("água") || raw.includes("agua") || raw.includes("cerv")) {
+      emoji = "🥤"; c1 = "#0284c7"; c2 = "#0369a1"; tag = "BEBIDA";
+    }
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${c1}"/><stop offset="100%" stop-color="${c2}"/></linearGradient></defs><rect width="128" height="128" rx="18" fill="url(#bg)"/><text x="64" y="66" font-size="46" text-anchor="middle" dominant-baseline="middle">${emoji}</text><text x="64" y="108" font-family="Arial,sans-serif" font-size="11" font-weight="bold" fill="#ffffff" text-anchor="middle">${tag}</text></svg>`;
+    return "data:image/svg+xml;utf8," + encodeURIComponent(svg);
+  }
+
+  function currentCat() {
+    const active = document.querySelector("#catsBar .cat-btn.on, .cat-btn.on[data-cat]");
+    return active ? String(active.getAttribute("data-cat") || "").trim() : "";
+  }
+
+  function itemMatchesCat(text, cat) {
+    if (!cat) return true;
+    const f = cat.toLowerCase();
+    const t = String(text || "").toLowerCase();
+    if (t.includes(f)) return true;
+    if (f.includes("lanch")) return t.includes("lanhc") || t.includes("burg") || t.includes("x-") || t.includes("dog") || t.includes("lanche");
+    if (f.includes("marmit")) return t.includes("marmit") || t.includes("prato") || t.includes("refei");
+    if (f.includes("pizz")) return t.includes("pizz");
+    if (f.includes("bebid")) return t.includes("bebid") || t.includes("refri") || t.includes("suco") || t.includes("água") || t.includes("agua") || t.includes("cerv");
+    return false;
+  }
+
+  function captureSnapshotIfAll() {
+    const box = document.getElementById("productsList");
+    if (!box || currentCat() !== "") return;
+    const cards = Array.from(box.querySelectorAll(".prod-card, .item-row, [data-product-id]"));
+    if (!cards.length) return;
+    const snap = cards.map((c) => {
+      const img = c.querySelector("img");
+      const src = img ? (img.getAttribute("src") || "") : "";
+      const txt = c.innerText || c.textContent || "";
+      return { html: c.outerHTML, text: txt, imgSrc: src };
+    });
+    if (snap.length) {
+      try { sessionStorage.setItem(SNAP_KEY, JSON.stringify(snap)); } catch (_) {}
+    }
+  }
+
+  function readSnapshot() {
+    try {
+      const raw = sessionStorage.getItem(SNAP_KEY);
+      return raw ? JSON.parse(raw) : [];
+    } catch (_) { return []; }
+  }
+
+  function applyCategoryAndFeatured() {
+    const box = document.getElementById("productsList");
+    if (!box) return;
+    const cat = currentCat();
+    if (!cat) {
+      captureSnapshotIfAll();
+      return;
+    }
+
+    const snap = readSnapshot();
+    const currentCards = Array.from(box.children || []);
+    const matched = [];
+
+    for (const item of snap) {
+      if (itemMatchesCat(item.text, cat)) {
+        const temp = document.createElement("div");
+        temp.innerHTML = item.html.trim();
+        const el = temp.firstElementChild;
+        if (!el) continue;
+        const img = el.querySelector("img");
+        if (img && (!img.getAttribute("src") || img.getAttribute("src").startsWith("data:image/svg"))) {
+          img.src = artFor(cat, item.text);
+        }
+        const isFeat = item.text.toLowerCase().includes("destaque") || item.text.toLowerCase().includes("patrocin");
+        if (isFeat && !el.querySelector(".rota-feat-badge")) {
+          const b = document.createElement("span");
+          b.className = "rota-feat-badge";
+          b.textContent = "⭐ DESTAQUE";
+          b.style.cssText = "display:inline-block;background:#fef08a;color:#854d0e;font-weight:800;font-size:11px;padding:2px 8px;border-radius:999px;margin-bottom:6px;";
+          el.prepend(b);
+        }
+        matched.push({ el, isFeat });
+      }
+    }
+
+    // Tambem inclui cards presentes no DOM que batam com a categoria
+    for (const c of currentCards) {
+      const t = c.innerText || c.textContent || "";
+      if (itemMatchesCat(t, cat) && !matched.some((m) => (m.el.textContent || "").trim() === t.trim())) {
+        const clone = c.cloneNode(true);
+        clone.style.display = "";
+        matched.push({ el: clone, isFeat: t.toLowerCase().includes("destaque") });
+      }
+    }
+
+    if (matched.length > 0) {
+      matched.sort((a, b) => (b.isFeat ? 1 : 0) - (a.isFeat ? 1 : 0));
+      box.innerHTML = "";
+      matched.forEach((m) => box.appendChild(m.el));
+    }
+  }
+
+  document.addEventListener("click", function (ev) {
+    const btn = ev.target && ev.target.closest ? ev.target.closest("#catsBar .cat-btn, .cat-btn[data-cat]") : null;
+    if (!btn) return;
+    setTimeout(applyCategoryAndFeatured, 60);
+    setTimeout(applyCategoryAndFeatured, 220);
+  }, true);
+
+  setInterval(() => {
+    if (currentCat() === "") captureSnapshotIfAll();
+  }, 1500);
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", () => setTimeout(captureSnapshotIfAll, 400));
+  } else {
+    setTimeout(captureSnapshotIfAll, 400);
+  }
+})();
+</script>
+
 </body>
 </html>
