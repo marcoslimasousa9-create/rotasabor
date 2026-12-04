@@ -162,7 +162,25 @@
             <input id="prodMaxAddons" type="number" min="0" max="10" value="3" />
           </div>
         </div>
-        <div class="grid-2">
+                <div class="grid-2">
+          <div class="field">
+            <label for="prodCategory">Categoria do item (aparece no site do cliente)</label>
+            <select id="prodCategory">
+              <option value="Marmita">🍱 Marmita</option>
+              <option value="Lanche" selected>🍔 Lanche</option>
+              <option value="Pizza">🍕 Pizza</option>
+              <option value="Bebida">🥤 Bebida</option>
+              <option value="Outros">🍽️ Outros</option>
+            </select>
+          </div>
+          <div class="field" style="display:flex;align-items:flex-end;padding-bottom:6px;">
+            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin:0;">
+              <input id="prodFeatured" type="checkbox" style="width:auto;" />
+              <span>⭐ Destaque na frente da vitrine (pacote/propaganda)</span>
+            </label>
+          </div>
+        </div>
+<div class="grid-2">
           <div class="field">
             <label for="prodImage">Foto do produto (URL da imagem)</label>
             <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
@@ -1328,6 +1346,46 @@ Porção extra | 4.00"></textarea>
     document.addEventListener("DOMContentLoaded", () => setTimeout(trySilentAutoLoginIfOnLoginPage, 150));
   } else {
     setTimeout(trySilentAutoLoginIfOnLoginPage, 150);
+  }
+})();
+</script>
+
+
+<script>
+(function () {
+  window.rotaCategorySvg = function (cat) {
+    const c = String(cat || "").toLowerCase();
+    let emoji = "🍽️", bg1 = "#16a34a", bg2 = "#15803d", label = "ITEM";
+    if (c.includes("marmit")) { emoji = "🍱"; bg1 = "#ea580c"; bg2 = "#c2410c"; label = "MARMITA"; }
+    else if (c.includes("lanch")) { emoji = "🍔"; bg1 = "#d97706"; bg2 = "#b45309"; label = "LANCHE"; }
+    else if (c.includes("pizz")) { emoji = "🍕"; bg1 = "#dc2626"; bg2 = "#b91c1c"; label = "PIZZA"; }
+    else if (c.includes("bebid")) { emoji = "🥤"; bg1 = "#0284c7"; bg2 = "#0369a1"; label = "BEBIDA"; }
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${bg1}"/><stop offset="100%" stop-color="${bg2}"/></linearGradient></defs><rect width="120" height="120" rx="16" fill="url(#g)"/><text x="60" y="64" font-size="44" text-anchor="middle" dominant-baseline="middle">${emoji}</text><text x="60" y="102" font-family="Arial,sans-serif" font-size="11" font-weight="bold" fill="#ffffff" text-anchor="middle">${label}</text></svg>`;
+    return "data:image/svg+xml;utf8," + encodeURIComponent(svg);
+  };
+
+  // Envia category e is_featured ao criar item via fetch em /api/
+  const origF = window.fetch;
+  if (typeof origF === "function" && !origF.__lojaCatWrapped) {
+    window.fetch = async function (...args) {
+      const url = typeof args[0] === "string" ? args[0] : (args[0] && args[0].url) || "";
+      const opts = Object.assign({}, args[1] || {});
+      const method = String(opts.method || "GET").toUpperCase();
+      if ((url.includes("/products") || url.includes("/menu") || url.includes("/items")) && method === "POST" && typeof opts.body === "string") {
+        try {
+          const b = JSON.parse(opts.body);
+          const catEl = document.getElementById("prodCategory");
+          const featEl = document.getElementById("prodFeatured");
+          if (catEl && !b.category) b.category = catEl.value || "Lanche";
+          if (featEl && b.is_featured === undefined) b.is_featured = featEl.checked ? 1 : 0;
+          if (!b.image_url) b.image_url = window.rotaCategorySvg(b.category);
+          opts.body = JSON.stringify(b);
+          args[1] = opts;
+        } catch (_) {}
+      }
+      return await origF.apply(this, args);
+    };
+    window.fetch.__lojaCatWrapped = true;
   }
 })();
 </script>

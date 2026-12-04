@@ -1451,5 +1451,88 @@
     init();
     setInterval(loadOrders, 8000);
   </script>
+
+<script>
+(function () {
+  function categoryArtDataUri(cat, name) {
+    const raw = `${cat || ""} ${name || ""}`.toLowerCase();
+    let emoji = "🍽️", c1 = "#16a34a", c2 = "#15803d", tag = "DESTAQUE";
+    if (raw.includes("marmit") || raw.includes("prato") || raw.includes("refei")) {
+      emoji = "🍱"; c1 = "#ea580c"; c2 = "#c2410c"; tag = "MARMITA";
+    } else if (raw.includes("lanch") || raw.includes("burg") || raw.includes("x-") || raw.includes("dog")) {
+      emoji = "🍔"; c1 = "#d97706"; c2 = "#b45309"; tag = "LANCHE";
+    } else if (raw.includes("pizz")) {
+      emoji = "🍕"; c1 = "#dc2626"; c2 = "#b91c1c"; tag = "PIZZA";
+    } else if (raw.includes("bebid") || raw.includes("refri") || raw.includes("suco") || raw.includes("água") || raw.includes("agua") || raw.includes("cerv")) {
+      emoji = "🥤"; c1 = "#0284c7"; c2 = "#0369a1"; tag = "BEBIDA";
+    }
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${c1}"/><stop offset="100%" stop-color="${c2}"/></linearGradient></defs><rect width="128" height="128" rx="18" fill="url(#bg)"/><text x="64" y="66" font-size="46" text-anchor="middle" dominant-baseline="middle">${emoji}</text><text x="64" y="108" font-family="Arial,sans-serif" font-size="11" font-weight="bold" fill="#ffffff" text-anchor="middle">${tag}</text></svg>`;
+    return "data:image/svg+xml;utf8," + encodeURIComponent(svg);
+  }
+
+  let selectedCat = "";
+
+  document.addEventListener("click", function (ev) {
+    const btn = ev.target && ev.target.closest ? ev.target.closest("#catsBar .cat-btn, .cat-btn[data-cat]") : null;
+    if (!btn) return;
+    selectedCat = String(btn.getAttribute("data-cat") || "").trim();
+    setTimeout(enhanceClientVitrine, 60);
+  }, true);
+
+  function enhanceClientVitrine() {
+    try {
+      const prodContainer = document.getElementById("productsList");
+      if (!prodContainer) return;
+      const cards = Array.from(prodContainer.children || []);
+      if (!cards.length) return;
+
+      const catFilter = selectedCat.toLowerCase();
+      const scored = cards.map((card, idx) => {
+        const txt = String(card.textContent || "").toLowerCase();
+        const isFeat = txt.includes("destaque") || txt.includes("patrocin") || card.dataset.featured === "1";
+        const matchesCat = !catFilter || txt.includes(catFilter) || String(card.dataset.category || "").toLowerCase().includes(catFilter);
+        card.style.display = matchesCat ? "" : "none";
+
+        const imgs = card.querySelectorAll("img");
+        imgs.forEach((img) => {
+          const src = String(img.getAttribute("src") || "").trim();
+          if (!src || src.includes("sem_foto") || src.endsWith("/undefined")) {
+            img.src = categoryArtDataUri(selectedCat || txt, txt);
+          }
+        });
+
+        if (isFeat && !card.querySelector(".rota-feat-badge")) {
+          const badge = document.createElement("span");
+          badge.className = "rota-feat-badge";
+          badge.textContent = "⭐ DESTAQUE";
+          badge.style.cssText = "display:inline-block;background:#fef08a;color:#854d0e;font-weight:800;font-size:11px;padding:2px 8px;border-radius:999px;margin-bottom:6px;";
+          card.prepend(badge);
+        }
+
+        return { card, isFeat, matchesCat, idx };
+      });
+
+      scored
+        .filter((x) => x.matchesCat)
+        .sort((a, b) => (b.isFeat ? 1 : 0) - (a.isFeat ? 1 : 0) || a.idx - b.idx)
+        .forEach((item) => prodContainer.appendChild(item.card));
+    } catch (_) {}
+  }
+
+  const obs = new MutationObserver(() => setTimeout(enhanceClientVitrine, 50));
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", () => {
+      const target = document.getElementById("productsList") || document.body;
+      obs.observe(target, { childList: true, subtree: true });
+      setTimeout(enhanceClientVitrine, 300);
+    });
+  } else {
+    const target = document.getElementById("productsList") || document.body;
+    obs.observe(target, { childList: true, subtree: true });
+    setTimeout(enhanceClientVitrine, 300);
+  }
+})();
+</script>
+
 </body>
 </html>
