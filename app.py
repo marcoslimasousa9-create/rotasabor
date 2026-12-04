@@ -371,6 +371,8 @@ def serialize_product(row):
         "max_addons": max(0, min(10, max_addons)),
         "addons": addons,
         "is_active": int(row["is_active"] if row["is_active"] is not None else 1),
+        "category": (row["category"] if "category" in row.keys() and row["category"] else "Lanche"),
+        "is_featured": int(row["is_featured"] if "is_featured" in row.keys() and row["is_featured"] is not None else 0),
     }
 
 
