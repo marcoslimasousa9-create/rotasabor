@@ -1620,5 +1620,58 @@
 })();
 </script>
 
+
+<script>
+(function () {
+  function stopCallAlertsNow() {
+    try { if (typeof lastCallBoostAt !== "undefined") lastCallBoostAt = Date.now() + 600000; } catch (_) {}
+    try { if (typeof window.forceStopCallAudio === "function") window.forceStopCallAudio(); } catch (_) {}
+    try { if (typeof stopRinger === "function") stopRinger(); } catch (_) {}
+    try { if (navigator.vibrate) navigator.vibrate(0); } catch (_) {}
+  }
+
+  function clearCourierMsgAlertsNow() {
+    try { if (typeof unreadCentralLojaCount !== "undefined") unreadCentralLojaCount = 0; } catch (_) {}
+    document.querySelectorAll(".rota-motoboy-blink").forEach((el) => {
+      el.classList.remove("rota-motoboy-blink");
+    });
+    const floatBtn = document.getElementById("motoboyMsgBlinkFloat");
+    if (floatBtn) floatBtn.style.display = "none";
+  }
+
+  window.stopCallAlertsNow = stopCallAlertsNow;
+  window.clearCourierMsgAlertsNow = clearCourierMsgAlertsNow;
+
+  const origFetch = window.fetch;
+  window.fetch = async function (...args) {
+    const resp = await origFetch.apply(this, args);
+    try {
+      const url = typeof args[0] === "string" ? args[0] : (args[0] && args[0].url) || "";
+      const opts = args[1] || {};
+      const method = String(opts.method || "GET").toUpperCase();
+      if (url.includes("/messages") && method === "POST" && resp.ok) {
+        clearCourierMsgAlertsNow();
+      }
+      if (url.includes("/api/orders/") && (method === "PATCH" || method === "POST") && opts.body && resp.ok) {
+        const bodyStr = String(opts.body);
+        if (bodyStr.includes("accept") || bodyStr.includes("decline") || bodyStr.includes("Aceito") || bodyStr.includes("Em rota") || bodyStr.includes("Entregue")) {
+          stopCallAlertsNow();
+        }
+      }
+    } catch (_) {}
+    return resp;
+  };
+
+  document.addEventListener("click", function (ev) {
+    const t = ev.target && ev.target.closest ? ev.target.closest("button") : null;
+    if (!t) return;
+    const txt = String(t.textContent || "").toLowerCase();
+    if (txt.includes("aceitar") || txt.includes("rejeitar") || txt.includes("recusar") || txt.includes("cheguei")) {
+      stopCallAlertsNow();
+    }
+  }, true);
+})();
+</script>
+
 </body>
 </html>

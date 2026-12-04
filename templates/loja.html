@@ -1137,5 +1137,37 @@ Porção extra | 4.00"></textarea>
 })();
 </script>
 
+
+<script>
+(function () {
+  function clearLojaMsgAlertsNow() {
+    try {
+      if (typeof lojaUnreadMsgCount !== "undefined") lojaUnreadMsgCount = 0;
+    } catch (_) {}
+    document.querySelectorAll(".rota-msg-alert-blink").forEach((el) => {
+      el.classList.remove("rota-msg-alert-blink");
+    });
+    const banner = document.getElementById("lojaMsgAlertBanner");
+    if (banner) banner.style.display = "none";
+  }
+
+  window.clearLojaMsgAlertsNow = clearLojaMsgAlertsNow;
+
+  const origFetch = window.fetch;
+  window.fetch = async function (...args) {
+    const resp = await origFetch.apply(this, args);
+    try {
+      const url = typeof args[0] === "string" ? args[0] : (args[0] && args[0].url) || "";
+      const opts = args[1] || {};
+      const method = String(opts.method || "GET").toUpperCase();
+      if (url.includes("/messages") && method === "POST" && resp.ok) {
+        clearLojaMsgAlertsNow();
+      }
+    } catch (_) {}
+    return resp;
+  };
+})();
+</script>
+
 </body>
 </html>
