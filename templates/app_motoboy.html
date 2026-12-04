@@ -1673,5 +1673,84 @@
 })();
 </script>
 
+
+<script>
+(function () {
+  async function markAllCurrentOrderMessagesSeen() {
+    try {
+      const list = Array.isArray(window.ordersList) ? window.ordersList : [];
+      for (const o of list.slice(0, 15)) {
+        if (!o || !o.id) continue;
+        const r = await fetch(`/api/orders/${o.id}/messages`).catch(() => null);
+        if (!r || !r.ok) continue;
+        const msgs = await r.json().catch(() => []);
+        if (!Array.isArray(msgs)) continue;
+        for (const m of msgs) {
+          const key = `${o.id}:${m.id || m.created_at || ""}:${m.message || ""}`;
+          if (typeof seenCourierMsgKeys !== "undefined" && seenCourierMsgKeys && typeof seenCourierMsgKeys.add === "function") {
+            seenCourierMsgKeys.add(key);
+          }
+        }
+      }
+      if (typeof seenCourierMsgKeys !== "undefined" && seenCourierMsgKeys) {
+        localStorage.setItem("rotasabor_mb_seen_msgs", JSON.stringify(Array.from(seenCourierMsgKeys).slice(-400)));
+      }
+    } catch (_) {}
+  }
+
+  function hardStopCourierMsgAlarm() {
+    try { if (typeof unreadCentralLojaCount !== "undefined") unreadCentralLojaCount = 0; } catch (_) {}
+    document.querySelectorAll(".rota-motoboy-blink").forEach((el) => {
+      el.classList.remove("rota-motoboy-blink");
+    });
+    const floatBtn = document.getElementById("motoboyMsgBlinkFloat");
+    if (floatBtn) {
+      floatBtn.classList.remove("rota-motoboy-blink");
+      floatBtn.style.display = "none";
+      floatBtn.textContent = "";
+    }
+    try { if (typeof syncCourierBlinkUI === "function") syncCourierBlinkUI(); } catch (_) {}
+    markAllCurrentOrderMessagesSeen();
+  }
+
+  window.clearCourierMsgAlertsNow = hardStopCourierMsgAlarm;
+  window.hardStopCourierMsgAlarm = hardStopCourierMsgAlarm;
+
+  document.addEventListener("click", function (ev) {
+    const el = ev.target && ev.target.closest ? ev.target.closest("button, [role='button']") : null;
+    if (!el) return;
+    const txt = String(el.textContent || "").toLowerCase();
+    const idAttr = String(el.id || "").toLowerCase();
+    if (
+      idAttr.includes("motoboymsgblinkfloat") ||
+      txt.includes("enviar") ||
+      txt.includes("chat") ||
+      txt.includes("mensagens") ||
+      txt.includes("msg loja/central")
+    ) {
+      hardStopCourierMsgAlarm();
+    }
+  }, true);
+
+  document.addEventListener("submit", function (ev) {
+    hardStopCourierMsgAlarm();
+  }, true);
+
+  const origFetch2 = window.fetch;
+  window.fetch = async function (...args) {
+    const resp = await origFetch2.apply(this, args);
+    try {
+      const url = typeof args[0] === "string" ? args[0] : (args[0] && args[0].url) || "";
+      const opts = args[1] || {};
+      const method = String(opts.method || "GET").toUpperCase();
+      if (url.includes("/messages") && method === "POST" && resp.ok) {
+        hardStopCourierMsgAlarm();
+      }
+    } catch (_) {}
+    return resp;
+  };
+})();
+</script>
+
 </body>
 </html>
