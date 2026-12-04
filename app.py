@@ -860,6 +860,21 @@ def api_products():
 
 @app.post("/api/products")
 @login_required(["loja", "admin"])
+
+def _ensure_product_columns(conn):
+    try:
+        cols = {r[1] for r in conn.execute("PRAGMA table_info(products)").fetchall()}
+        if "category" not in cols:
+            conn.execute("ALTER TABLE products ADD COLUMN category TEXT DEFAULT 'Lanche'")
+        if "is_featured" not in cols:
+            conn.execute("ALTER TABLE products ADD COLUMN is_featured INTEGER DEFAULT 0")
+        conn.commit()
+    except Exception:
+        pass
+
+
+@app.post("/api/products")
+@login_required(["loja", "admin"])
 def api_create_product():
     data = request.get_json(silent=True) or {}
     name = str(data.get("name") or "").strip()
@@ -881,20 +896,24 @@ def api_create_product():
     is_featured = 1 if str(data.get("is_featured") or "0").strip().lower() in ("1", "true", "on", "yes") else 0
 
     conn = get_db()
+    _ensure_product_columns(conn)
     st = conn.execute("SELECT id FROM establishments LIMIT 1").fetchone()
     if not st:
         return jsonify({"error": "Estabelecimento não encontrado."}), 404
 
-    with conn:
-        cur = conn.execute(
-            """
-            INSERT INTO products (establishment_id, name, description, image_url, price, promo_price, max_addons, addons_json, is_active, category, is_featured)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """,
-            (st["id"], name, description, image_url, price, promo, max_addons, addons_json, is_active, category, is_featured),
-        )
-        row = conn.execute("SELECT * FROM products WHERE id = ?", (cur.lastrowid,)).fetchone()
-    return jsonify(serialize_product(row)), 201
+    try:
+        with conn:
+            cur = conn.execute(
+                """
+                INSERT INTO products (establishment_id, name, description, image_url, price, promo_price, max_addons, addons_json, is_active, category, is_featured)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (st["id"], name, description, image_url, price, promo, max_addons, addons_json, is_active, category, is_featured),
+            )
+            row = conn.execute("SELECT * FROM products WHERE id = ?", (cur.lastrowid,)).fetchone()
+        return jsonify(serialize_product(row)), 201
+    except Exception as exc:
+        return jsonify({"error": f"Falha ao salvar produto: {exc}"}), 400
 
 
 @app.patch("/api/products/<int:product_id>")
