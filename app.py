@@ -858,9 +858,6 @@ def api_products():
     return jsonify([serialize_product(r) for r in rows])
 
 
-@app.post("/api/products")
-@login_required(["loja", "admin"])
-
 def _ensure_product_columns(conn):
     cols = {r["name"] for r in conn.execute("PRAGMA table_info(products)").fetchall()}
     if "category" not in cols:
