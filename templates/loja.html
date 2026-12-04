@@ -687,39 +687,128 @@ Porção extra | 4.00"></textarea>
       reader.readAsDataURL(file);
     });
 
-    async function triggerProductAction(orderId, currentStatus) {
-      const st = String(currentStatus || "").toLowerCase();
-      const nextStatus = st === "em preparo" || st === "novo" ? "Pronto" : "Em preparo";
-      const res = await fetch(`/api/orders/${orderId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: nextStatus, action_product: true }),
-      });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        alert(err.error || "Não foi possível acionar o produto.");
-        return;
+    let actionDescState = null;
+
+    function openActionDescModal(cfg) {
+      actionDescState = cfg;
+      const o = lojaOrdersCache.find((item) => Number(item.id) === Number(cfg.orderId));
+      const code = (o && o.order_code) || ("#" + cfg.orderId);
+      document.getElementById("actionDescTitle").textContent = `${cfg.title} — ${code}`;
+      document.getElementById("actionDescSubtitle").textContent = cfg.subtitle;
+      document.getElementById("actionDescText").value = (o && o.occurrence_note) || "";
+
+      const stSel = document.getElementById("actionDescStatus");
+      stSel.innerHTML = cfg.statuses
+        .map((st) => `<option value="${st}" ${st === cfg.defaultStatus ? "selected" : ""}>${st}</option>`)
+        .join("");
+
+      const crWrap = document.getElementById("actionCourierWrap");
+      const crSel = document.getElementById("actionDescCourier");
+      if (cfg.showCourier) {
+        const curCid = cfg.defaultCourierId || (o && o.courier_id) || "";
+        crSel.innerHTML = [
+          `<option value="">Sem entregador</option>`,
+          ...(Array.isArray(couriersCache) ? couriersCache : []).map(
+            (c) => `<option value="${c.id}" ${Number(curCid) === Number(c.id) ? "selected" : ""}>${escapeHtml(c.full_name)} (${escapeHtml(c.status || "Offline")})</option>`
+          ),
+        ].join("");
+        crWrap.style.display = "block";
+      } else {
+        crWrap.style.display = "none";
       }
-      if (typeof loadStoreData === "function") await loadStoreData();
+
+      document.getElementById("actionDescModal").classList.add("open");
+      setTimeout(() => document.getElementById("actionDescText")?.focus(), 40);
     }
 
-    async function triggerRouteAction(orderId, existingCourierId) {
-      const sel = document.getElementById(`courierSelect_${orderId}`);
-      const chosenCid = (sel && sel.value) || existingCourierId || "";
-      const payload = chosenCid
-        ? { courier_id: Number(chosenCid), status: "Em rota", dispatch_route: true }
-        : { status: "Em rota", dispatch_route: true };
-      const res = await fetch(`/api/orders/${orderId}`, {
+    function closeActionDescModal() {
+      actionDescState = null;
+      document.getElementById("actionDescModal").classList.remove("open");
+    }
+
+    document.getElementById("closeActionDescBtn")?.addEventListener("click", closeActionDescModal);
+
+    document.getElementById("actionDescForm")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!actionDescState) return;
+      const desc = document.getElementById("actionDescText").value.trim();
+      if (!desc) {
+        alert("Digite a descrição antes de confirmar.");
+        return;
+      }
+      const nextStatus = document.getElementById("actionDescStatus").value;
+      const sendChat = Boolean(document.getElementById("actionSendChat")?.checked);
+      const payload = {
+        status: nextStatus,
+        occurrence_note: desc,
+        occurrence_reason: actionDescState.reason,
+        occurrence_action: actionDescState.actionLabel,
+      };
+      if (actionDescState.kind === "product") {
+        payload.action_product = true;
+      } else if (actionDescState.kind === "route") {
+        payload.dispatch_route = true;
+        const crVal = document.getElementById("actionDescCourier")?.value;
+        if (crVal) payload.courier_id = Number(crVal);
+      }
+
+      const res = await fetch(`/api/orders/${actionDescState.orderId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        alert(err.error || "Não foi possível acionar a rota.");
+        alert(err.error || "Não foi possível salvar a descrição.");
         return;
       }
+
+      if (sendChat) {
+        await fetch(`/api/orders/${actionDescState.orderId}/messages`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            message: `[${actionDescState.title}] ${desc}`,
+            sender_name: "Loja",
+          }),
+        }).catch(() => {});
+      }
+
+      closeActionDescModal();
       if (typeof loadStoreData === "function") await loadStoreData();
+    });
+
+    function triggerProductAction(orderId, currentStatus) {
+      const st = String(currentStatus || "").toLowerCase();
+      const defSt = st === "em preparo" || st === "novo" ? "Pronto" : "Em preparo";
+      openActionDescModal({
+        kind: "product",
+        orderId,
+        title: "Acionar produto",
+        subtitle: "Descreva o preparo, ajuste de item ou observação do produto.",
+        statuses: ["Em preparo", "Pronto"],
+        defaultStatus: defSt,
+        showCourier: false,
+        reason: "Acionamento de produto",
+        actionLabel: "Produto acionado pela loja",
+      });
+    }
+
+    function triggerRouteAction(orderId, existingCourierId) {
+      const sel = document.getElementById(`courierSelect_${orderId}`);
+      const chosenCid = (sel && sel.value) || existingCourierId || "";
+      openActionDescModal({
+        kind: "route",
+        orderId,
+        title: "Acionar rota",
+        subtitle: "Descreva as instruções da rota, ponto de retirada ou observação para entrega.",
+        statuses: ["Em rota", "Chamando", "Aguardando entregador"],
+        defaultStatus: "Em rota",
+        showCourier: true,
+        defaultCourierId: chosenCid,
+        reason: "Acionamento de rota",
+        actionLabel: "Rota acionada pela loja",
+      });
     }
 
     async function forceCloseOrder(orderId, orderCode) {
@@ -876,6 +965,38 @@ Porção extra | 4.00"></textarea>
         <div class="actions" style="justify-content:flex-end;">
           <button class="btn" type="button" id="closeEditOrderBtn">Cancelar</button>
           <button class="btn btn-green" type="submit">Salvar alterações</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+
+  <div id="actionDescModal" class="modal-backdrop">
+    <div class="modal-card">
+      <h3 id="actionDescTitle">Descrever ação</h3>
+      <p class="muted" id="actionDescSubtitle" style="margin-bottom:12px;">Informe os detalhes do acionamento.</p>
+      <form id="actionDescForm">
+        <div class="field" id="actionStatusWrap">
+          <label for="actionDescStatus">Status</label>
+          <select id="actionDescStatus"></select>
+        </div>
+        <div class="field" id="actionCourierWrap" style="display:none;">
+          <label for="actionDescCourier">Entregador</label>
+          <select id="actionDescCourier"></select>
+        </div>
+        <div class="field">
+          <label for="actionDescText">Descrição / observação</label>
+          <textarea id="actionDescText" rows="3" required placeholder="Descreva aqui o que deve ser feito no produto ou na rota..."></textarea>
+        </div>
+        <div class="field">
+          <label style="display:flex;align-items:center;gap:8px;margin:0;cursor:pointer;">
+            <input id="actionSendChat" type="checkbox" checked />
+            <span>Enviar essa descrição também no chat do pedido</span>
+          </label>
+        </div>
+        <div class="actions" style="justify-content:flex-end;">
+          <button class="btn" type="button" id="closeActionDescBtn">Cancelar</button>
+          <button class="btn btn-green" type="submit">Confirmar e salvar</button>
         </div>
       </form>
     </div>
