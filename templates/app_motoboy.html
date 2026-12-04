@@ -1821,5 +1821,168 @@
 })();
 </script>
 
+
+<script>
+(function () {
+  const AUTH_KEY = "rotasabor_persistent_session_v1";
+  const LOGOUT_FLAG_KEY = "rotasabor_explicit_logout_v1";
+
+  function readSavedAuth() {
+    try {
+      const raw = localStorage.getItem(AUTH_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.username && parsed.password) return parsed;
+    } catch (_) {}
+    return null;
+  }
+
+  function saveAuth(payload) {
+    try {
+      if (!payload || !payload.username || !payload.password) return;
+      localStorage.setItem(AUTH_KEY, JSON.stringify({
+        username: String(payload.username),
+        password: String(payload.password),
+        role: String(payload.role || ""),
+        redirect: String(payload.redirect || ""),
+        savedAt: Date.now(),
+      }));
+      localStorage.removeItem(LOGOUT_FLAG_KEY);
+    } catch (_) {}
+  }
+
+  function markExplicitLogout() {
+    try {
+      localStorage.setItem(LOGOUT_FLAG_KEY, "1");
+      localStorage.removeItem(AUTH_KEY);
+      localStorage.setItem("rotasabor_courier_online_v1", "0");
+    } catch (_) {}
+  }
+
+  function isExplicitLogout() {
+    try { return localStorage.getItem(LOGOUT_FLAG_KEY) === "1"; } catch (_) { return false; }
+  }
+
+  // Captura credenciais no submit de formularios ou fetch /api/login
+  document.addEventListener("submit", function (ev) {
+    const form = ev.target;
+    if (!form || !form.querySelector) return;
+    const uEl = form.querySelector('input[name="username"], input[name="phone"], input[name="user"], #username, #loginUser');
+    const pEl = form.querySelector('input[type="password"], #password, #loginPassword');
+    const rEl = form.querySelector('input[name="role"], select[name="role"], [data-role]');
+    const uVal = uEl ? String(uEl.value || "").trim() : "";
+    const pVal = pEl ? String(pEl.value || "") : "";
+    const rVal = rEl ? String(rEl.value || rEl.getAttribute("data-role") || "").trim() : "";
+    if (uVal && pVal) {
+      saveAuth({ username: uVal, password: pVal, role: rVal });
+    }
+  }, true);
+
+  document.addEventListener("click", function (ev) {
+    const btn = ev.target && ev.target.closest ? ev.target.closest("#logoutBtn, [data-logout], button") : null;
+    if (!btn) return;
+    const idL = String(btn.id || "").toLowerCase();
+    const txtL = String(btn.textContent || "").trim().toLowerCase();
+    if (idL.includes("logout") || btn.hasAttribute("data-logout") || txtL === "sair" || txtL === "sair da conta" || txtL === "deslogar") {
+      markExplicitLogout();
+    }
+  }, true);
+
+  const origFetchAuth = window.fetch;
+  if (typeof origFetchAuth === "function" && !origFetchAuth.__rotaAuthWrapped) {
+    const wrappedFetch = async function (...args) {
+      const url = typeof args[0] === "string" ? args[0] : (args[0] && args[0].url) || "";
+      const opts = args[1] || {};
+      const method = String(opts.method || "GET").toUpperCase();
+
+      if (url.includes("/api/logout") && method === "POST") {
+        markExplicitLogout();
+      }
+
+      if (url.includes("/api/login") && method === "POST" && opts.body) {
+        try {
+          const parsedBody = JSON.parse(opts.body);
+          if (parsedBody && (parsedBody.username || parsedBody.phone || parsedBody.user) && parsedBody.password) {
+            saveAuth({
+              username: parsedBody.username || parsedBody.phone || parsedBody.user,
+              password: parsedBody.password,
+              role: parsedBody.role || "",
+            });
+          }
+        } catch (_) {}
+      }
+
+      const resp = await origFetchAuth.apply(this, args);
+
+      if (url.includes("/api/login") && method === "POST" && resp.ok) {
+        try {
+          const clone = resp.clone();
+          const data = await clone.json().catch(() => null);
+          const cur = readSavedAuth();
+          if (cur && data && (data.role || data.redirect)) {
+            saveAuth({
+              username: cur.username,
+              password: cur.password,
+              role: data.role || cur.role,
+              redirect: data.redirect || cur.redirect,
+            });
+          }
+        } catch (_) {}
+      }
+
+      return resp;
+    };
+    wrappedFetch.__rotaAuthWrapped = true;
+    window.fetch = wrappedFetch;
+  }
+
+  // Se estiver em tela de /entrar e houver sessao salva sem logout explicito, entra automaticamente
+  async function trySilentAutoLoginIfOnLoginPage() {
+    try {
+      if (isExplicitLogout()) return;
+      const path = String(window.location.pathname || "").toLowerCase();
+      if (!path.includes("/entrar") && !path.includes("login")) return;
+      const saved = readSavedAuth();
+      if (!saved || !saved.username || !saved.password) return;
+
+      let roleToSend = saved.role || "";
+      if (!roleToSend) {
+        if (path.includes("motoboy")) roleToSend = "motoboy";
+        else if (path.includes("loja")) roleToSend = "loja";
+        else if (path.includes("central") || path.includes("painel")) roleToSend = "admin";
+      }
+
+      const res = await origFetchAuth("/api/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          username: saved.username,
+          password: saved.password,
+          role: roleToSend || undefined,
+        }),
+      });
+      if (res && res.ok) {
+        const data = await res.json().catch(() => ({}));
+        let target = data.redirect || saved.redirect || "";
+        if (!target) {
+          if (roleToSend === "motoboy") target = "/motoboy";
+          else if (roleToSend === "loja") target = "/loja";
+          else target = "/painel";
+        }
+        if (target && window.location.pathname !== target) {
+          window.location.replace(target);
+        }
+      }
+    } catch (_) {}
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", () => setTimeout(trySilentAutoLoginIfOnLoginPage, 150));
+  } else {
+    setTimeout(trySilentAutoLoginIfOnLoginPage, 150);
+  }
+})();
+</script>
+
 </body>
 </html>

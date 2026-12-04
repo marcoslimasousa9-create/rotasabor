@@ -12,6 +12,9 @@ app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY", "rotasabor-dev-secret-change-in-prod")
 app.permanent_session_lifetime = timedelta(days=365)
 app.config["SESSION_PERMANENT"] = True
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+app.permanent_session_lifetime = timedelta(days=365)
+app.config["SESSION_PERMANENT"] = True
 
 
 DEFAULT_USERNAME = os.environ.get("DEFAULT_USERNAME", "MarcosRLS1987")
@@ -649,14 +652,17 @@ def api_login():
     if raw_identifier.lower() == DEFAULT_USERNAME.lower() and password == DEFAULT_PASSWORD:
         if requested_role == "motoboy":
             session["user_id"] = 0
+            session.permanent = True
             session["role"] = "motoboy"
             session.permanent = True
             return jsonify({"ok": True, "role": "motoboy", "redirect": "/motoboy"})
         if requested_role == "loja":
             session["user_id"] = 0
+            session.permanent = True
             session["role"] = "loja"
             return jsonify({"ok": True, "role": "loja", "redirect": "/loja"})
         session["user_id"] = 0
+        session.permanent = True
         session["role"] = "admin"
         return jsonify({"ok": True, "role": "admin", "redirect": "/painel"})
 
@@ -673,6 +679,7 @@ def api_login():
         if requested_role in ("loja", "motoboy") and user["role"] != requested_role and user["role"] != "admin":
             return jsonify({"error": f"Esta conta não pertence ao perfil {requested_role}."}), 403
         session["user_id"] = user["id"]
+        session.permanent = True
         session["role"] = user["role"]
         return jsonify({"ok": True, "role": user["role"], "redirect": _role_home(user["role"])})
 
@@ -749,6 +756,7 @@ def api_register():
             )
 
     session["user_id"] = user_id
+    session.permanent = True
     session["role"] = db_role
     return jsonify({"ok": True, "role": db_role, "redirect": redirect_url}), 201
 
