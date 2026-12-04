@@ -1345,7 +1345,73 @@ def api_update_order(order_id):
     default_courier_id = c["id"] if c else None
 
     with conn:
+        # Modificacao de pedido pela loja (inclusive apos chamar ou vincular entregador)
+        has_order_edit = any(
+            k in data for k in (
+                "client_name",
+                "client_phone",
+                "client_address",
+                "payment_method",
+                "payment_status",
+                "items_total",
+                "delivery_fee",
+                "occurrence_note",
+                "edit_order",
+            )
+        )
+        if has_order_edit:
+            next_name = str(data.get("client_name") if "client_name" in data else order["client_name"] or "").strip()
+            next_phone = str(data.get("client_phone") if "client_phone" in data else order["client_phone"] or "").strip()
+            next_addr = str(data.get("client_address") if "client_address" in data else order["client_address"] or "").strip()
+            next_pm = str(data.get("payment_method") if "payment_method" in data else order["payment_method"] or "Pix").strip()
+            next_ps = str(data.get("payment_status") if "payment_status" in data else order["payment_status"] or "Pendente").strip()
+            next_occ_note = str(data.get("occurrence_note") if "occurrence_note" in data else order["occurrence_note"] or "").strip()
+
+            try:
+                next_items_total = float(data["items_total"]) if "items_total" in data and data["items_total"] is not None else float(order["items_total"] or 0.0)
+            except Exception:
+                next_items_total = float(order["items_total"] or 0.0)
+
+            try:
+                next_fee = float(data["delivery_fee"]) if "delivery_fee" in data and data["delivery_fee"] is not None else float(order["delivery_fee"] or 0.0)
+            except Exception:
+                next_fee = float(order["delivery_fee"] or 0.0)
+
+            next_items_total = max(0.0, round(next_items_total, 2))
+            next_fee = max(0.0, round(next_fee, 2))
+            next_courier_net = round(next_fee, 2)
+
+            conn.execute(
+                """
+                UPDATE orders
+                SET client_name = ?,
+                    client_phone = ?,
+                    client_address = ?,
+                    payment_method = ?,
+                    payment_status = ?,
+                    items_total = ?,
+                    delivery_fee = ?,
+                    courier_net_earning = ?,
+                    occurrence_note = ?
+                WHERE id = ?
+                """,
+                (
+                    next_name or order["client_name"],
+                    next_phone or order["client_phone"],
+                    next_addr or order["client_address"],
+                    next_pm or order["payment_method"],
+                    next_ps or order["payment_status"],
+                    next_items_total,
+                    next_fee,
+                    next_courier_net,
+                    next_occ_note,
+                    order_id,
+                ),
+            )
+            order = conn.execute("SELECT * FROM orders WHERE id = ?", (order_id,)).fetchone()
+
         # TODO_PROD_PAID_ONLY: quando for usar em producao real, exigir pagamento confirmado antes de chamar o motoboy.
+        # Em modo de teste atual, a chamada ao motoboy fica liberada independentemente do status de pagamento. quando for usar em producao real, exigir pagamento confirmado antes de chamar o motoboy.
         # Em modo de teste atual, a chamada ao motoboy fica liberada independentemente do status de pagamento.
         if data.get("call_courier") and not data.get("courier_accepted"):
             raw_cid = data.get("courier_id")
@@ -1429,12 +1495,23 @@ def api_update_order(order_id):
                     (offer_key, expires_at, order_id),
                 )
             elif new_status == "Entregue":
+                force_close = bool(data.get("force_close"))
                 provided_code = str(data.get("delivery_code") or "").strip()
-                if provided_code and provided_code != str(order["delivery_code"] or "").strip():
+                if not force_close and provided_code and provided_code != str(order["delivery_code"] or "").strip():
                     return jsonify({"error": "Código de 4 dígitos incorreto."}), 400
+                close_note = str(data.get("occurrence_note") or "").strip()
+                if force_close and not close_note:
+                    close_note = "Corrida encerrada manualmente pela loja."
                 conn.execute(
-                    "UPDATE orders SET status = 'Entregue', payment_status = 'Pago' WHERE id = ?",
-                    (order_id,),
+                    """
+                    UPDATE orders
+                    SET status = 'Entregue',
+                        payment_status = 'Pago',
+                        offer_expires_at = '',
+                        occurrence_note = CASE WHEN ? != '' THEN ? ELSE occurrence_note END
+                    WHERE id = ?
+                    """,
+                    (close_note, close_note, order_id),
                 )
             else:
                 conn.execute("UPDATE orders SET status = ? WHERE id = ?", (new_status, order_id))
