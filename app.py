@@ -862,7 +862,7 @@ def api_products():
 @login_required(["loja", "admin"])
 
 def _ensure_product_columns(conn):
-    cols = {r[1] for r in conn.execute("PRAGMA table_info(products)").fetchall()}
+    cols = {r["name"] for r in conn.execute("PRAGMA table_info(products)").fetchall()}
     if "category" not in cols:
         conn.execute("ALTER TABLE products ADD COLUMN category TEXT DEFAULT 'Lanche'")
     if "is_featured" not in cols:
