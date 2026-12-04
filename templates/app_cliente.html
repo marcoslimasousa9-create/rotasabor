@@ -1562,8 +1562,11 @@
 
 
 
+
 <script>
 (function () {
+  const REAL_ITEMS_KEY = "rotasabor_real_products_cache_v1";
+
   function artFor(cat, name) {
     const raw = `${cat || ""} ${name || ""}`.toLowerCase();
     let emoji = "🍽️", c1 = "#16a34a", c2 = "#15803d", tag = "ITEM";
@@ -1580,66 +1583,150 @@
     return "data:image/svg+xml;utf8," + encodeURIComponent(svg);
   }
 
-  function currentCat() {
-    const active = document.querySelector("#catsBar .cat-btn.on, .cat-btn.on[data-cat]");
-    return active ? String(active.getAttribute("data-cat") || "").trim() : "";
+  function getActiveCat() {
+    const btn = document.querySelector("#catsBar .cat-btn.on, .cat-btn.on[data-cat]");
+    return btn ? String(btn.getAttribute("data-cat") || "").trim() : "";
   }
 
-  function matchesCat(card, cat) {
-    if (!cat) return true;
-    const f = cat.toLowerCase();
-    const txt = String(card.innerText || card.textContent || "").toLowerCase();
-    const dCat = String(card.dataset.category || "").toLowerCase();
-    if (dCat) return dCat.includes(f);
-    if (f.includes("lanch")) return txt.includes("lanche") || txt.includes("lanhc") || txt.includes("burg") || txt.includes("x-") || txt.includes("dog");
-    if (f.includes("marmit")) return txt.includes("marmit") || txt.includes("prato") || txt.includes("refei");
-    if (f.includes("pizz")) return txt.includes("pizz");
-    if (f.includes("bebid")) return txt.includes("bebid") || txt.includes("refri") || txt.includes("suco") || txt.includes("água") || txt.includes("agua") || txt.includes("cerv");
-    return txt.includes(f);
+  function matchesCategory(itemText, itemCat, selectedCat) {
+    if (!selectedCat) return true;
+    const f = selectedCat.toLowerCase();
+    const c = String(itemCat || "").toLowerCase();
+    const t = String(itemText || "").toLowerCase();
+    if (c && c.includes(f)) return true;
+    if (f.includes("lanch")) {
+      return c.includes("lanch") || c.includes("lanhc") || t.includes("lanche") || t.includes("lanhc") || t.includes("burg") || t.includes("x-") || t.includes("dog");
+    }
+    if (f.includes("marmit")) {
+      return c.includes("marmit") || t.includes("marmit") || t.includes("prato") || t.includes("refei");
+    }
+    if (f.includes("pizz")) {
+      return c.includes("pizz") || t.includes("pizz");
+    }
+    if (f.includes("bebid")) {
+      return c.includes("bebid") || t.includes("bebid") || t.includes("refri") || t.includes("suco") || t.includes("água") || t.includes("agua") || t.includes("cerv");
+    }
+    return t.includes(f);
   }
 
-  function syncRealProductsOnly() {
+  function saveRealItems(arr) {
+    if (!Array.isArray(arr) || !arr.length) return;
+    const clean = arr.filter((x) => {
+      const n = String((x && x.name) || "");
+      return n && n !== "Marmita Executiva" && n !== "X-Sabor Especial";
+    });
+    if (!clean.length) return;
+    try {
+      sessionStorage.setItem(REAL_ITEMS_KEY, JSON.stringify(clean));
+    } catch (_) {}
+  }
+
+  function readRealItems() {
+    try {
+      const raw = sessionStorage.getItem(REAL_ITEMS_KEY);
+      return raw ? JSON.parse(raw) : [];
+    } catch (_) { return []; }
+  }
+
+  // Intercepta respostas de fetch para guardar produtos reais retornados pelo servidor
+  const fOrig = window.fetch;
+  if (typeof fOrig === "function" && !fOrig.__rotaCatSync) {
+    window.fetch = async function (...args) {
+      const resp = await fOrig.apply(this, args);
+      try {
+        const clone = resp.clone();
+        const data = await clone.json().catch(() => null);
+        if (Array.isArray(data)) {
+          const prods = [];
+          for (const entry of data) {
+            if (entry && Array.isArray(entry.products)) {
+              for (const p of entry.products) {
+                prods.push(Object.assign({ store_name: entry.name || "" }, p));
+              }
+            } else if (entry && entry.name && (entry.price !== undefined || entry.effective_price !== undefined)) {
+              prods.push(entry);
+            }
+          }
+          if (prods.length) saveRealItems(prods);
+        } else if (data && Array.isArray(data.products)) {
+          saveRealItems(data.products);
+        }
+      } catch (_) {}
+      return resp;
+    };
+    window.fetch.__rotaCatSync = true;
+  }
+
+  function formatBRL(v) {
+    const num = Number(v || 0);
+    return "R$ " + num.toFixed(2).replace(".", ",");
+  }
+
+  function renderCategoryItemsIfEmpty() {
     const box = document.getElementById("productsList");
     if (!box) return;
-    const cat = currentCat();
-    const cards = Array.from(box.children || []);
-    cards.forEach((card) => {
-      const txt = String(card.innerText || card.textContent || "");
-      // Remove qualquer item falso residual se aparecer
-      if (txt.includes("Marmita Executiva") || txt.includes("X-Sabor Especial")) {
-        card.remove();
-        return;
-      }
-      const ok = matchesCat(card, cat);
-      card.style.display = ok ? "" : "none";
+    const cat = getActiveCat();
+    if (!cat) return;
 
-      card.querySelectorAll("img").forEach((img) => {
-        const src = String(img.getAttribute("src") || "").trim();
-        if (!src || src.includes("sem_foto") || src.endsWith("/undefined")) {
-          img.src = artFor(cat || txt, txt);
+    // Se ja existem cards visiveis reais, apenas garante imagem e destaque
+    const visibleCards = Array.from(box.children || []).filter((el) => {
+      const txt = String(el.innerText || el.textContent || "");
+      return txt.trim() && !txt.includes("Marmita Executiva") && !txt.includes("X-Sabor Especial") && el.style.display !== "none";
+    });
+    if (visibleCards.length > 0) return;
+
+    const cached = readRealItems();
+    const matched = cached.filter((p) => matchesCategory(`${p.name || ""} ${p.description || ""} ${p.store_name || ""}`, p.category, cat));
+    if (!matched.length) return;
+
+    matched.sort((a, b) => (Number(b.is_featured || 0) - Number(a.is_featured || 0)));
+
+    box.innerHTML = "";
+    matched.forEach((p) => {
+      const card = document.createElement("div");
+      card.className = "prod-card";
+      const imgSrc = (p.image_url && !String(p.image_url).includes("sem_foto")) ? p.image_url : artFor(p.category || cat, p.name);
+      const priceVal = p.effective_price ?? p.promo_price ?? p.price ?? 0;
+      const featBadge = Number(p.is_featured || 0) ? `<span style="display:inline-block;background:#fef08a;color:#854d0e;font-weight:800;font-size:11px;padding:2px 8px;border-radius:999px;margin-bottom:6px;">⭐ DESTAQUE</span><br/>` : "";
+      card.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
+          <div style="display:flex;gap:12px;align-items:center;">
+            <img src="${imgSrc}" alt="${String(p.name || "")}" style="width:64px;height:64px;object-fit:cover;border-radius:12px;flex-shrink:0;" />
+            <div>
+              ${featBadge}
+              <strong style="font-size:15px;">${String(p.name || "")}</strong>
+              <div class="muted">${String(p.store_name || "")}</div>
+              <div style="font-weight:800;margin-top:4px;">${formatBRL(priceVal)}</div>
+            </div>
+          </div>
+          <button type="button" class="btn btn-sm" style="background:#facc15;color:#0f172a;font-weight:800;border:none;border-radius:10px;padding:8px 12px;cursor:pointer;">+</button>
+        </div>
+      `;
+      card.addEventListener("click", () => {
+        if (typeof window.openItemModal === "function" && p.id !== undefined) {
+          window.openItemModal(p.id);
         }
       });
+      box.appendChild(card);
     });
   }
 
   document.addEventListener("click", function (ev) {
     const btn = ev.target && ev.target.closest ? ev.target.closest("#catsBar .cat-btn, .cat-btn[data-cat]") : null;
     if (!btn) return;
-    setTimeout(syncRealProductsOnly, 50);
-    setTimeout(syncRealProductsOnly, 200);
+    setTimeout(renderCategoryItemsIfEmpty, 80);
+    setTimeout(renderCategoryItemsIfEmpty, 280);
   }, true);
 
-  const obs = new MutationObserver(() => setTimeout(syncRealProductsOnly, 50));
+  const obs = new MutationObserver(() => setTimeout(renderCategoryItemsIfEmpty, 60));
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", () => {
       const target = document.getElementById("productsList") || document.body;
       obs.observe(target, { childList: true, subtree: true });
-      setTimeout(syncRealProductsOnly, 250);
     });
   } else {
     const target = document.getElementById("productsList") || document.body;
     obs.observe(target, { childList: true, subtree: true });
-    setTimeout(syncRealProductsOnly, 250);
   }
 })();
 </script>

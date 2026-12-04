@@ -898,8 +898,8 @@ def api_create_product():
     with conn:
         cur = conn.execute(
             """
-            INSERT INTO products (establishment_id, name, description, image_url, price, promo_price, max_addons, addons_json, is_active)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO products (establishment_id, name, description, image_url, price, promo_price, max_addons, addons_json, is_active, category, is_featured)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (st["id"], name, description, image_url, price, promo, max_addons, addons_json, is_active),
         )
