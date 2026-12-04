@@ -862,15 +862,12 @@ def api_products():
 @login_required(["loja", "admin"])
 
 def _ensure_product_columns(conn):
-    try:
-        cols = {r[1] for r in conn.execute("PRAGMA table_info(products)").fetchall()}
-        if "category" not in cols:
-            conn.execute("ALTER TABLE products ADD COLUMN category TEXT DEFAULT 'Lanche'")
-        if "is_featured" not in cols:
-            conn.execute("ALTER TABLE products ADD COLUMN is_featured INTEGER DEFAULT 0")
-        conn.commit()
-    except Exception:
-        pass
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(products)").fetchall()}
+    if "category" not in cols:
+        conn.execute("ALTER TABLE products ADD COLUMN category TEXT DEFAULT 'Lanche'")
+    if "is_featured" not in cols:
+        conn.execute("ALTER TABLE products ADD COLUMN is_featured INTEGER DEFAULT 0")
+    conn.commit()
 
 
 @app.post("/api/products")
