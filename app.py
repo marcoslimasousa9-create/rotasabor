@@ -1794,5 +1794,132 @@ def api_post_order_message(order_id):
 
 init_db()
 
+
+# --- SEGURANCA, BIOMETRIA 3D E ACESSO EXCLUSIVO DA CENTRAL ---
+import json as _json_seg
+from datetime import datetime as _dt_seg
+
+def _garantir_tabela_seguranca_cadastro():
+    # Tenta usar funcao de conexao existente do app.py se houver
+    for fn_name in ("get_db", "get_connection", "conectar_db", "db_conn"):
+        fn = globals().get(fn_name)
+        if callable(fn):
+            try:
+                conn = fn()
+                cur = conn.cursor()
+                cur.execute("""
+                    CREATE TABLE IF NOT EXISTS cadastro_seguranca_3d (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        perfil VARCHAR(30),
+                        usuario_ref VARCHAR(160),
+                        cpf VARCHAR(20),
+                        aceite_termo INTEGER DEFAULT 1,
+                        biometria_3d_json TEXT,
+                        criado_em VARCHAR(40)
+                    )
+                """)
+                conn.commit()
+                return conn
+            except Exception:
+                pass
+    import sqlite3
+    db_file = root / "rotasabor.db"
+    conn = sqlite3.connect(str(db_file))
+    cur = conn.cursor()
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS cadastro_seguranca_3d (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            perfil VARCHAR(30),
+            usuario_ref VARCHAR(160),
+            cpf VARCHAR(20),
+            aceite_termo INTEGER DEFAULT 1,
+            biometria_3d_json TEXT,
+            criado_em VARCHAR(40)
+        )
+    """)
+    conn.commit()
+    return conn
+
+
+def _usuario_eh_central():
+    try:
+        from flask import session, request
+        role = str(session.get("perfil") or session.get("role") or session.get("tipo") or "").lower()
+        if role in ("central", "admin", "administrador"):
+            return True
+        if session.get("central_autenticado") or session.get("is_central"):
+            return True
+        if "/central" in (request.referrer or "").lower():
+            return True
+    except Exception:
+        pass
+    return False
+
+
+@app.post("/api/seguranca/cadastro-3d")
+def api_salvar_cadastro_3d():
+    from flask import request, jsonify
+    data = request.get_json(silent=True) or request.form.to_dict() or {}
+    perfil = str(data.get("perfil") or "cliente").strip().lower()
+    usuario_ref = str(data.get("usuario_ref") or data.get("email") or data.get("telefone") or data.get("nome") or "").strip()
+    cpf = str(data.get("rs_cpf") or data.get("cpf") or "").strip()
+    aceite = 1 if str(data.get("rs_aceite_termo") or data.get("aceite_termo") or "0") in ("1", "true", "True", "on") else 0
+    biometria_raw = data.get("rs_biometria_3d") or data.get("biometria_3d")
+    if not isinstance(biometria_raw, str):
+        biometria_raw = _json_seg.dumps(biometria_raw or {})
+
+    if not cpf or not aceite or not biometria_raw or biometria_raw == "{}":
+        return jsonify({"ok": False, "erro": "cpf, leitura facial 3d e aceite do termo sao obrigatorios."}), 400
+
+    conn = _garantir_tabela_seguranca_cadastro()
+    cur = conn.cursor()
+    cur.execute(
+        """
+        INSERT INTO cadastro_seguranca_3d (perfil, usuario_ref, cpf, aceite_termo, biometria_3d_json, criado_em)
+        VALUES (?, ?, ?, ?, ?, ?)
+        """,
+        (perfil, usuario_ref, cpf, aceite, biometria_raw, _dt_seg.utcnow().isoformat() + "Z")
+    )
+    conn.commit()
+    return jsonify({"ok": True})
+
+
+@app.get("/api/central/biometrias-3d")
+def api_listar_biometrias_central():
+    from flask import jsonify, request
+    if not _usuario_eh_central():
+        return jsonify({"ok": False, "erro": "acesso restrito exclusivamente ao aplicativo da central."}), 403
+
+    perfil_filtro = str(request.args.get("perfil") or "").strip().lower()
+    conn = _garantir_tabela_seguranca_cadastro()
+    cur = conn.cursor()
+    if perfil_filtro in ("cliente", "entregador", "loja"):
+        cur.execute(
+            "SELECT id, perfil, usuario_ref, cpf, aceite_termo, biometria_3d_json, criado_em FROM cadastro_seguranca_3d WHERE perfil = ? ORDER BY id DESC",
+            (perfil_filtro,)
+        )
+    else:
+        cur.execute(
+            "SELECT id, perfil, usuario_ref, cpf, aceite_termo, biometria_3d_json, criado_em FROM cadastro_seguranca_3d ORDER BY id DESC"
+        )
+    rows = cur.fetchall()
+    itens = []
+    for r in rows:
+        try:
+            bio_obj = _json_seg.loads(r[5]) if r[5] else {}
+        except Exception:
+            bio_obj = {}
+        itens.append({
+            "id": r[0],
+            "perfil": r[1],
+            "usuario_ref": r[2],
+            "cpf": r[3],
+            "aceite_termo": bool(r[4]),
+            "biometria_3d": bio_obj,
+            "criado_em": r[6]
+        })
+    return jsonify({"ok": True, "registros": itens})
+
+
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)), debug=False)
