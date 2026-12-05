@@ -2157,5 +2157,123 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 });
 </script>
+<script id="rsCourierGpsLiveSync">
+(function () {
+  if (window.__rsCourierGpsLiveSyncInstalled) return;
+  window.__rsCourierGpsLiveSyncInstalled = true;
+
+  let lastSentAt = 0;
+  let lastSentCoords = null;
+  let lastGpsErrMsg = "";
+
+  function distMeters(a, b) {
+    if (!a || !b) return Infinity;
+    const R = 6371000;
+    const toRad = (d) => (d * Math.PI) / 180;
+    const dLat = toRad(b[0] - a[0]);
+    const dLng = toRad(b[1] - a[1]);
+    const lat1 = toRad(a[0]);
+    const lat2 = toRad(b[0]);
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) ** 2;
+    return 2 * R * Math.asin(Math.sqrt(h));
+  }
+
+  async function pushCourierLocation(coords, force) {
+    if (!Array.isArray(coords) || coords.length < 2) return;
+    const lat = Number(coords[0]);
+    const lng = Number(coords[1]);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+
+    const onlineNow = (typeof isOnline !== "undefined") ? Boolean(isOnline) : true;
+    if (!onlineNow && !force) return;
+
+    const now = Date.now();
+    const moved = distMeters(lastSentCoords, [lat, lng]);
+    if (!force && moved < 15 && (now - lastSentAt) < 12000) return;
+
+    lastSentAt = now;
+    lastSentCoords = [lat, lng];
+
+    try {
+      await fetch("/api/couriers/me/location", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          status: onlineNow ? "Online" : "Offline",
+          lat: lat,
+          lng: lng,
+        }),
+      });
+    } catch (_) {}
+  }
+
+  function applyCoordsToMap(lat, lng, shouldCenter) {
+    const next = [Number(lat), Number(lng)];
+    if (!Number.isFinite(next[0]) || !Number.isFinite(next[1])) return;
+    try { if (typeof currentCoords !== "undefined") currentCoords = next; } catch (_) {}
+    window.currentCoords = next;
+    try {
+      if (typeof marker !== "undefined" && marker && typeof marker.setLatLng === "function") {
+        marker.setLatLng(next);
+      }
+      if (shouldCenter && typeof map !== "undefined" && map && typeof map.setView === "function") {
+        map.setView(next, (typeof map.getZoom === "function" && map.getZoom()) || 15);
+      }
+    } catch (_) {}
+    pushCourierLocation(next, false);
+  }
+
+  function handleGpsError(err) {
+    const code = err && typeof err.code === "number" ? err.code : 0;
+    let msg = "Sinal de GPS instável. Tentando novamente...";
+    if (code === 1) msg = "Permissão de localização negada. Ative o GPS nas configurações.";
+    else if (code === 2) msg = "Localização indisponível no momento.";
+    else if (code === 3) msg = "Tempo esgotado ao buscar GPS.";
+    if (msg !== lastGpsErrMsg) {
+      lastGpsErrMsg = msg;
+      try { if (typeof showToast === "function") showToast(msg); } catch (_) {}
+    }
+  }
+
+  function startLiveGps() {
+    if (!navigator.geolocation) return;
+    let firstFixDone = false;
+
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        firstFixDone = true;
+        lastGpsErrMsg = "";
+        applyCoordsToMap(pos.coords.latitude, pos.coords.longitude, true);
+      },
+      handleGpsError,
+      { enableHighAccuracy: true, maximumAge: 5000, timeout: 12000 }
+    );
+
+    navigator.geolocation.watchPosition(
+      (pos) => {
+        lastGpsErrMsg = "";
+        const recenter = !firstFixDone;
+        firstFixDone = true;
+        applyCoordsToMap(pos.coords.latitude, pos.coords.longitude, recenter);
+      },
+      handleGpsError,
+      { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 }
+    );
+
+    setInterval(() => {
+      const coords = (typeof currentCoords !== "undefined" && Array.isArray(currentCoords)) ? currentCoords : window.currentCoords;
+      if (Array.isArray(coords) && coords.length >= 2) {
+        pushCourierLocation(coords, false);
+      }
+    }, 15000);
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", () => setTimeout(startLiveGps, 400));
+  } else {
+    setTimeout(startLiveGps, 400);
+  }
+})();
+</script>
 </body>
 </html>
