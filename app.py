@@ -1878,7 +1878,7 @@ def api_salvar_cadastro_3d():
         INSERT INTO cadastro_seguranca_3d (perfil, usuario_ref, cpf, aceite_termo, biometria_3d_json, criado_em)
         VALUES (?, ?, ?, ?, ?, ?)
         """,
-        (perfil, usuario_ref, cpf, aceite, biometria_raw, _dt_seg.utcnow().isoformat() + "Z")
+        (perfil, usuario_ref, cpf, aceite, _criptografar_biometria(biometria_raw), _dt_seg.utcnow().isoformat() + "Z")
     )
     conn.commit()
     return jsonify({"ok": True})
@@ -1906,7 +1906,7 @@ def api_listar_biometrias_central():
     itens = []
     for r in rows:
         try:
-            bio_obj = _json_seg.loads(r[5]) if r[5] else {}
+            bio_obj = _json_seg.loads(_descriptografar_biometria(r[5])) if r[5] else {}
         except Exception:
             bio_obj = {}
         itens.append({
@@ -1919,6 +1919,113 @@ def api_listar_biometrias_central():
             "criado_em": r[6]
         })
     return jsonify({"ok": True, "registros": itens})
+
+
+
+# --- BLINDAGEM DE SEGURANCA CONTRA INVASOES E VAZAMENTOS ---
+import os as _os_sec
+import base64 as _b64_sec
+import hashlib as _hash_sec
+import hmac as _hmac_sec
+import time as _time_sec
+from collections import defaultdict as _dd_sec
+
+try:
+    from cryptography.fernet import Fernet as _Fernet_sec
+except Exception:
+    _Fernet_sec = None
+
+if not app.secret_key or app.secret_key == "dev":
+    _env_secret = _os_sec.environ.get("ROTA_SECRET_KEY") or _os_sec.environ.get("SECRET_KEY")
+    if _env_secret:
+        app.secret_key = _env_secret
+    else:
+        app.secret_key = _hash_sec.sha256(str(root).encode("utf-8")).hexdigest()
+
+app.config.setdefault("MAX_CONTENT_LENGTH", 8 * 1024 * 1024)
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+if (_os_sec.environ.get("RENDER") or _os_sec.environ.get("FLASK_ENV") == "production"):
+    app.config["SESSION_COOKIE_SECURE"] = True
+
+_RATE_BUCKETS = _dd_sec(list)
+
+def _rate_limit_ok(chave: str, limite: int = 20, janela_seg: int = 60) -> bool:
+    agora = _time_sec.time()
+    bucket = [t for t in _RATE_BUCKETS[chave] if agora - t < janela_seg]
+    if len(bucket) >= limite:
+        _RATE_BUCKETS[chave] = bucket
+        return False
+    bucket.append(agora)
+    _RATE_BUCKETS[chave] = bucket
+    return True
+
+def _obter_fernet():
+    if _Fernet_sec is None:
+        return None
+    raw_key = (_os_sec.environ.get("ROTA_BIOMETRIA_KEY") or "").strip()
+    if not raw_key:
+        # Deriva chave deterministica a partir da secret_key se ROTA_BIOMETRIA_KEY nao estiver setada
+        digest = _hash_sec.sha256((str(app.secret_key) + "::rotasabor-3d").encode("utf-8")).digest()
+        fernet_key = _b64_sec.urlsafe_b64encode(digest)
+    else:
+        try:
+            _Fernet_sec(raw_key.encode("utf-8"))
+            fernet_key = raw_key.encode("utf-8")
+        except Exception:
+            digest = _hash_sec.sha256(raw_key.encode("utf-8")).digest()
+            fernet_key = _b64_sec.urlsafe_b64encode(digest)
+    return _Fernet_sec(fernet_key)
+
+def _criptografar_biometria(texto_json: str) -> str:
+    f = _obter_fernet()
+    if not f or not texto_json:
+        return texto_json
+    if texto_json.startswith("enc::"):
+        return texto_json
+    token = f.encrypt(texto_json.encode("utf-8")).decode("utf-8")
+    return "enc::" + token
+
+def _descriptografar_biometria(valor_armazenado: str) -> str:
+    if not valor_armazenado:
+        return "{}"
+    if not valor_armazenado.startswith("enc::"):
+        return valor_armazenado
+    f = _obter_fernet()
+    if not f:
+        return "{}"
+    try:
+        token = valor_armazenado[5:].encode("utf-8")
+        return f.decrypt(token).decode("utf-8")
+    except Exception:
+        return "{}"
+
+def _usuario_eh_central():
+    try:
+        from flask import session, request
+        # Exige autenticacao real da Central via sessao ou chave administrativa dedicada
+        if session.get("central_autenticado") is True or session.get("is_central") is True:
+            return True
+        role = str(session.get("perfil") or session.get("role") or session.get("tipo") or "").strip().lower()
+        if role in ("central", "admin", "administrador") and session.get("usuario_id"):
+            return True
+        chave_header = (request.headers.get("X-Central-Key") or "").strip()
+        chave_env = (_os_sec.environ.get("ROTA_CENTRAL_KEY") or "").strip()
+        if chave_header and chave_env and _hmac_sec.compare_digest(chave_header, chave_env):
+            return True
+    except Exception:
+        pass
+    return False
+
+@app.after_request
+def _aplicar_headers_seguranca(resp):
+    resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+    resp.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+    resp.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    resp.headers.setdefault("Permissions-Policy", "camera=(self), microphone=(), geolocation=(self)")
+    if resp.mimetype == "application/json" and "/api/central/" in (getattr(resp, "headers", {}) and ""):
+        resp.headers["Cache-Control"] = "no-store, max-age=0"
+    return resp
 
 
 if __name__ == "__main__":
