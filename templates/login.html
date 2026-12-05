@@ -87,11 +87,11 @@
 </head>
 <body>
 
-<div id="rs-splash-slogan" style="position:fixed;inset:0;z-index:99999;background:#0b0f17;color:#f3f4f6;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;font-family:system-ui,-apple-system,sans-serif;">
+<div id="rs-splash-slogan" style="position:fixed;inset:0;z-index:99999;background:#0b0f17;color:#f3f4f6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;font-family:system-ui,-apple-system,sans-serif;">
   <div style="width:44px;height:44px;border-radius:999px;border:3px solid rgba(0,150,255,0.22);border-top-color:#0096ff;animation:rsSpin 0.85s linear infinite;"></div>
   <div style="font-size:18px;font-weight:700;letter-spacing:0.2px;color:#ffffff;text-transform:lowercase;">rotasabor</div>
   <div style="max-width:420px;font-size:14px;line-height:1.5;color:#93c5fd;text-transform:lowercase;">rotasabor — conectando sabores, lojas e rotas com segurança.</div>
-  <div style="font-size:12px;color:#9ca3af;text-transform:lowercase;">preparando sua conexão com o servidor...</div>
+  <div id="rs-splash-status" style="font-size:12px;color:#9ca3af;text-transform:lowercase;">conectando ao servidor...</div>
 </div>
 <style>
 @keyframes rsSpin { to { transform: rotate(360deg); } }
@@ -99,35 +99,53 @@
 <script>
 (function () {
   const el = document.getElementById("rs-splash-slogan");
+  const st = document.getElementById("rs-splash-status");
   if (!el) return;
-  let shown = false;
-  const timer = setTimeout(function () {
-    if (document.readyState !== "complete") {
-      el.style.display = "flex";
-      shown = true;
-    }
-  }, 1100);
+  let done = false;
 
   function hideSplash() {
-    clearTimeout(timer);
-    if (shown || el.style.display === "flex") {
-      el.style.opacity = "0";
-      el.style.transition = "opacity 0.25s ease";
-      setTimeout(function () {
-        el.style.display = "none";
-      }, 260);
+    if (done) return;
+    done = true;
+    el.style.opacity = "0";
+    el.style.transition = "opacity 0.25s ease";
+    setTimeout(function () {
+      el.style.display = "none";
+    }, 260);
+  }
+
+  async function aguardarServidor() {
+    const inicio = Date.now();
+    while (!done) {
+      try {
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), 3500);
+        const resp = await fetch("/api/health", { cache: "no-store", signal: ctrl.signal });
+        clearTimeout(t);
+        if (resp.ok) {
+          if (document.readyState === "complete") {
+            hideSplash();
+            return;
+          }
+        }
+      } catch (_e) {}
+
+      if (st) {
+        const seg = Math.floor((Date.now() - inicio) / 1000);
+        st.textContent = seg >= 2
+          ? `acordando o servidor... (${seg}s)`
+          : "conectando ao servidor...";
+      }
+      await new Promise((r) => setTimeout(r, 1500));
     }
   }
 
-  window.addEventListener("load", hideSplash);
-  if (document.readyState === "complete") {
-    clearTimeout(timer);
-    el.style.display = "none";
-  }
+  window.addEventListener("load", function () {
+    setTimeout(hideSplash, 450);
+  });
+  aguardarServidor();
 })();
 </script>
-
-  <div class="card">
+<div class="card">
     <h1 id="portalHeading">RotaSabor</h1>
     <p class="sub" id="roleHint">Acesso exclusivo</p>
 

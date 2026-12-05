@@ -8,3 +8,13 @@ local.properties
 __pycache__/
 *.py[cod]
 _lixo_backup_*/
+
+node_modules/
+**/node_modules/
+**/build/
+**/.gradle/
+_lixo_backup*/
+*.pyc
+.venv/
+*.db
+*.sqlite3
