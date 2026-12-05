@@ -1,0 +1,9 @@
+{
+  "appId": "com.rotasabor.cliente",
+  "appName": "RotaSabor Cliente",
+  "webDir": "www",
+  "server": {
+    "url": "https://rotasabor.onrender.com/cliente",
+    "cleartext": false
+  }
+}

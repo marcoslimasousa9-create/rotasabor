@@ -1,0 +1,9 @@
+{
+  "appId": "com.rotasabor.loja",
+  "appName": "RotaSabor Loja",
+  "webDir": "www",
+  "server": {
+    "url": "https://rotasabor.onrender.com/loja",
+    "cleartext": false
+  }
+}

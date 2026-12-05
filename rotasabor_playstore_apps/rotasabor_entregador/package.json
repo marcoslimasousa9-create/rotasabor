@@ -1,0 +1,14 @@
+{
+  "name": "rotasabor_entregador",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "cap:sync": "npx cap sync android",
+    "cap:open": "npx cap open android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.2.4",
+    "@capacitor/cli": "^8.6.3",
+    "@capacitor/core": "^6.0.0"
+  }
+}

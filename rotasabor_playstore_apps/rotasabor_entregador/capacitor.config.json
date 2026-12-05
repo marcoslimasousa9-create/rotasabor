@@ -1,0 +1,9 @@
+{
+  "appId": "com.rotasabor.entregador",
+  "appName": "RotaSabor Entregador",
+  "webDir": "www",
+  "server": {
+    "url": "https://rotasabor.onrender.com/motoboy",
+    "cleartext": false
+  }
+}

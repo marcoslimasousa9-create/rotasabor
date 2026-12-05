@@ -1,0 +1,9 @@
+{
+  "appId": "com.rotasabor.central",
+  "appName": "RotaSabor Central",
+  "webDir": "www",
+  "server": {
+    "url": "https://rotasabor.onrender.com/painel",
+    "cleartext": false
+  }
+}
