@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Baixar Apps — RotaSabor</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --card: #121826;
+      --card-elev: #182032;
+      --border: #243049;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --green: #16a34a;
+      --blue: #0096ff;
+      --amber: #d97706;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); padding: 24px 16px 48px; }
+    .wrap { max-width: 980px; margin: 0 auto; }
+    .hero {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 16px; padding: 24px; margin-bottom: 20px;
+    }
+    .hero h1 { font-size: 24px; margin-bottom: 6px; }
+    .hero p { color: var(--muted); font-size: 14px; line-height: 1.5; }
+    .grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px; margin-bottom: 20px;
+    }
+    .app-card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 14px; padding: 18px; display: flex; flex-direction: column; justify-content: space-between; gap: 14px;
+    }
+    .app-card h2 { font-size: 18px; margin-bottom: 6px; }
+    .pkg { font-size: 12px; color: var(--muted); font-family: monospace; margin-bottom: 8px; }
+    .desc { font-size: 13.5px; color: #d1d5db; line-height: 1.45; }
+    .actions { display: flex; flex-direction: column; gap: 8px; }
+    .btn {
+      display: inline-flex; justify-content: center; align-items: center;
+      padding: 10px 12px; border-radius: 10px; text-decoration: none;
+      font-weight: 600; font-size: 13.5px; border: 1px solid transparent; cursor: pointer;
+    }
+    .btn-dl { background: var(--green); color: #fff; }
+    .btn-web { background: var(--card-elev); color: var(--text); border-color: var(--border); }
+    .btn-disabled { background: #1f2937; color: #6b7280; border-color: #262f3f; pointer-events: none; }
+    .note {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 14px; padding: 18px; color: var(--muted); font-size: 13.5px; line-height: 1.55;
+    }
+    .note strong { color: var(--text); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <section class="hero">
+      <h1>Aplicativos RotaSabor</h1>
+      <p>Escolha o aplicativo do seu perfil para baixar no Android ou abrir diretamente no navegador/PWA.</p>
+    </section>
+
+    <div class="grid">
+      <div class="app-card">
+        <div>
+          <h2>RotaSabor Cliente</h2>
+          <div class="pkg">com.rotasabor.cliente</div>
+          <p class="desc">Peça comidas e produtos locais com entrega rápida em Catanduva.</p>
+        </div>
+        <div class="actions">
+          <a class="btn btn-dl" href="/baixar/arquivo/RotaSabor-Cliente.apk">Baixar APK (Cliente)</a>
+          <a class="btn btn-web" href="/cliente">Abrir / Instalar Web App</a>
+        </div>
+      </div>
+
+      <div class="app-card">
+        <div>
+          <h2>RotaSabor Entregador</h2>
+          <div class="pkg">com.rotasabor.entregador</div>
+          <p class="desc">Receba corridas e acompanhe seus ganhos (100% da taxa de entrega).</p>
+        </div>
+        <div class="actions">
+          <a class="btn btn-dl" href="/baixar/arquivo/RotaSabor-Entregador.apk">Baixar APK (Entregador)</a>
+          <a class="btn btn-web" href="/motoboy/entrar">Entrar / Instalar Web App</a>
+        </div>
+      </div>
+
+      <div class="app-card">
+        <div>
+          <h2>RotaSabor Loja</h2>
+          <div class="pkg">com.rotasabor.loja</div>
+          <p class="desc">Gerencie pedidos, cardápio e repasses da sua loja na plataforma.</p>
+        </div>
+        <div class="actions">
+          <span class="btn btn-disabled">APK em geração</span>
+          <a class="btn btn-web" href="/loja/entrar">Entrar / Instalar Web App</a>
+        </div>
+      </div>
+
+      <div class="app-card">
+        <div>
+          <h2>RotaSabor Central</h2>
+          <div class="pkg">com.rotasabor.central</div>
+          <p class="desc">Administração geral, operação, lojas, entregadores e repasses.</p>
+        </div>
+        <div class="actions">
+          <span class="btn btn-disabled">APK em geração</span>
+          <a class="btn btn-web" href="/central/entrar">Entrar / Instalar Web App</a>
+        </div>
+      </div>
+    </div>
+
+    <section class="note">
+      <strong>Como instalar no Android:</strong> ao baixar um arquivo <strong>.apk</strong>, toque no arquivo baixado e permita instalar apps de fontes confiáveis se o Android solicitar. Para enviar à <strong>Google Play Store</strong>, utilize o pacote assinado <strong>.aab</strong> gerado no projeto Android.
+    </section>
+  </div>
+</body>
+</html>

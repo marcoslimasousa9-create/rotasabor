@@ -618,6 +618,22 @@ def page_motoboy():
     return render_template("app_motoboy.html")
 
 
+
+@app.get("/baixar")
+def page_baixar():
+    return render_template("baixar.html")
+
+
+@app.get("/baixar/arquivo/<path:filename>")
+def download_app_file(filename):
+    safe_name = os.path.basename(filename)
+    dl_folder = os.path.join(app.root_path, "downloads")
+    file_path = os.path.join(dl_folder, safe_name)
+    if not os.path.isfile(file_path):
+        return jsonify({"error": "Arquivo ainda não disponível."}), 404
+    return send_from_directory(dl_folder, safe_name, as_attachment=True)
+
+
 @app.get("/cliente")
 def page_cliente():
     return render_template("app_cliente.html")
