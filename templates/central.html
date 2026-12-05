@@ -186,6 +186,8 @@
   </div>
 
   <script>
+    function safeEsc(v) { const s = String(v == null ? '' : v); if (typeof escapeHtml === 'function') return escapeHtml(s); return s.split('&').join('&').split('<').join('<').split('>').join('>'); }
+    
     const PAGE_SIZE = 20;
     let centralState = {
       stores: [],
@@ -342,7 +344,7 @@
             return `
               <div class="row-item">
                 <div>
-                  <strong>${escapeHtml(c.full_name || c.name || c.driver_name || 'Entregador sem nome')}</strong>
+                  <strong>${safeEsc(c.full_name || c.name || c.driver_name || 'Entregador sem nome')}</strong>
                   <div class="meta">${c.vehicle_type || "Moto"} • Celular: ${c.phone || "-"} • Pix: ${c.pix_key || "Não informado"}</div>
                 </div>
                 <span class="badge ${online ? "ok" : "warn"}">${online ? "Online" : "Offline"}</span>
