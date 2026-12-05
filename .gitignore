@@ -1,0 +1,10 @@
+# Seguranca / Chaves Android
+*.jks
+*.keystore
+keystore.properties
+local.properties
+
+# Python / Temporarios / Backups
+__pycache__/
+*.py[cod]
+_lixo_backup_*/

@@ -14,7 +14,6 @@
       --muted: #9ca3af;
       --green: #16a34a;
       --blue: #0096ff;
-      --amber: #d97706;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
     body { background: var(--bg); color: var(--text); padding: 24px 16px 48px; }
@@ -34,7 +33,9 @@
       border-radius: 14px; padding: 18px; display: flex; flex-direction: column; justify-content: space-between; gap: 14px;
     }
     .app-card h2 { font-size: 18px; margin-bottom: 6px; }
-    .pkg { font-size: 12px; color: var(--muted); font-family: monospace; margin-bottom: 8px; }
+    .pkg { font-size: 12px; color: var(--muted); font-family: monospace; margin-bottom: 4px; }
+    .aab-ok { font-size: 12px; color: #4ade80; margin-bottom: 8px; }
+    .aab-pend { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
     .desc { font-size: 13.5px; color: #d1d5db; line-height: 1.45; }
     .actions { display: flex; flex-direction: column; gap: 8px; }
     .btn {
@@ -64,6 +65,7 @@
         <div>
           <h2>RotaSabor Cliente</h2>
           <div class="pkg">com.rotasabor.cliente</div>
+          <div class="aab-ok">AAB Play Store: pronto</div>
           <p class="desc">Peça comidas e produtos locais com entrega rápida em Catanduva.</p>
         </div>
         <div class="actions">
@@ -76,6 +78,7 @@
         <div>
           <h2>RotaSabor Entregador</h2>
           <div class="pkg">com.rotasabor.entregador</div>
+          <div class="aab-ok">AAB Play Store: pronto</div>
           <p class="desc">Receba corridas e acompanhe seus ganhos (100% da taxa de entrega).</p>
         </div>
         <div class="actions">
@@ -88,6 +91,7 @@
         <div>
           <h2>RotaSabor Loja</h2>
           <div class="pkg">com.rotasabor.loja</div>
+          <div class="aab-pend">AAB Play Store: em build</div>
           <p class="desc">Gerencie pedidos, cardápio e repasses da sua loja na plataforma.</p>
         </div>
         <div class="actions">
@@ -100,6 +104,7 @@
         <div>
           <h2>RotaSabor Central</h2>
           <div class="pkg">com.rotasabor.central</div>
+          <div class="aab-pend">AAB Play Store: em build</div>
           <p class="desc">Administração geral, operação, lojas, entregadores e repasses.</p>
         </div>
         <div class="actions">
@@ -110,7 +115,7 @@
     </div>
 
     <section class="note">
-      <strong>Como instalar no Android:</strong> ao baixar um arquivo <strong>.apk</strong>, toque no arquivo baixado e permita instalar apps de fontes confiáveis se o Android solicitar. Para enviar à <strong>Google Play Store</strong>, utilize o pacote assinado <strong>.aab</strong> gerado no projeto Android.
+      <strong>Como instalar no Android:</strong> ao baixar um arquivo <strong>.apk</strong>, toque no arquivo baixado e permita instalar apps de fontes confiáveis se o Android solicitar. Para enviar à <strong>Google Play Store</strong>, utilize o pacote assinado <strong>.aab</strong> em <code>android/app/build/outputs/bundle/release/app-release.aab</code>.
     </section>
   </div>
 </body>
