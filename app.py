@@ -624,6 +624,43 @@ def page_baixar():
     return render_template("baixar.html")
 
 
+
+SINGLE_APPS_CATALOG = {
+    "cliente": {
+        "title": "RotaSabor Cliente",
+        "desc": "Peça comidas e produtos locais com entrega rápida em Catanduva.",
+        "apk": "RotaSabor-Cliente.apk",
+        "web_url": "/cliente",
+    },
+    "entregador": {
+        "title": "RotaSabor Entregador",
+        "desc": "Receba corridas na sua região e acompanhe seus ganhos (100% da taxa de entrega).",
+        "apk": "RotaSabor-Entregador.apk",
+        "web_url": "/motoboy/entrar",
+    },
+    "loja": {
+        "title": "RotaSabor Loja",
+        "desc": "Gerencie pedidos em tempo real, cardápio e repasses da sua loja.",
+        "apk": "RotaSabor-Loja.apk",
+        "web_url": "/loja/entrar",
+    },
+    "central": {
+        "title": "RotaSabor Central",
+        "desc": "Painel administrativo da operação, lojas, entregadores e repasses.",
+        "apk": "RotaSabor-Central.apk",
+        "web_url": "/central/entrar",
+    },
+}
+
+
+@app.get("/baixar/<perfil>")
+def page_baixar_perfil(perfil):
+    item = SINGLE_APPS_CATALOG.get((perfil or "").strip().lower())
+    if not item:
+        return render_template("baixar.html")
+    return render_template("baixar_single.html", app=item)
+
+
 @app.get("/baixar/arquivo/<path:filename>")
 def download_app_file(filename):
     safe_name = os.path.basename(filename)
