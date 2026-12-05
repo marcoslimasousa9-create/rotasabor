@@ -366,25 +366,37 @@
       const saved = readSavedAuth();
       if (!saved || !saved.username || !saved.password) return;
 
-      let roleToSend = saved.role || "";
-      if (!roleToSend) {
-        if (path.includes("motoboy")) roleToSend = "motoboy";
-        else if (path.includes("loja")) roleToSend = "loja";
-        else if (path.includes("central") || path.includes("painel")) roleToSend = "admin";
+      let pageRole = "";
+      let pageHome = "";
+      if (path.includes("motoboy") || path.includes("entregador")) {
+        pageRole = "motoboy";
+        pageHome = "/motoboy";
+      } else if (path.includes("loja")) {
+        pageRole = "loja";
+        pageHome = "/loja";
+      } else if (path.includes("central") || path.includes("painel")) {
+        pageRole = "admin";
+        pageHome = "/painel";
       }
 
+      const savedRoleNorm = String(saved.role || "").toLowerCase();
+      if (pageRole && savedRoleNorm && savedRoleNorm !== pageRole && savedRoleNorm !== "admin") {
+        return;
+      }
+
+      const roleToSend = pageRole || saved.role || undefined;
       const res = await origFetchAuth("/api/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           username: saved.username,
           password: saved.password,
-          role: roleToSend || undefined,
+          role: roleToSend,
         }),
       });
       if (res && res.ok) {
         const data = await res.json().catch(() => ({}));
-        let target = data.redirect || saved.redirect || "";
+        let target = pageHome || data.redirect || "";
         if (!target) {
           if (roleToSend === "motoboy") target = "/motoboy";
           else if (roleToSend === "loja") target = "/loja";

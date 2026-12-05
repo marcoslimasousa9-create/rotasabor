@@ -638,19 +638,15 @@ def api_login():
     requested_role = str(data.get("role") or "").strip().lower()
 
     if raw_identifier.lower() == DEFAULT_USERNAME.lower() and password == DEFAULT_PASSWORD:
+        session.clear()
+        session.permanent = True
+        session["user_id"] = 0
         if requested_role == "motoboy":
-            session["user_id"] = 0
-            session.permanent = True
             session["role"] = "motoboy"
-            session.permanent = True
             return jsonify({"ok": True, "role": "motoboy", "redirect": "/motoboy"})
         if requested_role == "loja":
-            session["user_id"] = 0
-            session.permanent = True
             session["role"] = "loja"
             return jsonify({"ok": True, "role": "loja", "redirect": "/loja"})
-        session["user_id"] = 0
-        session.permanent = True
         session["role"] = "admin"
         return jsonify({"ok": True, "role": "admin", "redirect": "/painel"})
 
@@ -666,10 +662,14 @@ def api_login():
             return jsonify({"error": "Esta conta não pertence à Central."}), 403
         if requested_role in ("loja", "motoboy") and user["role"] != requested_role and user["role"] != "admin":
             return jsonify({"error": f"Esta conta não pertence ao perfil {requested_role}."}), 403
-        session["user_id"] = user["id"]
+        session.clear()
         session.permanent = True
-        session["role"] = user["role"]
-        return jsonify({"ok": True, "role": user["role"], "redirect": _role_home(user["role"])})
+        session["user_id"] = user["id"]
+        effective_role = user["role"]
+        if user["role"] == "admin" and requested_role in ("loja", "motoboy"):
+            effective_role = requested_role
+        session["role"] = effective_role
+        return jsonify({"ok": True, "role": effective_role, "redirect": _role_home(effective_role)})
 
     return jsonify({"error": "Usuário ou senha inválidos."}), 401
 
