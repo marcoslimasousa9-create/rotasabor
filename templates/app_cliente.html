@@ -2105,5 +2105,164 @@
   }, true);
 })();
 </script>
+<script id="rsDirectBagForceScript">
+(function () {
+  if (window.__rsDirectBagForceInstalled) return;
+  window.__rsDirectBagForceInstalled = true;
+
+  const STORAGE_KEY = "rs_client_cart_fallback_v1";
+
+  function saveBag(items) {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(items || [])); } catch (_) {}
+  }
+
+  function loadBag() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function formatMoney(val) {
+    const num = Number(val) || 0;
+    if (typeof brl === "function") return brl(num);
+    if (typeof formatBRL === "function") return formatBRL(num);
+    return "R$ " + num.toFixed(2).replace(".", ",");
+  }
+
+  function syncCartUI(items) {
+    const arr = Array.isArray(items) ? items : [];
+    window.cart = arr;
+    try { if (typeof cart !== "undefined") cart = arr; } catch (_) {}
+    saveBag(arr);
+
+    const totalQty = arr.reduce((acc, it) => acc + (Number(it.qty) || 1), 0);
+    const totalVal = arr.reduce((acc, it) => acc + ((Number(it.unit_price) || 0) * (Number(it.qty) || 1)), 0);
+
+    const cntEl = document.getElementById("cartCount") || document.getElementById("cartQty");
+    if (cntEl) cntEl.textContent = String(totalQty);
+
+    const totEl = document.getElementById("cartTotal");
+    if (totEl) totEl.textContent = formatMoney(totalVal);
+
+    const bar = document.getElementById("cartBar");
+    if (bar && totalQty > 0) {
+      bar.style.display = "flex";
+      bar.style.visibility = "visible";
+      bar.style.opacity = "1";
+      bar.classList.add("open", "visible", "show");
+    }
+
+    if (typeof renderCartBar === "function") {
+      try { renderCartBar(); } catch (_) {}
+    } else if (typeof window.renderCartBar === "function") {
+      try { window.renderCartBar(); } catch (_) {}
+    }
+  }
+
+  function resolveProduct(btn) {
+    let cur = btn;
+    while (cur && cur !== document.body) {
+      if (cur.__prodData) return cur.__prodData;
+      cur = cur.parentElement;
+    }
+
+    const card = btn.closest ? btn.closest(".prod-card") : null;
+    const nameEl = card ? card.querySelector("strong") : null;
+    const name = nameEl ? String(nameEl.textContent || "").trim() : "Item";
+
+    const allProds = Array.isArray(window.products)
+      ? window.products
+      : ((typeof products !== "undefined" && Array.isArray(products)) ? products : []);
+
+    const foundProd = allProds.find((item) => item && String(item.name || "").trim() === name);
+    if (foundProd) return foundProd;
+
+    let price = 0;
+    if (card) {
+      const priceNode = Array.from(card.querySelectorAll("div, span")).find((elNode) => /R\$\s*\d/.test(String(elNode.textContent || "")));
+      if (priceNode) {
+        const cleaned = String(priceNode.textContent).replace(/[^\d,]/g, "").replace(",", ".");
+        price = Number(cleaned) || 0;
+      }
+    }
+
+    return {
+      id: name || ("item_" + Date.now()),
+      name: name || "Item",
+      price: price,
+      effective_price: price
+    };
+  }
+
+  function showAddedNotice(text) {
+    if (typeof window.showToast === "function") {
+      try { window.showToast(text); return; } catch (_) {}
+    }
+    let toast = document.getElementById("rsBagNotice");
+    if (!toast) {
+      toast = document.createElement("div");
+      toast.id = "rsBagNotice";
+      toast.style.cssText = "position:fixed;bottom:84px;left:50%;transform:translateX(-50%);background:#0f172a;color:#facc15;font-weight:800;padding:10px 18px;border-radius:999px;z-index:999999;box-shadow:0 6px 20px rgba(0,0,0,0.35);font-size:13px;transition:opacity 0.2s;";
+      document.body.appendChild(toast);
+    }
+    toast.textContent = text;
+    toast.style.opacity = "1";
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => { toast.style.opacity = "0"; }, 1800);
+  }
+
+  document.addEventListener("pointerdown", function (ev) {
+    const btn = ev.target && ev.target.closest ? ev.target.closest(".quick-add-plus-btn") : null;
+    if (!btn) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    if (typeof ev.stopImmediatePropagation === "function") ev.stopImmediatePropagation();
+
+    const p = resolveProduct(btn);
+    const current = Array.isArray(window.cart) && window.cart.length ? window.cart.slice() : loadBag();
+    const unit = Number((typeof effectivePrice === "function" ? effectivePrice(p) : null) ?? p.effective_price ?? p.promo_price ?? p.price ?? 0) || 0;
+    const orig = Number(p.original_price ?? p.price ?? unit) || unit;
+    const key = String(p.id ?? p.name) + "|";
+
+    const existing = current.find((it) => it.key === key);
+    if (existing) {
+      existing.qty = Math.min(20, (Number(existing.qty) || 1) + 1);
+    } else {
+      current.push({
+        key: key,
+        id: p.id,
+        name: p.name || "Item",
+        unit_price: unit,
+        original_unit_price: orig,
+        establishment_id: p.establishment_id ?? null,
+        addons: [],
+        details: "",
+        qty: 1
+      });
+    }
+
+    syncCartUI(current);
+    const totalQty = current.reduce((acc, it) => acc + (Number(it.qty) || 1), 0);
+    showAddedNotice(`Adicionado: ${p.name || "Item"} (${totalQty})`);
+  }, true);
+
+  document.addEventListener("click", function (ev) {
+    const btn = ev.target && ev.target.closest ? ev.target.closest(".quick-add-plus-btn") : null;
+    if (!btn) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    if (typeof ev.stopImmediatePropagation === "function") ev.stopImmediatePropagation();
+  }, true);
+
+  window.addEventListener("DOMContentLoaded", function () {
+    const saved = loadBag();
+    if (saved.length) syncCartUI(saved);
+  });
+})();
+</script>
 </body>
 </html>
