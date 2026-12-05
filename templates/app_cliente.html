@@ -364,7 +364,7 @@
     while (!done) {
       try {
         const ctrl = new AbortController();
-        const t = setTimeout(() => ctrl.abort(), 3500);
+        const t = setTimeout(() => ctrl.abort(), 2000);
         const resp = await fetch("/api/health", { cache: "no-store", signal: ctrl.signal });
         clearTimeout(t);
         if (resp.ok) {
@@ -377,16 +377,16 @@
 
       if (st) {
         const seg = Math.floor((Date.now() - inicio) / 1000);
-        st.textContent = seg >= 2
+        st.textContent = (Date.now() - inicio) >= 2500
           ? `acordando o servidor... (${seg}s)`
           : "conectando ao servidor...";
       }
-      await new Promise((r) => setTimeout(r, 1500));
+      await new Promise((r) => setTimeout(r, 700));
     }
   }
 
   window.addEventListener("load", function () {
-    setTimeout(hideSplash, 450);
+    setTimeout(hideSplash, 80);
   });
   aguardarServidor();
 })();
@@ -1600,8 +1600,8 @@
   document.addEventListener("click", function (ev) {
     const btn = ev.target && ev.target.closest ? ev.target.closest("#catsBar .cat-btn, .cat-btn[data-cat]") : null;
     if (!btn) return;
-    setTimeout(enhanceClientVitrine, 40);
-    setTimeout(enhanceClientVitrine, 180);
+    setTimeout(enhanceClientVitrine, 120);
+    
   }, true);
 
   const obs = new MutationObserver(() => setTimeout(enhanceClientVitrine, 40));
@@ -1773,8 +1773,8 @@
   document.addEventListener("click", function (ev) {
     const btn = ev.target && ev.target.closest ? ev.target.closest("#catsBar .cat-btn, .cat-btn[data-cat]") : null;
     if (!btn) return;
-    setTimeout(renderCategoryItemsIfEmpty, 80);
-    setTimeout(renderCategoryItemsIfEmpty, 280);
+    setTimeout(renderCategoryItemsIfEmpty, 140);
+    
   }, true);
 
   const obs = new MutationObserver(() => setTimeout(renderCategoryItemsIfEmpty, 60));
