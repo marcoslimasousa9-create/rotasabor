@@ -401,6 +401,7 @@ Porção extra | 4.00"></textarea>
                     <strong>${escapeHtml(o.order_code)} • ${escapeHtml(o.client_name)}</strong>
                     <div class="muted">${escapeHtml(o.client_address)} • Tel: ${escapeHtml(o.client_phone)} • Cód.: <strong>${escapeHtml(o.delivery_code || "")}</strong></div>
                     <div class="muted">Total: ${fmtBRL(total)} • Pagamento: ${escapeHtml(o.payment_method)} (${escapeHtml(o.payment_status)})</div>
+                    <div class="muted" style="color:#93c5fd;">Itens: ${fmtBRL(o.items_total || 0)} • Taxa RotaSabor (${((Number(o.commission_rate ?? 0.10)) * 100).toFixed(0)}%): ${fmtBRL(o.platform_fee ?? ((Number(o.items_total || 0)) * 0.10))} • <strong>Seu líquido nos itens: ${fmtBRL(o.store_net_amount ?? Math.max(0, Number(o.items_total || 0) - Number(o.items_total || 0) * 0.10))}</strong> • Frete entregador: ${fmtBRL(o.courier_net_earning ?? o.delivery_fee ?? 0)}</div>
                     ${occDetails}
                     <div class="link-meta">
                       <span><strong>Entregador:</strong> ${escapeHtml(o.courier_name || "Não atribuído")}</span>
