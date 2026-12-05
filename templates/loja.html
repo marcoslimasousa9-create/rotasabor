@@ -104,6 +104,47 @@
   </style>
 </head>
 <body>
+
+<div id="rs-splash-slogan" style="position:fixed;inset:0;z-index:99999;background:#0b0f17;color:#f3f4f6;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;font-family:system-ui,-apple-system,sans-serif;">
+  <div style="width:44px;height:44px;border-radius:999px;border:3px solid rgba(0,150,255,0.22);border-top-color:#0096ff;animation:rsSpin 0.85s linear infinite;"></div>
+  <div style="font-size:18px;font-weight:700;letter-spacing:0.2px;color:#ffffff;text-transform:lowercase;">rotasabor</div>
+  <div style="max-width:420px;font-size:14px;line-height:1.5;color:#93c5fd;text-transform:lowercase;">rotasabor — conectando sabores, lojas e rotas com segurança.</div>
+  <div style="font-size:12px;color:#9ca3af;text-transform:lowercase;">preparando sua conexão com o servidor...</div>
+</div>
+<style>
+@keyframes rsSpin { to { transform: rotate(360deg); } }
+</style>
+<script>
+(function () {
+  const el = document.getElementById("rs-splash-slogan");
+  if (!el) return;
+  let shown = false;
+  const timer = setTimeout(function () {
+    if (document.readyState !== "complete") {
+      el.style.display = "flex";
+      shown = true;
+    }
+  }, 1100);
+
+  function hideSplash() {
+    clearTimeout(timer);
+    if (shown || el.style.display === "flex") {
+      el.style.opacity = "0";
+      el.style.transition = "opacity 0.25s ease";
+      setTimeout(function () {
+        el.style.display = "none";
+      }, 260);
+    }
+  }
+
+  window.addEventListener("load", hideSplash);
+  if (document.readyState === "complete") {
+    clearTimeout(timer);
+    el.style.display = "none";
+  }
+})();
+</script>
+
   <div class="container">
     <header class="topbar">
       <div>
