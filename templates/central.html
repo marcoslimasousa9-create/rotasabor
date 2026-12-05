@@ -342,7 +342,7 @@
             return `
               <div class="row-item">
                 <div>
-                  <strong>${c.name}</strong>
+                  <strong>${escapeHtml(c.full_name || c.name || c.driver_name || 'Entregador sem nome')}</strong>
                   <div class="meta">${c.vehicle_type || "Moto"} • Celular: ${c.phone || "-"} • Pix: ${c.pix_key || "Não informado"}</div>
                 </div>
                 <span class="badge ${online ? "ok" : "warn"}">${online ? "Online" : "Offline"}</span>
