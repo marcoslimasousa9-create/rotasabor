@@ -2264,5 +2264,50 @@
   });
 })();
 </script>
+<script id="rsCloseSummaryModalFix">
+(function () {
+  if (window.__rsCloseSummaryModalInstalled) return;
+  window.__rsCloseSummaryModalInstalled = true;
+
+  function hideSummaryModal(targetEl) {
+    const modal = targetEl
+      ? (targetEl.closest("[role='dialog'], .modal, .drawer, .sheet, .overlay, .backdrop") || targetEl)
+      : null;
+
+    if (modal && modal !== document.body && modal !== document.documentElement) {
+      modal.classList.remove("open", "visible", "show", "active");
+      modal.style.setProperty("display", "none", "important");
+      modal.style.setProperty("visibility", "hidden", "important");
+      modal.style.setProperty("opacity", "0", "important");
+    }
+
+    document.querySelectorAll(".modal-backdrop, .drawer-backdrop, .backdrop, .overlay").forEach((el) => {
+      const txt = String(el.textContent || "");
+      if (txt.includes("Resumo do pedido") || el.classList.contains("open") || el.classList.contains("show") || getComputedStyle(el).display !== "none") {
+        el.classList.remove("open", "visible", "show", "active");
+        el.style.setProperty("display", "none", "important");
+      }
+    });
+  }
+
+  document.addEventListener("click", function (ev) {
+    const btn = ev.target && ev.target.closest ? ev.target.closest("button, [role='button'], a") : null;
+    if (!btn) return;
+    const label = String(btn.textContent || "").trim().toLowerCase();
+    if (label !== "fechar" && label !== "×" && label !== "x") return;
+
+    const container = btn.closest("[role='dialog'], .modal, .drawer, .sheet, .overlay, div");
+    if (container && String(container.textContent || "").includes("Resumo do pedido")) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (typeof ev.stopImmediatePropagation === "function") ev.stopImmediatePropagation();
+      if (typeof closeModal === "function") {
+        try { closeModal(); } catch (_) {}
+      }
+      hideSummaryModal(btn);
+    }
+  }, true);
+})();
+</script>
 </body>
 </html>
