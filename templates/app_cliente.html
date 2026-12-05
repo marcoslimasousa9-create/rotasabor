@@ -2309,131 +2309,71 @@
   }, true);
 })();
 </script>
-<script id="rsHideBottomBarOnSummaryClose">
+<script id="rsCleanCloseAndOverlayFix">
 (function () {
-  if (window.__rsHideBottomBarOnSummaryCloseInstalled) return;
-  window.__rsHideBottomBarOnSummaryCloseInstalled = true;
+  if (window.__rsCleanCloseAndOverlayFix) return;
+  window.__rsCleanCloseAndOverlayFix = true;
 
-  function hideCartBottomBar() {
-    const bar = document.getElementById("cartBar");
-    if (bar) {
-      bar.classList.remove("open", "visible", "show", "active");
-      bar.style.setProperty("display", "none", "important");
-      bar.style.setProperty("visibility", "hidden", "important");
-      bar.style.setProperty("opacity", "0", "important");
-    }
+  let forceHiddenBar = false;
 
-    document.querySelectorAll("div, section, footer, aside").forEach((el) => {
-      if (!el || el === document.body || el === document.documentElement) return;
-      const txt = String(el.textContent || "");
-      if (txt.includes("item(ns)") && txt.includes("Continuar") && txt.length < 300) {
-        el.classList.remove("open", "visible", "show", "active");
-        el.style.setProperty("display", "none", "important");
+  function hideEl(el) {
+    if (!el || el === document.body || el === document.documentElement) return;
+    el.classList.remove("open", "show", "active", "visible");
+    el.style.setProperty("display", "none", "important");
+    el.style.setProperty("visibility", "hidden", "important");
+    el.style.setProperty("pointer-events", "none", "important");
+  }
+
+  function clearOverlaysAndBar() {
+    const checkout = document.getElementById("checkoutModal");
+    if (checkout) hideEl(checkout);
+
+    // Esconde fundos escuros / modais abertos que ficaram sem conteudo visivel
+    document.querySelectorAll(".modal, .modal-backdrop, .overlay, .backdrop").forEach((el) => {
+      if (el.id === "cartBar") return;
+      const st = getComputedStyle(el);
+      const isFixedFull = (st.position === "fixed" || st.position === "modal") &&
+        (parseFloat(st.width) >= window.innerWidth * 0.8 || st.inset === "0px");
+      if (el.classList.contains("open") || el.id === "checkoutModal" || isFixedFull) {
+        hideEl(el);
       }
     });
+
+    if (forceHiddenBar) {
+      const bar = document.getElementById("cartBar");
+      if (bar) hideEl(bar);
+      document.querySelectorAll("div, section, footer").forEach((el) => {
+        if (el === document.body || el === document.documentElement) return;
+        const txt = String(el.textContent || "");
+        if (txt.includes("item(ns)") && txt.includes("Continuar") && txt.length < 300) {
+          hideEl(el);
+        }
+      });
+    }
   }
 
   document.addEventListener("click", function (ev) {
     const btn = ev.target && ev.target.closest ? ev.target.closest("button, [role='button'], a") : null;
     if (!btn) return;
-    const label = String(btn.textContent || "").trim().toLowerCase();
-    if (label !== "fechar" && label !== "×" && label !== "x") return;
+    const txt = String(btn.textContent || "").trim().toLowerCase();
+    const id = String(btn.id || "").toLowerCase();
 
-    const container = btn.closest("[role='dialog'], .modal, .drawer, .sheet, .overlay, div");
-    if (container && String(container.textContent || "").includes("Resumo do pedido")) {
-      setTimeout(hideCartBottomBar, 30);
-    }
-  }, true);
-})();
-</script>
-<script id="rsDefinitiveCloseCheckoutAndBar">
-(function () {
-  if (window.__rsDefinitiveCloseInstalled) return;
-  window.__rsDefinitiveCloseInstalled = true;
-
-  const FALLBACK_KEY = "rs_client_cart_fallback_v1";
-  let dismissedForSession = false;
-
-  function applyHiddenStyle(el) {
-    if (!el || el === document.body || el === document.documentElement) return;
-    el.classList.remove("open", "visible", "show", "active");
-    el.classList.add("hidden");
-    el.style.setProperty("display", "none", "important");
-    el.style.setProperty("visibility", "hidden", "important");
-    el.style.setProperty("opacity", "0", "important");
-  }
-
-  function clearHiddenStyle(el) {
-    if (!el) return;
-    el.classList.remove("hidden");
-    el.style.removeProperty("display");
-    el.style.removeProperty("visibility");
-    el.style.removeProperty("opacity");
-  }
-
-  function hideCheckoutAndCartBar() {
-    dismissedForSession = true;
-    try { localStorage.removeItem(FALLBACK_KEY); } catch (_) {}
-
-    const checkoutModal = document.getElementById("checkoutModal");
-    if (checkoutModal) applyHiddenStyle(checkoutModal);
-
-    const cartBar = document.getElementById("cartBar");
-    if (cartBar) applyHiddenStyle(cartBar);
-
-    document.querySelectorAll(".cart-float, .modal.open, [role='dialog']").forEach((el) => {
-      const txt = String(el.textContent || "");
-      if (
-        el.id === "cartBar" ||
-        el.id === "checkoutModal" ||
-        (txt.includes("Resumo do pedido") && txt.includes("Fechar")) ||
-        (txt.includes("item(ns)") && txt.includes("Continuar") && txt.length < 350)
-      ) {
-        applyHiddenStyle(el);
+    if (id.includes("close") || txt === "fechar" || txt === "×" || txt === "x") {
+      forceHiddenBar = true;
+      try { localStorage.removeItem("rs_client_cart_fallback_v1"); } catch (_) {}
+      clearOverlaysAndBar();
+      setTimeout(clearOverlaysAndBar, 50);
+      setTimeout(clearOverlaysAndBar, 250);
+    } else if (btn.closest(".quick-add-plus-btn, [data-add-product], .add-btn")) {
+      forceHiddenBar = false;
+      const bar = document.getElementById("cartBar");
+      if (bar) {
+        bar.style.removeProperty("display");
+        bar.style.removeProperty("visibility");
+        bar.style.removeProperty("pointer-events");
       }
-    });
-  }
-
-  // Permite voltar a mostrar a barra quando o utilizador adicionar novos itens
-  document.addEventListener("pointerdown", function (ev) {
-    const plusBtn = ev.target && ev.target.closest ? ev.target.closest(".quick-add-plus-btn") : null;
-    if (!plusBtn) return;
-    dismissedForSession = false;
-    const cartBar = document.getElementById("cartBar");
-    if (cartBar) clearHiddenStyle(cartBar);
-  }, true);
-
-  document.addEventListener("click", function (ev) {
-    const target = ev.target && ev.target.closest ? ev.target.closest("button, [role='button'], a") : null;
-    if (!target) return;
-
-    const id = String(target.id || "");
-    const label = String(target.textContent || "").trim().toLowerCase();
-    const inCheckout = Boolean(target.closest("#checkoutModal"));
-    const mentionsSummary = Boolean(target.closest("[role='dialog'], .modal, .sheet, div") &&
-      String(target.closest("[role='dialog'], .modal, .sheet, div").textContent || "").includes("Resumo do pedido"));
-
-    if (id === "closeCheckoutBtn" || ((inCheckout || mentionsSummary) && (label === "fechar" || label === "×" || label === "x"))) {
-      ev.preventDefault();
-      ev.stopPropagation();
-      if (typeof ev.stopImmediatePropagation === "function") ev.stopImmediatePropagation();
-      hideCheckoutAndCartBar();
-      setTimeout(hideCheckoutAndCartBar, 40);
-      setTimeout(hideCheckoutAndCartBar, 160);
     }
   }, true);
-
-  const observer = new MutationObserver(() => {
-    if (!dismissedForSession) return;
-    const cartBar = document.getElementById("cartBar");
-    if (cartBar && getComputedStyle(cartBar).display !== "none") {
-      applyHiddenStyle(cartBar);
-    }
-  });
-
-  if (document.body) {
-    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "style"] });
-  }
 })();
 </script>
 </body>
