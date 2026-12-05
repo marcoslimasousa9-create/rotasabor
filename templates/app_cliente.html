@@ -330,6 +330,27 @@
     .nav-ico { font-size: 18px; line-height: 1; }
     .hidden { display: none !important; }
   </style>
+<style id="rsPlusBtnFixStyle">
+  .quick-add-plus-btn {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    min-width: 36px !important;
+    height: 36px !important;
+    padding: 0 12px !important;
+    background: #facc15 !important;
+    color: #0f172a !important;
+    font-weight: 900 !important;
+    font-size: 18px !important;
+    line-height: 1 !important;
+    border: none !important;
+    border-radius: 10px !important;
+    cursor: pointer !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+    flex-shrink: 0 !important;
+  }
+</style>
 </head>
 <body>
 
@@ -1955,5 +1976,134 @@
 </script>
 <script defer src="/static/js/rotasabor-seguranca.js"></script>
 <div data-rs-perfil="cliente" data-rs-tipo="botao" style="margin:12px 0;"></div>
+<script id="rsPlusBtnDelegationScript">
+(function () {
+  if (window.__rsPlusDelegationInstalled) return;
+  window.__rsPlusDelegationInstalled = true;
+
+  function findProductForElement(elNode) {
+    let cur = elNode;
+    while (cur && cur !== document.body) {
+      if (cur.__prodData) return cur.__prodData;
+      if (cur.dataset && (cur.dataset.prodId || cur.dataset.prodName)) {
+        const pid = cur.dataset.prodId;
+        const pname = cur.dataset.prodName;
+        if (Array.isArray(window.products)) {
+          const hitW = window.products.find((item) => item && (String(item.id) === String(pid) || (pname && item.name === pname)));
+          if (hitW) return hitW;
+        }
+        if (typeof products !== "undefined" && Array.isArray(products)) {
+          const hitL = products.find((item) => item && (String(item.id) === String(pid) || (pname && item.name === pname)));
+          if (hitL) return hitL;
+        }
+      }
+      cur = cur.parentElement;
+    }
+
+    const card = elNode.closest ? elNode.closest(".prod-card") : null;
+    if (card) {
+      const strongEl = card.querySelector("strong");
+      const nameText = strongEl ? String(strongEl.textContent || "").trim() : "";
+      const allProds = Array.isArray(window.products) ? window.products : ((typeof products !== "undefined" && Array.isArray(products)) ? products : []);
+      if (nameText && allProds.length) {
+        const match = allProds.find((item) => item && String(item.name || "").trim() === nameText);
+        if (match) return match;
+      }
+      const priceEl = Array.from(card.querySelectorAll("div, span")).find((n) => /R\$\s*\d/.test(String(n.textContent || "")));
+      const rawPrice = priceEl ? Number(String(priceEl.textContent).replace(/[^\d,.-]/g, "").replace(",", ".")) || 0 : 0;
+      return {
+        id: nameText || ("item_" + Date.now()),
+        name: nameText || "Item",
+        price: rawPrice,
+        effective_price: rawPrice
+      };
+    }
+    return null;
+  }
+
+  function addItemDirectToBag(p) {
+    if (!p) return;
+    if (!Array.isArray(window.cart)) {
+      window.cart = (typeof cart !== "undefined" && Array.isArray(cart)) ? cart : [];
+    }
+    if (typeof cart !== "undefined" && Array.isArray(cart) && cart !== window.cart) {
+      cart = window.cart;
+    }
+
+    const unit = Number((typeof effectivePrice === "function" ? effectivePrice(p) : null) ?? p.effective_price ?? p.promo_price ?? p.price ?? 0) || 0;
+    const orig = Number(p.original_price ?? p.price ?? unit) || unit;
+    const key = String(p.id ?? p.name) + "|";
+
+    const found = window.cart.find((i) => i.key === key);
+    if (found) {
+      found.qty = Math.min(20, (Number(found.qty) || 1) + 1);
+    } else {
+      window.cart.push({
+        key,
+        id: p.id,
+        name: p.name || "Item",
+        unit_price: unit,
+        original_unit_price: orig,
+        establishment_id: p.establishment_id ?? null,
+        addons: [],
+        details: "",
+        qty: 1
+      });
+    }
+
+    if (typeof renderCartBar === "function") {
+      renderCartBar();
+    } else if (typeof window.renderCartBar === "function") {
+      window.renderCartBar();
+    }
+
+    const bar = document.getElementById("cartBar");
+    const totalQty = window.cart.reduce((acc, it) => acc + (Number(it.qty) || 1), 0);
+    const totalVal = window.cart.reduce((acc, it) => acc + ((Number(it.unit_price) || 0) * (Number(it.qty) || 1)), 0);
+
+    if (bar) {
+      bar.style.display = "flex";
+      bar.classList.add("open", "visible", "show");
+    }
+    const cntEl = document.getElementById("cartCount") || document.getElementById("cartQty");
+    if (cntEl) cntEl.textContent = String(totalQty);
+
+    const totEl = document.getElementById("cartTotal");
+    if (totEl) {
+      if (typeof brl === "function") totEl.textContent = brl(totalVal);
+      else if (typeof formatBRL === "function") totEl.textContent = formatBRL(totalVal);
+      else totEl.textContent = "R$ " + totalVal.toFixed(2).replace(".", ",");
+    }
+
+    if (typeof refreshStoresFee === "function") refreshStoresFee();
+
+    if (typeof window.showToast === "function") {
+      window.showToast(`Adicionado: ${p.name || "Item"} (${totalQty})`);
+    } else {
+      let t = document.getElementById("rsPlusToast");
+      if (!t) {
+        t = document.createElement("div");
+        t.id = "rsPlusToast";
+        t.style.cssText = "position:fixed;bottom:84px;left:50%;transform:translateX(-50%);background:#0f172a;color:#facc15;font-weight:800;padding:10px 16px;border-radius:999px;z-index:99999;box-shadow:0 6px 20px rgba(0,0,0,0.35);font-size:13px;transition:opacity 0.2s;";
+        document.body.appendChild(t);
+      }
+      t.textContent = `Adicionado: ${p.name || "Item"} (${totalQty})`;
+      t.style.opacity = "1";
+      clearTimeout(t._timer);
+      t._timer = setTimeout(() => { t.style.opacity = "0"; }, 1800);
+    }
+  }
+
+  document.addEventListener("click", function (ev) {
+    const btn = ev.target && ev.target.closest ? ev.target.closest(".quick-add-plus-btn") : null;
+    if (!btn) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    if (typeof ev.stopImmediatePropagation === "function") ev.stopImmediatePropagation();
+    const prod = findProductForElement(btn);
+    addItemDirectToBag(prod);
+  }, true);
+})();
+</script>
 </body>
 </html>
