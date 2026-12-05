@@ -628,6 +628,7 @@
     let quickFilter = "all";
     let searchQuery = "";
     let cart = [];
+    window.cart = cart;
     let tipAmount = 0;
     let activeProduct = null;
     let activeItemQty = 1;
@@ -738,7 +739,8 @@
       return { subtotal: currentSum, discount, delivery, tip, total };
     }
 
-    function renderCartBar() {
+    function renderCartBar()
+    { window.renderCartBar = renderCartBar; } {
       const bar = document.getElementById("cartBar");
       const count = cart.reduce((s, i) => s + i.qty, 0);
       if (!count) {
@@ -1758,13 +1760,49 @@
               <div style="font-weight:800;margin-top:4px;">${formatBRL(priceVal)}</div>
             </div>
           </div>
-          <button type="button" class="btn btn-sm" style="background:#facc15;color:#0f172a;font-weight:800;border:none;border-radius:10px;padding:8px 12px;cursor:pointer;">+</button>
+          <button type="button" class="btn btn-sm quick-add-plus-btn" style="background:#facc15;color:#0f172a;font-weight:800;border:none;border-radius:10px;padding:8px 12px;cursor:pointer;">+</button>
         </div>
       `;
-      card.addEventListener("click", () => {
+      const addDirectToCart = () => {
         if (typeof window.openItemModal === "function" && p.id !== undefined) {
           window.openItemModal(p.id);
+          return;
         }
+        try {
+          const unit = Number(p.effective_price ?? p.promo_price ?? p.price ?? 0) || 0;
+          const orig = Number(p.price ?? unit) || unit;
+          const key = String(p.id ?? p.name) + "|";
+          if (!Array.isArray(window.cart) && typeof cart !== "undefined" && Array.isArray(cart)) window.cart = cart; if (Array.isArray(window.cart)) {
+            const found = window.cart.find((i) => i.key === key);
+            if (found) {
+              found.qty = Math.min(20, (Number(found.qty) || 1) + 1);
+            } else {
+              window.cart.push({
+                key,
+                id: p.id,
+                name: p.name || "Item",
+                unit_price: unit,
+                original_unit_price: orig,
+                establishment_id: p.establishment_id ?? null,
+                addons: [],
+                details: "",
+                qty: 1
+              });
+            }
+            if (typeof window.renderCartBar === "function") window.renderCartBar();
+            if (typeof window.showToast === "function") window.showToast(`Adicionado: ${p.name || "Item"}`);
+          }
+        } catch (_err) {}
+      };
+      const plusBtn = card.querySelector(".quick-add-plus-btn");
+      if (plusBtn) {
+        plusBtn.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          addDirectToCart();
+        });
+      }
+      card.addEventListener("click", () => {
+        addDirectToCart();
       });
       box.appendChild(card);
     });
