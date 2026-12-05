@@ -1765,38 +1765,70 @@
       `;
       const addDirectToCart = () => {
         if (typeof window.openItemModal === "function" && p.id !== undefined) {
-          window.openItemModal(p.id);
-          return;
+          try {
+            window.openItemModal(p.id);
+            return;
+          } catch (_mErr) {}
         }
         try {
+          if (!Array.isArray(window.cart)) {
+            window.cart = (typeof cart !== "undefined" && Array.isArray(cart)) ? cart : [];
+          }
           const unit = Number(p.effective_price ?? p.promo_price ?? p.price ?? 0) || 0;
           const orig = Number(p.price ?? unit) || unit;
           const key = String(p.id ?? p.name) + "|";
-          if (!Array.isArray(window.cart) && typeof cart !== "undefined" && Array.isArray(cart)) window.cart = cart; if (Array.isArray(window.cart)) {
-            const found = window.cart.find((i) => i.key === key);
-            if (found) {
-              found.qty = Math.min(20, (Number(found.qty) || 1) + 1);
-            } else {
-              window.cart.push({
-                key,
-                id: p.id,
-                name: p.name || "Item",
-                unit_price: unit,
-                original_unit_price: orig,
-                establishment_id: p.establishment_id ?? null,
-                addons: [],
-                details: "",
-                qty: 1
-              });
+          const found = window.cart.find((i) => i.key === key);
+          if (found) {
+            found.qty = Math.min(20, (Number(found.qty) || 1) + 1);
+          } else {
+            window.cart.push({
+              key,
+              id: p.id,
+              name: p.name || "Item",
+              unit_price: unit,
+              original_unit_price: orig,
+              establishment_id: p.establishment_id ?? null,
+              addons: [],
+              details: "",
+              qty: 1
+            });
+          }
+          if (typeof window.renderCartBar === "function") {
+            window.renderCartBar();
+          } else {
+            const bar = document.getElementById("cartBar");
+            const totalQty = window.cart.reduce((acc, it) => acc + (Number(it.qty) || 1), 0);
+            const totalVal = window.cart.reduce((acc, it) => acc + ((Number(it.unit_price) || 0) * (Number(it.qty) || 1)), 0);
+            if (bar) {
+              bar.style.display = "flex";
+              bar.classList.add("open", "visible", "show");
             }
-            if (typeof window.renderCartBar === "function") window.renderCartBar();
-            if (typeof window.showToast === "function") window.showToast(`Adicionado: ${p.name || "Item"}`);
+            const cntEl = document.getElementById("cartCount") || document.getElementById("cartQty");
+            if (cntEl) cntEl.textContent = String(totalQty);
+            const totEl = document.getElementById("cartTotal");
+            if (totEl && typeof formatBRL === "function") totEl.textContent = formatBRL(totalVal);
+          }
+          if (typeof window.showToast === "function") {
+            window.showToast(`Adicionado: ${p.name || "Item"}`);
+          } else {
+            let toast = document.getElementById("rsQuickToast");
+            if (!toast) {
+              toast = document.createElement("div");
+              toast.id = "rsQuickToast";
+              toast.style.cssText = "position:fixed;bottom:84px;left:50%;transform:translateX(-50%);background:#0f172a;color:#facc15;font-weight:700;padding:10px 16px;border-radius:999px;z-index:99998;box-shadow:0 6px 20px rgba(0,0,0,0.35);font-size:13px;";
+              document.body.appendChild(toast);
+            }
+            toast.textContent = `Adicionado: ${p.name || "Item"}`;
+            toast.style.opacity = "1";
+            clearTimeout(toast._t);
+            toast._t = setTimeout(() => { toast.style.opacity = "0"; }, 1800);
           }
         } catch (_err) {}
       };
       const plusBtn = card.querySelector(".quick-add-plus-btn");
       if (plusBtn) {
         plusBtn.addEventListener("click", (ev) => {
+          ev.preventDefault();
           ev.stopPropagation();
           addDirectToCart();
         });
