@@ -1167,7 +1167,41 @@
 
         const addBtn = el("button", "btn btn-sm btn-yellow", "Personalizar");
         addBtn.type = "button";
-        addBtn.addEventListener("click", () => openItemDetail(p));
+        addBtn.addEventListener("click", (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          try {
+            if (typeof openItemDetail === "function") {
+              openItemDetail(p);
+              return;
+            }
+          } catch (_errDetail) {}
+          try {
+            const unit = Number(typeof effectivePrice === "function" ? effectivePrice(p) : (p.effective_price ?? p.promo_price ?? p.price ?? 0)) || 0;
+            const orig = Number(p.original_price ?? p.price ?? unit) || unit;
+            const key = String(p.id ?? p.name) + "|";
+            const targetCart = Array.isArray(cart) ? cart : (Array.isArray(window.cart) ? window.cart : []);
+            const found = targetCart.find((i) => i.key === key);
+            if (found) {
+              found.qty = Math.min(20, (Number(found.qty) || 1) + 1);
+            } else {
+              targetCart.push({
+                key,
+                id: p.id,
+                name: p.name || "Item",
+                unit_price: unit,
+                original_unit_price: orig,
+                establishment_id: p.establishment_id ?? null,
+                addons: [],
+                details: "",
+                qty: 1
+              });
+            }
+            window.cart = targetCart;
+            if (typeof renderCartBar === "function") renderCartBar();
+            if (typeof refreshStoresFee === "function") refreshStoresFee();
+          } catch (_errCart) {}
+        });
         foot.appendChild(addBtn);
 
         body.appendChild(foot);
@@ -1295,7 +1329,41 @@
 
         const addBtn = el("button", "btn btn-sm btn-yellow", "+");
         addBtn.type = "button";
-        addBtn.addEventListener("click", () => openItemDetail(p));
+        addBtn.addEventListener("click", (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          try {
+            if (typeof openItemDetail === "function") {
+              openItemDetail(p);
+              return;
+            }
+          } catch (_errDetail) {}
+          try {
+            const unit = Number(typeof effectivePrice === "function" ? effectivePrice(p) : (p.effective_price ?? p.promo_price ?? p.price ?? 0)) || 0;
+            const orig = Number(p.original_price ?? p.price ?? unit) || unit;
+            const key = String(p.id ?? p.name) + "|";
+            const targetCart = Array.isArray(cart) ? cart : (Array.isArray(window.cart) ? window.cart : []);
+            const found = targetCart.find((i) => i.key === key);
+            if (found) {
+              found.qty = Math.min(20, (Number(found.qty) || 1) + 1);
+            } else {
+              targetCart.push({
+                key,
+                id: p.id,
+                name: p.name || "Item",
+                unit_price: unit,
+                original_unit_price: orig,
+                establishment_id: p.establishment_id ?? null,
+                addons: [],
+                details: "",
+                qty: 1
+              });
+            }
+            window.cart = targetCart;
+            if (typeof renderCartBar === "function") renderCartBar();
+            if (typeof refreshStoresFee === "function") refreshStoresFee();
+          } catch (_errCart) {}
+        });
         row.appendChild(addBtn);
 
         card.appendChild(row);
