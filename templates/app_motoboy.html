@@ -92,6 +92,14 @@
     .btn-cancel-modal { padding: 11px; border-radius: 10px; border: 1px solid var(--border); background: #111827; color: #d1d5db; font-weight: 700; cursor: pointer; }
     .stop-pin { background: #facc15; color: #111827; border: 2px solid #111827; border-radius: 999px; font-weight: 900; font-size: 12px; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(0,0,0,0.45); }
     .stop-pin.delivery { background: #16a34a; color: #ffffff; border-color: #ffffff; }
+    .leaflet-control-container .leaflet-top,
+    .leaflet-control-container .leaflet-bottom {
+      display: none !important;
+      pointer-events: none !important;
+    }
+    #map {
+      touch-action: pan-x pan-y pinch-zoom;
+    }
   </style>
 </head>
 <body>
@@ -274,9 +282,21 @@
     }
 
     function initMap() {
-      map = L.map("map", { zoomControl: false }).setView(currentCoords, 15);
+      map = L.map("map", {
+        zoomControl: false,
+        attributionControl: false,
+        dragging: true,
+        scrollWheelZoom: true,
+        touchZoom: true,
+        doubleClickZoom: true,
+        boxZoom: false,
+        keyboard: false
+      }).setView(currentCoords, 15);
+      if (map.attributionControl) {
+        map.removeControl(map.attributionControl);
+      }
       L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        attribution: "© OpenStreetMap",
+        attribution: "",
         maxZoom: 19,
       }).addTo(map);
 
@@ -406,17 +426,87 @@
     let routeMarkersLayer = null;
     const pickupStageState = {}; // { [orderId]: "code_revealed" }
 
+    const __geocodeCache = new Map();
+
+    async function geocodeAddressToCoords(rawAddress) {
+      const clean = String(rawAddress || "").trim();
+      if (!clean) return null;
+      const queryAddr = /catanduva/i.test(clean) ? clean : `${clean}, Catanduva, SP, Brasil`;
+      if (__geocodeCache.has(queryAddr)) {
+        return __geocodeCache.get(queryAddr);
+      }
+      try {
+        const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=br&q=${encodeURIComponent(queryAddr)}`;
+        const resp = await fetch(url, {
+          headers: { "Accept": "application/json" }
+        });
+        if (!resp.ok) return null;
+        const data = await resp.json();
+        if (Array.isArray(data) && data.length > 0) {
+          const lat = Number(data[0].lat);
+          const lng = Number(data[0].lon);
+          if (Number.isFinite(lat) && Number.isFinite(lng)) {
+            const coords = [lat, lng];
+            __geocodeCache.set(queryAddr, coords);
+            return coords;
+          }
+        }
+      } catch (_err) {}
+      return null;
+    }
+
+    async function focusOrderAddressOnSameMap(order, targetType) {
+      if (!map || typeof L === "undefined" || !order) return;
+      const isDelivery = targetType === "client" || order.status === "Em rota";
+      let lat = isDelivery ? Number(order.client_lat || 0) : Number(order.store_lat || 0);
+      let lng = isDelivery ? Number(order.client_lng || 0) : Number(order.store_lng || 0);
+      const addr = isDelivery
+        ? String(order.client_address || "").trim()
+        : String(order.store_address || order.establishment_address || order.store_name || "").trim();
+
+      if ((!lat || !lng) && addr) {
+        const resolved = await geocodeAddressToCoords(addr);
+        if (resolved) {
+          lat = resolved[0];
+          lng = resolved[1];
+          if (isDelivery) {
+            order.client_lat = lat;
+            order.client_lng = lng;
+          } else {
+            order.store_lat = lat;
+            order.store_lng = lng;
+          }
+        }
+      }
+
+      if (lat && lng) {
+        if (typeof updateMapStops === "function") {
+          updateMapStops(Array.isArray(ordersList) && ordersList.length ? ordersList : [order]);
+        }
+        try {
+          map.setView([lat, lng], Math.max(map.getZoom() || 16, 16));
+        } catch (_) {}
+        return true;
+      }
+      return false;
+    }
+
+    window.focusOrderAddressOnSameMap = focusOrderAddressOnSameMap;
+
     function openExternalNav(address, label) {
       const addr = String(address || "").trim();
       if (!addr) {
         showToast(`Endereço de ${label || "destino"} não informado.`);
         return;
       }
-      const navUrl =
-        "https://www.google.com/maps/dir/?api=1&destination=" +
-        encodeURIComponent(addr) +
-        "&travelmode=driving";
-      window.open(navUrl, "_blank", "noopener");
+      geocodeAddressToCoords(addr).then((coords) => {
+        if (coords && map) {
+          map.setView(coords, Math.max(map.getZoom() || 16, 16));
+          showToast(`Endereço focado no mapa: ${addr}`);
+        } else {
+          showToast(`Endereço selecionado: ${addr}`);
+        }
+      });
     }
 
     window.buildRouteSummaryText = function (o) {
@@ -1157,6 +1247,9 @@
         const m = Object.assign({}, orig, patchData || {});
         const hasRet = orderHasReturn(m);
         const notes = getOrderNotesText(m);
+        if (typeof focusOrderAddressOnSameMap === "function") {
+          await focusOrderAddressOnSameMap(m, m.status === "Em rota" ? "client" : "store");
+        }
         const alertTxt = await refreshRoadAndWeatherAlert(m);
         let msg = `Você aceitou o pedido. Você tem uma entrega para pegar em ${m.store_address || m.store_name || "estabelecimento"}, no estabelecimento ${m.store_name || "estabelecimento"}, e entregar em ${m.client_address || "endereço do cliente"}, ${hasRet ? "com retorno" : "sem retorno"}.`;
         if (notes) msg += ` Descrição do pedido: ${notes}.`;
