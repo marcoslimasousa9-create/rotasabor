@@ -1844,12 +1844,14 @@ def _garantir_tabela_seguranca_cadastro():
 def _usuario_eh_central():
     try:
         from flask import session, request
-        role = str(session.get("perfil") or session.get("role") or session.get("tipo") or "").lower()
-        if role in ("central", "admin", "administrador"):
+        if session.get("central_autenticado") is True or session.get("is_central") is True:
             return True
-        if session.get("central_autenticado") or session.get("is_central"):
+        role = str(session.get("perfil") or session.get("role") or session.get("tipo") or "").strip().lower()
+        if role in ("central", "admin", "administrador") and session.get("usuario_id"):
             return True
-        if "/central" in (request.referrer or "").lower():
+        chave_header = (request.headers.get("X-Central-Key") or "").strip()
+        chave_env = (_os_sec.environ.get("ROTA_CENTRAL_KEY") or "").strip()
+        if chave_header and chave_env and _hmac_sec.compare_digest(chave_header, chave_env):
             return True
     except Exception:
         pass
