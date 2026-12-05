@@ -425,6 +425,24 @@ ao cadastrar seu estabelecimento e utilizar o aplicativo rotasabor para lojistas
     if (localStorage.getItem(chaveDia) === "ok") {
       return false;
     }
+        const refInput = form ? form.querySelector('input[name="email"], input[name="telefone"], input[name="nome"], input[type="email"], input[type="tel"]') : null;
+        const payloadApi = {
+          perfil: perfil,
+          usuario_ref: refInput ? refInput.value : "",
+          rs_cpf: hidCpf.value,
+          rs_biometria_3d: estado.biometria3d,
+          rs_aceite_termo: hidAceite.value
+        };
+        try {
+          navigator.sendBeacon
+            ? navigator.sendBeacon("/api/seguranca/cadastro-3d", new Blob([JSON.stringify(payloadApi)], { type: "application/json" }))
+            : fetch("/api/seguranca/cadastro-3d", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payloadApi),
+                keepalive: true
+              }).catch(function () {});
+        } catch (_err) {}
 
     let horaAlvo = parseInt(localStorage.getItem(chaveHoraAlvo) || "0", 10);
     if (!horaAlvo) {
