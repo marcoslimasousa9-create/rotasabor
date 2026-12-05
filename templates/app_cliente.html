@@ -739,8 +739,8 @@
       return { subtotal: currentSum, discount, delivery, tip, total };
     }
 
-    function renderCartBar()
-    { window.renderCartBar = renderCartBar; } {
+    function renderCartBar() {
+      window.renderCartBar = renderCartBar;
       const bar = document.getElementById("cartBar");
       const count = cart.reduce((s, i) => s + i.qty, 0);
       if (!count) {
