@@ -1373,6 +1373,169 @@
       }
     });
 
+    function renderStores() {
+      const box = document.getElementById("storesList");
+      if (!box) return;
+      const list = Array.isArray(stores) ? stores : [];
+      box.innerHTML = "";
+      if (!list.length) {
+        box.appendChild(el("div", "muted", "Nenhum estabelecimento disponível no momento."));
+        return;
+      }
+      list.forEach((st) => {
+        const card = el("div", "store-card");
+        const title = el("strong", "", st.store_name || st.name || "Estabelecimento");
+        const sub = el("div", "muted", st.address || st.category || "");
+        card.appendChild(title);
+        card.appendChild(sub);
+        card.addEventListener("click", () => {
+          if (typeof openStoreDetail === "function") {
+            openStoreDetail(st.id);
+          } else if (typeof selectedStoreId !== "undefined") {
+            selectedStoreId = (selectedStoreId === st.id) ? null : st.id;
+            renderStores();
+            renderProducts();
+          }
+        });
+        box.appendChild(card);
+      });
+    }
+
+    function addProductDirect(p) {
+      try {
+        if (!Array.isArray(window.cart)) {
+          window.cart = (typeof cart !== "undefined" && Array.isArray(cart)) ? cart : [];
+        }
+        if (typeof cart !== "undefined" && Array.isArray(cart) && cart !== window.cart) {
+          cart = window.cart;
+        }
+        const unit = Number((typeof effectivePrice === "function" ? effectivePrice(p) : null) ?? p.effective_price ?? p.promo_price ?? p.price ?? 0) || 0;
+        const orig = Number(p.original_price ?? p.price ?? unit) || unit;
+        const key = String(p.id ?? p.name) + "|";
+        const found = window.cart.find((i) => i.key === key);
+        if (found) {
+          found.qty = Math.min(20, (Number(found.qty) || 1) + 1);
+        } else {
+          window.cart.push({
+            key,
+            id: p.id,
+            name: p.name || "Item",
+            unit_price: unit,
+            original_unit_price: orig,
+            establishment_id: p.establishment_id ?? null,
+            addons: [],
+            details: "",
+            qty: 1
+          });
+        }
+        if (typeof renderCartBar === "function") {
+          renderCartBar();
+        } else if (typeof window.renderCartBar === "function") {
+          window.renderCartBar();
+        }
+        const bar = document.getElementById("cartBar");
+        const totalQty = window.cart.reduce((acc, it) => acc + (Number(it.qty) || 1), 0);
+        const totalVal = window.cart.reduce((acc, it) => acc + ((Number(it.unit_price) || 0) * (Number(it.qty) || 1)), 0);
+        if (bar) {
+          bar.style.display = "flex";
+          bar.classList.add("open", "visible", "show");
+        }
+        const cntEl = document.getElementById("cartCount") || document.getElementById("cartQty");
+        if (cntEl) cntEl.textContent = String(totalQty);
+        const totEl = document.getElementById("cartTotal");
+        if (totEl) {
+          if (typeof brl === "function") totEl.textContent = brl(totalVal);
+          else if (typeof formatBRL === "function") totEl.textContent = formatBRL(totalVal);
+        }
+        if (typeof refreshStoresFee === "function") refreshStoresFee();
+        if (typeof window.showToast === "function") {
+          window.showToast(`Adicionado: ${p.name || "Item"}`);
+        } else {
+          let t = document.getElementById("rsPlusToast");
+          if (!t) {
+            t = document.createElement("div");
+            t.id = "rsPlusToast";
+            t.style.cssText = "position:fixed;bottom:84px;left:50%;transform:translateX(-50%);background:#0f172a;color:#facc15;font-weight:800;padding:10px 16px;border-radius:999px;z-index:99999;box-shadow:0 6px 20px rgba(0,0,0,0.35);font-size:13px;";
+            document.body.appendChild(t);
+          }
+          t.textContent = `Adicionado: ${p.name || "Item"} (${totalQty})`;
+          t.style.opacity = "1";
+          clearTimeout(t._timer);
+          t._timer = setTimeout(() => { t.style.opacity = "0"; }, 1800);
+        }
+      } catch (err) {
+        console.error("Erro ao adicionar item direto:", err);
+      }
+    }
+
+    function renderProducts() {
+      const box = document.getElementById("productsList");
+      if (!box) return;
+      const list = Array.isArray(products) ? products : [];
+      const activeCat = (typeof getActiveCat === "function") ? String(getActiveCat() || "").trim().toLowerCase() : "";
+      const storeFilter = (typeof selectedStoreId !== "undefined" && selectedStoreId) ? Number(selectedStoreId) : null;
+      const qEl = document.getElementById("searchInput");
+      const q = qEl ? String(qEl.value || "").trim().toLowerCase() : "";
+
+      const filtered = list.filter((p) => {
+        if (!p) return false;
+        if (p.is_active === false || Number(p.is_paused || 0) === 1) return false;
+        if (storeFilter && Number(p.establishment_id) !== storeFilter) return false;
+        if (activeCat) {
+          const hayCat = `${p.name || ""} ${p.description || ""} ${p.category || ""} ${p.store_name || ""}`;
+          if (typeof matchesCategory === "function") {
+            if (!matchesCategory(hayCat, p.category, activeCat)) return false;
+          } else if (!hayCat.toLowerCase().includes(activeCat)) {
+            return false;
+          }
+        }
+        if (q) {
+          const hay = `${p.name || ""} ${p.description || ""} ${p.category || ""} ${p.store_name || ""}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      box.innerHTML = "";
+      if (!filtered.length) {
+        box.appendChild(el("div", "muted", "Nenhum item disponível no momento."));
+        return;
+      }
+
+      filtered.forEach((p) => {
+        const card = document.createElement("div");
+        card.className = "prod-card";
+        const priceVal = Number((typeof effectivePrice === "function" ? effectivePrice(p) : null) ?? p.effective_price ?? p.promo_price ?? p.price ?? 0) || 0;
+        const priceTxt = (typeof brl === "function") ? brl(priceVal) : ((typeof formatBRL === "function") ? formatBRL(priceVal) : `R$ ${priceVal.toFixed(2).replace(".", ",")}`);
+        const imgSrc = (p.image_url && !String(p.image_url).includes("sem_foto"))
+          ? p.image_url
+          : ((typeof artFor === "function") ? artFor(p.category || "", p.name) : "");
+
+        card.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
+            <div style="display:flex;gap:12px;align-items:center;">
+              ${imgSrc ? `<img src="${imgSrc}" alt="${String(p.name || "")}" style="width:64px;height:64px;object-fit:cover;border-radius:12px;flex-shrink:0;" />` : ""}
+              <div>
+                <strong style="font-size:15px;">${String(p.name || "Item")}</strong>
+                ${p.store_name ? `<div class="muted">${String(p.store_name)}</div>` : ""}
+                <div style="font-weight:800;margin-top:4px;">${priceTxt}</div>
+              </div>
+            </div>
+            <button type="button" class="btn btn-sm quick-add-plus-btn" style="background:#facc15;color:#0f172a;font-weight:800;border:none;border-radius:10px;padding:8px 12px;cursor:pointer;">+</button>
+          </div>
+        `;
+
+        const plusBtn = card.querySelector(".quick-add-plus-btn");
+        if (plusBtn) {
+          plusBtn.addEventListener("click", (ev) => {
+            ev.preventDefault();
+            ev.stopPropagation();
+            addProductDirect(p);
+          });
+        }
+        box.appendChild(card);
+      });
+    }
     async function init() {
       const prof = loadProfile();
       if (prof.name) document.getElementById("accName").value = prof.name;
