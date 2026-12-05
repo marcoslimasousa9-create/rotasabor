@@ -1171,21 +1171,20 @@
           ev.preventDefault();
           ev.stopPropagation();
           try {
-            if (typeof openItemDetail === "function") {
-              openItemDetail(p);
-              return;
-            }
-          } catch (_errDetail) {}
-          try {
             const unit = Number(typeof effectivePrice === "function" ? effectivePrice(p) : (p.effective_price ?? p.promo_price ?? p.price ?? 0)) || 0;
             const orig = Number(p.original_price ?? p.price ?? unit) || unit;
             const key = String(p.id ?? p.name) + "|";
-            const targetCart = Array.isArray(cart) ? cart : (Array.isArray(window.cart) ? window.cart : []);
-            const found = targetCart.find((i) => i.key === key);
+            if (!Array.isArray(window.cart)) {
+              window.cart = (typeof cart !== "undefined" && Array.isArray(cart)) ? cart : [];
+            }
+            if (typeof cart !== "undefined" && Array.isArray(cart) && cart !== window.cart) {
+              cart = window.cart;
+            }
+            const found = window.cart.find((i) => i.key === key);
             if (found) {
               found.qty = Math.min(20, (Number(found.qty) || 1) + 1);
             } else {
-              targetCart.push({
+              window.cart.push({
                 key,
                 id: p.id,
                 name: p.name || "Item",
@@ -1197,172 +1196,42 @@
                 qty: 1
               });
             }
-            window.cart = targetCart;
-            if (typeof renderCartBar === "function") renderCartBar();
-            if (typeof refreshStoresFee === "function") refreshStoresFee();
-          } catch (_errCart) {}
-        });
-        foot.appendChild(addBtn);
-
-        body.appendChild(foot);
-        card.appendChild(body);
-        listEl.appendChild(card);
-      });
-    }
-
-    function renderStores() {
-      const box = document.getElementById("storesList");
-      box.innerHTML = "";
-      if (!stores.length) {
-        box.appendChild(el("div", "muted", "Nenhum estabelecimento disponível no momento."));
-        return;
-      }
-      stores.forEach((s) => {
-        const active = Number(activeStorePageId || selectedStoreId) === Number(s.id);
-        const card = el("div", "store-card");
-        if (active) card.style.borderColor = "#16a34a";
-
-        const top = el("div", "row");
-        top.appendChild(el("strong", "", s.store_name || "Estabelecimento"));
-        top.appendChild(el("span", "muted", "Entrega " + brl(s.default_delivery_fee)));
-        card.appendChild(top);
-
-        const bottom = el("div", "row");
-        bottom.style.marginTop = "8px";
-        bottom.appendChild(el("span", "muted", (s.category || "") + " • " + (s.estimated_time || "")));
-        const btn = el("button", active ? "btn btn-sm btn-green" : "btn btn-sm", active ? "Ver loja" : "Abrir loja");
-        btn.addEventListener("click", () => {
-          window.openStorePage(s.id);
-        });
-        bottom.appendChild(btn);
-        card.appendChild(bottom);
-        box.appendChild(card);
-      });
-    }
-
-    const CLIENT_PAGE_SIZE = 20;
-    let clientProductLimit = CLIENT_PAGE_SIZE;
-    let clientOrderLimit = CLIENT_PAGE_SIZE;
-    let lastClientOrders = [];
-
-    function resetClientLimits() {
-      clientProductLimit = CLIENT_PAGE_SIZE;
-      clientOrderLimit = CLIENT_PAGE_SIZE;
-    }
-
-    function appendLoadMoreRow(containerEl, totalCount, currentLimit, onMore) {
-      if (!containerEl || totalCount <= currentLimit) return;
-      const remaining = totalCount - currentLimit;
-      const wrap = el("div", "row");
-      wrap.style.marginTop = "10px";
-      wrap.style.marginBottom = "12px";
-      wrap.appendChild(el("span", "muted", `Mostrando ${currentLimit} de ${totalCount}`));
-      const btn = el("button", "btn btn-sm", `Mostrar mais (${remaining})`);
-      btn.type = "button";
-      btn.addEventListener("click", onMore);
-      wrap.appendChild(btn);
-      containerEl.appendChild(wrap);
-    }
-
-    function renderProducts() {
-      const box = document.getElementById("productsList");
-      box.innerHTML = "";
-      const q = searchQuery.trim().toLowerCase();
-
-      const filtered = products.filter((p) => {
-        if (selectedStoreId && Number(p.establishment_id) !== Number(selectedStoreId)) return false;
-        const hay = ((p.name || "") + " " + (p.description || "")).toLowerCase();
-        if (selectedCat && !hay.includes(selectedCat.toLowerCase())) return false;
-        if (quickFilter === "promo" && !hasPromo(p)) return false;
-        if (quickFilter === "fast") {
-          const st = stores.find((s) => Number(s.id) === Number(p.establishment_id));
-          if (!st || !String(st.estimated_time || "").includes("1")) return false;
-        }
-        if (q && !hay.includes(q)) return false;
-        return true;
-      });
-
-      if (!filtered.length) {
-        box.appendChild(el("div", "muted", "Nenhum item encontrado para este filtro."));
-        return;
-      }
-
-      const visible = filtered.slice(0, clientProductLimit);
-      visible.forEach((p) => {
-        const card = el("div", "prod-card");
-        const row = el("div", "row");
-        row.style.alignItems = "flex-start";
-
-        const left = el("div");
-        left.style.display = "flex";
-        left.style.gap = "12px";
-        left.style.alignItems = "flex-start";
-        left.style.cursor = "pointer";
-        left.addEventListener("click", () => openItemDetail(p));
-
-        const img = el("img", "prod-img");
-        img.src = p.image_url || "/static/img/placeholder.png";
-        img.alt = p.name || "Produto";
-        img.onerror = () => { img.style.display = "none"; };
-        left.appendChild(img);
-
-        const info = el("div");
-        info.appendChild(el("strong", "", p.name || "Item"));
-        if (p.description) info.appendChild(el("div", "muted", p.description));
-
-        const st = stores.find((s) => Number(s.id) === Number(p.establishment_id));
-        if (st) {
-          info.appendChild(el("div", "muted", st.store_name || ""));
-        }
-
-        const priceRow = el("div");
-        priceRow.style.marginTop = "6px";
-        if (hasPromo(p)) {
-          const oldP = el("span", "strike", brl(p.original_price));
-          priceRow.appendChild(oldP);
-        }
-        priceRow.appendChild(el("span", "price", brl(effectivePrice(p))));
-        info.appendChild(priceRow);
-
-        left.appendChild(info);
-        row.appendChild(left);
-
-        const addBtn = el("button", "btn btn-sm btn-yellow", "+");
-        addBtn.type = "button";
-        addBtn.addEventListener("click", (ev) => {
-          ev.preventDefault();
-          ev.stopPropagation();
-          try {
-            if (typeof openItemDetail === "function") {
-              openItemDetail(p);
-              return;
+            if (typeof renderCartBar === "function") {
+              renderCartBar();
+            } else if (typeof window.renderCartBar === "function") {
+              window.renderCartBar();
             }
-          } catch (_errDetail) {}
-          try {
-            const unit = Number(typeof effectivePrice === "function" ? effectivePrice(p) : (p.effective_price ?? p.promo_price ?? p.price ?? 0)) || 0;
-            const orig = Number(p.original_price ?? p.price ?? unit) || unit;
-            const key = String(p.id ?? p.name) + "|";
-            const targetCart = Array.isArray(cart) ? cart : (Array.isArray(window.cart) ? window.cart : []);
-            const found = targetCart.find((i) => i.key === key);
-            if (found) {
-              found.qty = Math.min(20, (Number(found.qty) || 1) + 1);
+            const bar = document.getElementById("cartBar");
+            const totalQty = window.cart.reduce((acc, it) => acc + (Number(it.qty) || 1), 0);
+            const totalVal = window.cart.reduce((acc, it) => acc + ((Number(it.unit_price) || 0) * (Number(it.qty) || 1)), 0);
+            if (bar) {
+              bar.style.display = "flex";
+              bar.classList.add("open", "visible", "show");
+            }
+            const cntEl = document.getElementById("cartCount") || document.getElementById("cartQty");
+            if (cntEl) cntEl.textContent = String(totalQty);
+            const totEl = document.getElementById("cartTotal");
+            if (totEl && typeof brl === "function") totEl.textContent = brl(totalVal);
+            if (typeof refreshStoresFee === "function") refreshStoresFee();
+            if (typeof window.showToast === "function") {
+              window.showToast(`Adicionado: ${p.name || "Item"}`);
             } else {
-              targetCart.push({
-                key,
-                id: p.id,
-                name: p.name || "Item",
-                unit_price: unit,
-                original_unit_price: orig,
-                establishment_id: p.establishment_id ?? null,
-                addons: [],
-                details: "",
-                qty: 1
-              });
+              let t = document.getElementById("rsPlusToast");
+              if (!t) {
+                t = document.createElement("div");
+                t.id = "rsPlusToast";
+                t.style.cssText = "position:fixed;bottom:84px;left:50%;transform:translateX(-50%);background:#0f172a;color:#facc15;font-weight:800;padding:10px 16px;border-radius:999px;z-index:99999;box-shadow:0 6px 20px rgba(0,0,0,0.35);font-size:13px;";
+                document.body.appendChild(t);
+              }
+              t.textContent = `Adicionado: ${p.name || "Item"} (${totalQty})`;
+              t.style.opacity = "1";
+              clearTimeout(t._timer);
+              t._timer = setTimeout(() => { t.style.opacity = "0"; }, 1800);
             }
-            window.cart = targetCart;
-            if (typeof renderCartBar === "function") renderCartBar();
-            if (typeof refreshStoresFee === "function") refreshStoresFee();
-          } catch (_errCart) {}
+          } catch (err) {
+            console.error("Erro no botao +:", err);
+            if (typeof openItemDetail === "function") openItemDetail(p);
+          }
         });
         row.appendChild(addBtn);
 
