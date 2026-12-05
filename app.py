@@ -544,6 +544,10 @@ def serialize_order(conn, row):
     }
 
 
+@app.get("/api/health")
+def api_health():
+    return jsonify({"ok": True, "service": "rotasabor"}), 200
+
 @app.get("/")
 def home_redirect():
     return redirect("/cliente")
