@@ -1996,5 +1996,14 @@
 })();
 </script>
 
+<script defer src="/static/js/rotasabor-seguranca.js"></script>
+<div data-rs-perfil="entregador" data-rs-tipo="botao" style="margin:12px 0;"></div>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  if (window.RotaSaborSeguranca) {
+    window.RotaSaborSeguranca.verificarChecagemDiariaAleatoriaEntregador("entregador_ativo");
+  }
+});
+</script>
 </body>
 </html>
