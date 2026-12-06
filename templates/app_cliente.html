@@ -351,75 +351,71 @@
     flex-shrink: 0 !important;
   }
 </style>
+<style id="rsRedWhiteGroupTheme">
+  body.rs-rw-mode { background: #ffffff !important; color: #111827 !important; }
+  #rsGroupWorkspace { background: #ffffff; border-bottom: 1px solid #fecaca; padding: 12px 14px; }
+  .rs-rw-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; background: #dc2626; color: #ffffff; padding: 12px 14px; border-radius: 12px; }
+  .rs-rw-title { font-size: 16px; font-weight: 700; }
+  .rs-rw-sub { font-size: 12px; color: #fee2e2; margin-top: 2px; }
+  .rs-rw-controls { display: flex; flex-wrap: wrap; gap: 8px; }
+  .rs-rw-controls select { background: #ffffff; color: #111827; border: 1px solid #fca5a5; border-radius: 8px; padding: 6px 10px; font-size: 12px; font-weight: 600; }
+  .rs-rw-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .rs-rw-tab { background: #ffffff; color: #991b1b; border: 1px solid #fca5a5; border-radius: 999px; padding: 7px 12px; font-size: 12px; font-weight: 700; cursor: pointer; }
+  .rs-rw-tab.active { background: #dc2626; color: #ffffff; border-color: #dc2626; }
+  .rs-rw-stage { margin-top: 10px; background: #fef2f2; border: 1px solid #fecaca; border-radius: 12px; padding: 12px; }
+  .rs-rw-stage-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+  .rs-rw-stage-title { font-size: 14px; font-weight: 700; color: #991b1b; }
+  .rs-rw-badge { background: #dc2626; color: #ffffff; font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 999px; }
+  .rs-rw-desc { font-size: 12px; color: #374151; margin-bottom: 10px; }
+  .rs-rw-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .rs-btn-r { background: #dc2626; color: #ffffff; border: none; border-radius: 8px; padding: 8px 12px; font-size: 12px; font-weight: 700; cursor: pointer; }
+  .rs-btn-w { background: #ffffff; color: #991b1b; border: 1px solid #dc2626; border-radius: 8px; padding: 8px 12px; font-size: 12px; font-weight: 700; cursor: pointer; }
+  body.rs-rw-mode .cat-btn.active { background: #dc2626 !important; color: #ffffff !important; border-color: #dc2626 !important; }
+</style>
 </head>
 <body>
-
-<div id="rsRotaExpressBar" style="background:#0f172a;color:#f8fafc;padding:8px 12px;font-size:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;border-bottom:1px solid #1e293b;z-index:999;">
-  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-    <strong id="rsBrandTitle" style="color:#38bdf8;">Rota Sabor</strong>
-    <span style="color:#94a3b8;">|</span>
-    <label style="display:inline-flex;align-items:center;gap:4px;">
-      <span>Modo:</span>
-      <select id="rsBrandSelect" style="background:#1e293b;color:#f8fafc;border:1px solid #334155;border-radius:6px;padding:3px 6px;">
-        <option value="rotasabor">Rota Sabor (Comida)</option>
-        <option value="rotaexpress">RotaExpress Catanduva e Região</option>
+<section id="rsGroupWorkspace">
+  <div class="rs-rw-top">
+    <div>
+      <div class="rs-rw-title" id="rsHdrTitle">Rota Sabor</div>
+      <div class="rs-rw-sub" id="rsHdrSub">Catanduva • Moto</div>
+    </div>
+    <div class="rs-rw-controls">
+      <select id="rsCitySel">
+        <option value="Catanduva">Catanduva</option>
+        <option value="Catanduva e Regiao">Catanduva e Regiao</option>
+        <option value="Novo Horizonte">Novo Horizonte</option>
+        <option value="Itapolis">Itapolis</option>
+        <option value="Tabapua">Tabapua</option>
       </select>
-    </label>
-    <select id="rsCitySelect" style="background:#1e293b;color:#f8fafc;border:1px solid #334155;border-radius:6px;padding:3px 6px;">
-      <option value="Catanduva">Catanduva</option>
-      <option value="Pindorama">Pindorama</option>
-      <option value="Elisiário">Elisiário</option>
-      <option value="Santa Adélia">Santa Adélia</option>
-      <option value="Novais">Novais</option>
-      <option value="Catiguá">Catiguá</option>
-    </select>
-    <select id="rsVehicleSelect" style="background:#1e293b;color:#f8fafc;border:1px solid #334155;border-radius:6px;padding:3px 6px;">
-      <option value="moto">Veículo: Moto</option>
-      <option value="carro">Veículo: Automóvel / Utilitário</option>
-    </select>
+      <select id="rsVehSel">
+        <option value="Moto">Moto</option>
+        <option value="Carro">Carro</option>
+      </select>
+    </div>
   </div>
-  <span id="rsModeHint" style="color:#cbd5e1;">Delivery gastronômico ativo</span>
+  <div class="rs-rw-tabs">
+    <button type="button" class="rs-rw-tab active" data-grp="rotasabor">Rota Sabor</button>
+    <button type="button" class="rs-rw-tab" data-grp="mercado_farmacia">Mercado & Farmacia</button>
+    <button type="button" class="rs-rw-tab" data-grp="construcao">Construcao & Carga</button>
+    <button type="button" class="rs-rw-tab" data-grp="comercio_servicos">Comercio & Servicos</button>
+    <button type="button" class="rs-rw-tab" data-grp="mao_de_obra">Mao de Obra</button>
+  </div>
+  <div class="rs-rw-stage">
+    <div class="rs-rw-stage-head">
+      <div class="rs-rw-stage-title" id="rsStgTitle">Rota Sabor - Alimentacao e Delivery</div>
+      <span class="rs-rw-badge" id="rsStgBadge">ROTA SABOR</span>
+    </div>
+    <div class="rs-rw-desc" id="rsStgDesc">Marmitas, lanches, pizzas e bebidas com entrega rapida.</div>
+    <div class="rs-rw-actions">
+      <button type="button" class="rs-btn-r" id="rsBtnPrimary">Filtrar Grupo</button>
+      <button type="button" class="rs-btn-w" id="rsBtnAll">Ver Todos</button>
+    </div>
+  </div>
+</section>
+
+<span id="rsModeHint" style="color:#cbd5e1;">Delivery gastronômico ativo</span>
 </div>
-<script id="rsRotaExpressBarScript">
-(function(){
-  if (window.__rsRotaExpressBarInit) return;
-  window.__rsRotaExpressBarInit = true;
-  const bSel = document.getElementById("rsBrandSelect");
-  const cSel = document.getElementById("rsCitySelect");
-  const vSel = document.getElementById("rsVehicleSelect");
-  const titleEl = document.getElementById("rsBrandTitle");
-  const hintEl = document.getElementById("rsModeHint");
-  if (!bSel || !cSel || !vSel) return;
-
-  bSel.value = localStorage.getItem("rs_brand") || "rotasabor";
-  cSel.value = localStorage.getItem("rs_city") || "Catanduva";
-  vSel.value = localStorage.getItem("rs_vehicle") || "moto";
-
-  function syncUi() {
-    localStorage.setItem("rs_brand", bSel.value);
-    localStorage.setItem("rs_city", cSel.value);
-    localStorage.setItem("rs_vehicle", vSel.value);
-    const isExp = bSel.value === "rotaexpress";
-    if (titleEl) titleEl.textContent = isExp ? ("RotaExpress — " + cSel.value + " e Região") : "Rota Sabor";
-    if (hintEl) {
-      const vehTxt = vSel.value === "carro" ? "Automóvel/Utilitário (carga/volume)" : "Moto (expressa/leve)";
-      hintEl.textContent = isExp
-        ? ("Comércio, Construção, Metalúrgicas & Serviços • " + vehTxt)
-        : ("Comida & Delivery • " + vehTxt);
-    }
-    window.dispatchEvent(new CustomEvent("rotaexpress:context", {
-      detail: { brand: bSel.value, city: cSel.value, vehicle: vSel.value }
-    }));
-  }
-
-  bSel.addEventListener("change", syncUi);
-  cSel.addEventListener("change", syncUi);
-  vSel.addEventListener("change", syncUi);
-  syncUi();
-})();
-</script>
-
-
 <div id="rs-splash-slogan" style="position:fixed;inset:0;z-index:99999;background:#0b0f17;color:#f3f4f6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;font-family:system-ui,-apple-system,sans-serif;">
   <div style="width:44px;height:44px;border-radius:999px;border:3px solid rgba(0,150,255,0.22);border-top-color:#0096ff;animation:rsSpin 0.85s linear infinite;"></div>
   <div style="font-size:18px;font-weight:700;letter-spacing:0.2px;color:#ffffff;text-transform:lowercase;">rotasabor</div>
@@ -2569,69 +2565,160 @@
 </script>
 
 
-<script id="rsAllCategoriesSyncScript">
+<script id="rsGroupControllerScript">
 (function () {
-  if (window.__rsAllCategoriesSyncInit) return;
-  window.__rsAllCategoriesSyncInit = true;
+  if (window.__rsGroupCtrlInit) return;
+  window.__rsGroupCtrlInit = true;
 
-  const ALL_CATS = [
-    { cat: "Marmita", emoji: "🍱", brands: ["rotasabor", "rotaexpress"] },
-    { cat: "Lanche", emoji: "🍔", brands: ["rotasabor", "rotaexpress"] },
-    { cat: "Pizza", emoji: "🍕", brands: ["rotasabor", "rotaexpress"] },
-    { cat: "Bebida", emoji: "🥤", brands: ["rotasabor", "rotaexpress"] },
-    { cat: "Supermercado", emoji: "🛒", brands: ["rotaexpress", "rotasabor"] },
-    { cat: "Farmácia", emoji: "💊", brands: ["rotaexpress", "rotasabor"] },
-    { cat: "Construção", emoji: "🧱", brands: ["rotaexpress"] },
-    { cat: "Comércio", emoji: "🏬", brands: ["rotaexpress"] },
-    { cat: "Serviços", emoji: "🛠️", brands: ["rotaexpress"] },
-    { cat: "Mão de Obra", emoji: "👷", brands: ["rotaexpress"] }
-  ];
-
-  function applyCategoriesForBrand(brand) {
-    const b = String(brand || localStorage.getItem("rs_brand") || "rotasabor").toLowerCase();
-    const row = document.querySelector(".cats-row, .categories-row, #catsRow, [data-cats-row]") || document.querySelector('button[data-cat="Marmita"]')?.parentElement;
-    if (!row) return;
-
-    const todoBtn = row.querySelector('button[data-cat="Todos"], button[data-cat=""]');
-    const activeCat = String(window.activeCat || document.querySelector(".cat-btn.active")?.dataset?.cat || "Todos");
-
-    const list = b === "rotaexpress"
-      ? ALL_CATS.filter((item) => item.brands.includes("rotaexpress"))
-      : ALL_CATS;
-
-    row.querySelectorAll("button.cat-btn").forEach((btn) => {
-      const k = String(btn.dataset.cat || "").trim();
-      if (k === "Todos" || k === "") return;
-      btn.remove();
-    });
-
-    const anchor = todoBtn ? todoBtn.nextSibling : null;
-    list.forEach((item) => {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "cat-btn" + (activeCat.toLowerCase() === item.cat.toLowerCase() ? " active" : "");
-      btn.dataset.cat = item.cat;
-      btn.innerHTML = `<span class="cat-emoji">${item.emoji}</span>${item.cat}`;
-      row.insertBefore(btn, anchor);
-    });
-
-    const inp = document.getElementById("searchInput");
-    if (inp) {
-      inp.placeholder = b === "rotaexpress"
-        ? "Buscar construção, mercados, farmácias, serviços..."
-        : "Buscar lanches, marmitas, pizzas, mercados...";
+  const GRPS = {
+    rotasabor: {
+      brand: "rotasabor", badge: "ROTA SABOR", title: "Rota Sabor",
+      stgTitle: "Rota Sabor - Alimentacao e Delivery",
+      stgDesc: "Marmitas, lanches, pizzas e bebidas com entrega rapida.",
+      ph: "Buscar marmitas, lanches, pizzas, bebidas...",
+      defCat: "Todos",
+      cats: ["Marmita", "Lanche", "Pizza", "Bebida"]
+    },
+    mercado_farmacia: {
+      brand: "rotaexpress", badge: "MERCADO & FARMACIA", title: "RotaExpress - Mercado & Farmacia",
+      stgTitle: "Mercado & Farmacia - Compras Essenciais",
+      stgDesc: "Supermercados e farmacias com despacho por moto ou carro.",
+      ph: "Buscar supermercados, farmacias, itens...",
+      defCat: "Supermercado",
+      cats: ["Supermercado", "Farmácia", "Bebida"]
+    },
+    construcao: {
+      brand: "rotaexpress", badge: "CONSTRUCAO & CARGA", title: "RotaExpress - Construcao & Carga",
+      stgTitle: "Construcao & Carga - Materiais e Transporte",
+      stgDesc: "Materiais de construcao, ferragens e cargas pesadas.",
+      ph: "Buscar construcao, ferragens, carga...",
+      defCat: "Construção",
+      cats: ["Construção", "Comércio", "Serviços"]
+    },
+    comercio_servicos: {
+      brand: "rotaexpress", badge: "COMERCIO & SERVICOS", title: "RotaExpress - Comercio & Servicos",
+      stgTitle: "Comercio & Servicos - Lojas e Atendimentos",
+      stgDesc: "Comercio local, manutencao e servicos especializados.",
+      ph: "Buscar comercio, lojas, servicos...",
+      defCat: "Comércio",
+      cats: ["Comércio", "Serviços", "Supermercado"]
+    },
+    mao_de_obra: {
+      brand: "rotaexpress", badge: "MAO DE OBRA", title: "RotaExpress - Mao de Obra",
+      stgTitle: "Mao de Obra - Profissionais e Orcamentos",
+      stgDesc: "Profissionais e servicos tecnicos na sua regiao.",
+      ph: "Buscar pedreiro, eletricista, encanador, mao de obra...",
+      defCat: "Mão de Obra",
+      cats: ["Mão de Obra", "Serviços", "Construção"]
     }
+  };
+
+  let curGrp = localStorage.getItem("rs_grp") || "rotasabor";
+  if (!GRPS[curGrp]) curGrp = "rotasabor";
+
+  function filterItems(cat) {
+    const target = String(cat || "Todos").trim();
+    window.activeCat = target;
+    document.querySelectorAll(".cat-btn").forEach((b) => {
+      const bc = String(b.dataset.cat || "Todos").trim();
+      const on = target === "Todos" ? (bc === "Todos" || bc === "") : (bc.toLowerCase() === target.toLowerCase());
+      b.classList.toggle("active", on);
+    });
+    const q = String(document.getElementById("searchInput")?.value || "").trim().toLowerCase();
+    document.querySelectorAll(".store-card, .establishment-card, .product-card, .item-card, [data-category]").forEach((el) => {
+      if (el.closest("#rsGroupWorkspace")) return;
+      const txt = (el.textContent || "").toLowerCase();
+      const dc = String(el.dataset.category || "").toLowerCase();
+      const okCat = target === "Todos" || dc.includes(target.toLowerCase()) || txt.includes(target.toLowerCase());
+      const okQ = !q || txt.includes(q);
+      el.style.display = (okCat && okQ) ? "" : "none";
+    });
   }
 
-  window.addEventListener("rotaexpress:context", (ev) => {
-    applyCategoriesForBrand(ev?.detail?.brand);
-  });
-  document.addEventListener("DOMContentLoaded", () => {
-    applyCategoriesForBrand(localStorage.getItem("rs_brand") || "rotasabor");
-  });
-  setTimeout(() => applyCategoriesForBrand(localStorage.getItem("rs_brand") || "rotasabor"), 120);
+  function buildCats(cfg) {
+    const firstBtn = document.querySelector(".cat-btn");
+    const row = firstBtn ? firstBtn.parentElement : null;
+    if (!row) return;
+    row.innerHTML = "";
+    const allBtn = document.createElement("button");
+    allBtn.type = "button";
+    allBtn.className = "cat-btn active";
+    allBtn.dataset.cat = "Todos";
+    allBtn.textContent = "Todos";
+    allBtn.addEventListener("click", () => filterItems("Todos"));
+    row.appendChild(allBtn);
+
+    cfg.cats.forEach((c) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "cat-btn";
+      btn.dataset.cat = c;
+      btn.textContent = c;
+      btn.addEventListener("click", () => filterItems(c));
+      row.appendChild(btn);
+    });
+  }
+
+  function setGroup(grp, applyDef) {
+    if (!GRPS[grp]) grp = "rotasabor";
+    curGrp = grp;
+    localStorage.setItem("rs_grp", grp);
+    const cfg = GRPS[grp];
+    const city = document.getElementById("rsCitySel")?.value || localStorage.getItem("rs_city") || "Catanduva";
+    const veh = document.getElementById("rsVehSel")?.value || localStorage.getItem("rs_vehicle") || "Moto";
+    localStorage.setItem("rs_brand", cfg.brand);
+    localStorage.setItem("rs_city", city);
+    localStorage.setItem("rs_vehicle", veh);
+
+    document.body.classList.add("rs-rw-mode");
+    document.body.dataset.group = grp;
+
+    const hT = document.getElementById("rsHdrTitle");
+    const hS = document.getElementById("rsHdrSub");
+    const sT = document.getElementById("rsStgTitle");
+    const sB = document.getElementById("rsStgBadge");
+    const sD = document.getElementById("rsStgDesc");
+    const inp = document.getElementById("searchInput");
+
+    if (hT) hT.textContent = cfg.title;
+    if (hS) hS.textContent = city + " • " + veh;
+    if (sT) sT.textContent = cfg.stgTitle;
+    if (sB) sB.textContent = cfg.badge;
+    if (sD) sD.textContent = cfg.stgDesc;
+    if (inp) inp.placeholder = cfg.ph;
+
+    document.querySelectorAll(".rs-rw-tab").forEach((t) => t.classList.toggle("active", t.dataset.grp === grp));
+    buildCats(cfg);
+    filterItems(applyDef ? cfg.defCat : "Todos");
+  }
+
+  function start() {
+    const cSel = document.getElementById("rsCitySel");
+    const vSel = document.getElementById("rsVehSel");
+    if (cSel && localStorage.getItem("rs_city")) cSel.value = localStorage.getItem("rs_city");
+    if (vSel && localStorage.getItem("rs_vehicle")) vSel.value = localStorage.getItem("rs_vehicle");
+
+    document.querySelectorAll(".rs-rw-tab").forEach((t) => t.addEventListener("click", () => setGroup(t.dataset.grp, true)));
+    cSel?.addEventListener("change", () => setGroup(curGrp, false));
+    vSel?.addEventListener("change", () => setGroup(curGrp, false));
+
+    document.getElementById("rsBtnPrimary")?.addEventListener("click", () => {
+      filterItems(GRPS[curGrp].defCat);
+      (document.querySelector(".section-title") || document.getElementById("searchInput"))?.scrollIntoView({ behavior: "smooth" });
+    });
+    document.getElementById("rsBtnAll")?.addEventListener("click", () => {
+      const inp = document.getElementById("searchInput");
+      if (inp) inp.value = "";
+      filterItems("Todos");
+    });
+    document.getElementById("searchInput")?.addEventListener("input", () => filterItems(window.activeCat || "Todos"));
+
+    setGroup(curGrp, false);
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
+  else start();
 })();
 </script>
-
 </body>
 </html>
