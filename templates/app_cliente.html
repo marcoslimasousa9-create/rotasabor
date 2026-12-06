@@ -2475,15 +2475,78 @@
     window.dispatchEvent(new CustomEvent("rotaexpress:context", { detail: { brand: cfg.brand, group: groupKey, city, vehicle: veh } }));
   }
 
+  function showGroupFeedback(msg) {
+    const desc = document.getElementById("rsPanelDesc");
+    if (desc) {
+      desc.dataset.origText = desc.dataset.origText || desc.textContent;
+      desc.textContent = msg;
+      clearTimeout(desc._fbTimer);
+      desc._fbTimer = setTimeout(() => {
+        if (desc.dataset.origText) desc.textContent = desc.dataset.origText;
+      }, 2400);
+    }
+  }
+
+  function exploreCurrentGroup() {
+    const cfg = GROUP_CONFIG[activeGroup] || GROUP_CONFIG.rotasabor;
+    const targetCat = cfg.defaultCat || (cfg.cats && cfg.cats[0]) || "";
+    applyCatFilter(targetCat);
+    if (typeof renderStores === "function") {
+      try { renderStores(); } catch (_) {}
+    }
+    if (typeof renderProducts === "function") {
+      try { renderProducts(); } catch (_) {}
+    }
+    const sec = document.getElementById("rsServicosRegionalSection");
+    if (sec && (activeGroup === "mao_de_obra" || activeGroup === "comercio_servicos")) {
+      sec.style.display = "block";
+    }
+    const anchor = document.getElementById("productsList") || document.getElementById("storesList") || document.getElementById("catsBar");
+    anchor?.scrollIntoView({ behavior: "smooth", block: "start" });
+    showGroupFeedback(targetCat ? `Explorando ${cfg.title} em ${targetCat}.` : `Explorando catálogo de ${cfg.title}.`);
+  }
+
+  function resetAllFilters() {
+    const inp = document.getElementById("searchInput");
+    if (inp) inp.value = "";
+    if (typeof searchQuery !== "undefined") searchQuery = "";
+    window.searchQuery = "";
+    if (typeof selectedStoreId !== "undefined") selectedStoreId = null;
+    window.selectedStoreId = null;
+    applyCatFilter("");
+    if (typeof renderStores === "function") {
+      try { renderStores(); } catch (_) {}
+    }
+    if (typeof renderProducts === "function") {
+      try { renderProducts(); } catch (_) {}
+    }
+    showGroupFeedback("Filtros limpos: exibindo todos os itens e lojas.");
+  }
+
   function clearCartQuick() {
-    try { localStorage.removeItem("rs_client_cart_fallback_v1"); } catch (_) {}
+    try {
+      localStorage.removeItem("rs_client_cart_fallback_v1");
+      localStorage.removeItem("rs_cart_v1");
+    } catch (_) {}
     window.cart = [];
     try { if (typeof cart !== "undefined") cart = []; } catch (_) {}
+    if (typeof tipAmount !== "undefined") tipAmount = 0;
+
     const bar = document.getElementById("cartBar");
-    if (bar) bar.classList.add("hidden");
+    if (bar) {
+      bar.classList.add("hidden");
+      bar.classList.remove("open", "visible", "show");
+      bar.style.display = "none";
+    }
+    const cntEl = document.getElementById("barCount") || document.getElementById("cartCount") || document.getElementById("cartQty");
+    if (cntEl) cntEl.textContent = "0";
+    const totEl = document.getElementById("barTotal") || document.getElementById("cartTotal");
+    if (totEl) totEl.textContent = "R$ 0,00";
+
     if (typeof renderCartBar === "function") {
       try { renderCartBar(); } catch (_) {}
     }
+    showGroupFeedback("Carrinho limpo.");
   }
 
   function boot() {
@@ -2499,18 +2562,9 @@
     citySel?.addEventListener("change", () => activateGroup(activeGroup, false));
     vehSel?.addEventListener("change", () => activateGroup(activeGroup, false));
 
-    document.getElementById("rsPanelActionBtn")?.addEventListener("click", () => {
-      const cfg = GROUP_CONFIG[activeGroup];
-      applyCatFilter(cfg.defaultCat);
-      document.getElementById("catsBar")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-    });
+    document.getElementById("rsPanelActionBtn")?.addEventListener("click", exploreCurrentGroup);
 
-    document.getElementById("rsPanelResetBtn")?.addEventListener("click", () => {
-      const inp = document.getElementById("searchInput");
-      if (inp) inp.value = "";
-      if (typeof searchQuery !== "undefined") searchQuery = "";
-      applyCatFilter("");
-    });
+    document.getElementById("rsPanelResetBtn")?.addEventListener("click", resetAllFilters);
 
     document.getElementById("rsClearCartBarBtn")?.addEventListener("click", clearCartQuick);
 
