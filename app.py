@@ -524,6 +524,11 @@ def serialize_order(conn, row):
         "courier_id": row["courier_id"],
         "courier_name": courier_name,
         "courier_phone": courier_phone,
+        "courier_vehicle": (cr["vehicle_type"] if (row["courier_id"] and cr and "vehicle_type" in cr.keys()) else ""),
+        "brand": (row["brand"] if "brand" in row.keys() and row["brand"] else "rotasabor"),
+        "niche": (row["niche"] if "niche" in row.keys() and row["niche"] else "alimentacao"),
+        "city": (row["city"] if "city" in row.keys() and row["city"] else "Catanduva"),
+        "vehicle_required": (row["vehicle_required"] if "vehicle_required" in row.keys() and row["vehicle_required"] else "moto"),
         "client_name": row["client_name"],
         "client_phone": row["client_phone"],
         "client_address": row["client_address"],
@@ -544,6 +549,41 @@ def serialize_order(conn, row):
     }
 
 
+
+
+def _normalize_vehicle_kind(raw_val):
+    txt = str(raw_val or "").strip().lower()
+    if not txt:
+        return ""
+    if any(k in txt for k in ("carro", "car", "auto", "automovel", "automóvel", "utilitario", "utilitário", "van", "fiorino", "pickup", "pick-up", "caminhao", "caminhão")):
+        return "carro"
+    if any(k in txt for k in ("moto", "motocicleta", "cg", "fan", "titan", "biz", "factor", "fazer", "scooter", "pop")):
+        return "moto"
+    return txt
+
+
+def _courier_vehicle_kind(courier_row):
+    if not courier_row:
+        return ""
+    keys = courier_row.keys()
+    for col in ("vehicle_type", "vehicle", "vehicle_label"):
+        if col in keys and courier_row[col]:
+            kind = _normalize_vehicle_kind(courier_row[col])
+            if kind:
+                return kind
+    return ""
+
+
+def _order_vehicle_required(order_row):
+    if not order_row:
+        return "moto"
+    keys = order_row.keys()
+    req = ""
+    if "vehicle_required" in keys and order_row["vehicle_required"]:
+        req = _normalize_vehicle_kind(order_row["vehicle_required"])
+    if not req and "niche" in keys and str(order_row["niche"] or "").strip().lower() == "construcao":
+        req = "carro"
+    return req if req in ("moto", "carro") else "moto"
 
 
 # === ROTAEXPRESS MULTI-BRAND & VEHICLE DISPATCH ===
@@ -906,22 +946,59 @@ def api_register():
         )
         user_id = cur.lastrowid
 
+        _ensure_rotaexpress_schema(conn)
+        rx_reg_brand = str(data.get("brand") or "rotasabor").strip().lower()
+        if rx_reg_brand not in ("rotasabor", "rotaexpress"):
+            rx_reg_brand = "rotasabor"
+        rx_reg_city = str(data.get("city") or "Catanduva").strip() or "Catanduva"
+
         if db_role == "loja":
-            store_title = extra_name or full_name
+            store_title = extra_name or str(data.get("store_name") or full_name).strip() or full_name
+            store_cat = str(data.get("category") or ("Lanches e Refeições" if rx_reg_brand == "rotasabor" else "Comércio & Serviços")).strip()
+            store_eta = str(data.get("estimated_time") or "15-25 min").strip()
+            try:
+                store_fee = float(data.get("default_delivery_fee") if data.get("default_delivery_fee") is not None else 6.0)
+            except Exception:
+                store_fee = 6.0
+            rx_reg_niche = str(data.get("niche") or ("alimentacao" if rx_reg_brand == "rotasabor" else "lojas")).strip().lower()
+            req_car_flag = 1 if (str(data.get("vehicle_required") or "").strip().lower() == "carro" or rx_reg_niche == "construcao") else 0
+
+            est_cols = {r[1] for r in conn.execute("PRAGMA table_info(establishments)").fetchall()}
+            e_cols = ["owner_user_id", "store_name", "category", "estimated_time", "default_delivery_fee", "is_open"]
+            e_vals = [user_id, store_title, store_cat, store_eta, store_fee, 1]
+            for c_name, c_val in (
+                ("brand", rx_reg_brand),
+                ("niche", rx_reg_niche),
+                ("city", rx_reg_city),
+                ("requires_car", req_car_flag),
+            ):
+                if c_name in est_cols:
+                    e_cols.append(c_name)
+                    e_vals.append(c_val)
             conn.execute(
-                """
-                INSERT INTO establishments (owner_user_id, store_name, category, estimated_time, default_delivery_fee, is_open)
-                VALUES (?, ?, 'Lanches e Refeições', '15-25 min', 6.0, 1)
-                """,
-                (user_id, store_title),
+                f"INSERT INTO establishments ({', '.join(e_cols)}) VALUES ({', '.join(['?'] * len(e_cols))})",
+                tuple(e_vals),
             )
         elif db_role == "motoboy":
+            v_kind = _normalize_vehicle_kind(data.get("vehicle_type") or vehicle) or "moto"
+            if v_kind not in ("moto", "carro"):
+                v_kind = "moto"
+            v_label = str(data.get("vehicle_label") or vehicle or ("Carro / Utilitário" if v_kind == "carro" else "Moto")).strip()
+
+            cour_cols = {r[1] for r in conn.execute("PRAGMA table_info(couriers)").fetchall()}
+            c_cols = ["user_id", "full_name", "phone", "vehicle", "status"]
+            c_vals = [user_id, full_name, phone_digits, vehicle, "Offline"]
+            for c_name, c_val in (
+                ("vehicle_type", v_kind),
+                ("vehicle_label", v_label),
+                ("city", rx_reg_city),
+            ):
+                if c_name in cour_cols:
+                    c_cols.append(c_name)
+                    c_vals.append(c_val)
             conn.execute(
-                """
-                INSERT INTO couriers (user_id, full_name, phone, vehicle, status)
-                VALUES (?, ?, ?, ?, 'Offline')
-                """,
-                (user_id, full_name, phone_digits, vehicle),
+                f"INSERT INTO couriers ({', '.join(c_cols)}) VALUES ({', '.join(['?'] * len(c_cols))})",
+                tuple(c_vals),
             )
 
     session["user_id"] = user_id
@@ -1327,30 +1404,41 @@ def api_create_order():
     payment_status = "Pago" if payment_method != "Pix" else "Aguardando Pix"
 
     with conn:
+        order_cols = {r[1] for r in conn.execute("PRAGMA table_info(orders)").fetchall()}
+        ins_cols = [
+            "order_code", "tracking_token", "delivery_code", "establishment_id",
+            "client_name", "client_phone", "client_address", "payment_method", "payment_status",
+            "items_total", "delivery_fee", "courier_net_earning", "status",
+        ]
+        ins_vals = [
+            order_code,
+            tracking_token,
+            delivery_code,
+            store_id,
+            client_name,
+            client_phone,
+            client_address,
+            payment_method,
+            payment_status,
+            round(subtotal, 2),
+            round(delivery_fee, 2),
+            round(delivery_fee, 2),
+            "Novo",
+        ]
+        for col_name, col_val in (
+            ("brand", rx_brand),
+            ("niche", rx_niche),
+            ("city", rx_city),
+            ("vehicle_required", rx_vehicle),
+        ):
+            if col_name in order_cols:
+                ins_cols.append(col_name)
+                ins_vals.append(col_val)
+
+        placeholders = ", ".join(["?"] * len(ins_cols))
         cur = conn.execute(
-            """
-            INSERT INTO orders (
-                order_code, tracking_token, delivery_code, establishment_id,
-                client_name, client_phone, client_address, payment_method, payment_status,
-                items_total, delivery_fee, courier_net_earning, status
-            )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """,
-            (
-                order_code,
-                tracking_token,
-                delivery_code,
-                store_id,
-                client_name,
-                client_phone,
-                client_address,
-                payment_method,
-                payment_status,
-                round(subtotal, 2),
-                round(delivery_fee, 2),
-                round(delivery_fee, 2),
-                "Novo",
-            ),
+            f"INSERT INTO orders ({', '.join(ins_cols)}) VALUES ({placeholders})",
+            tuple(ins_vals),
         )
         order_id = cur.lastrowid
         _sync_order_ledger(conn, order_id)
@@ -1368,7 +1456,7 @@ def api_create_order():
             brcode = build_static_pix_brcode(
                 pix_key=real_pix_key,
                 amount=total,
-                merchant_name="ROTASABOR",
+                merchant_name=("ROTAEXPRESS" if rx_brand == "rotaexpress" else "ROTASABOR"),
                 merchant_city="CATANDUVA",
                 txid=order_code,
             )
@@ -1634,9 +1722,13 @@ def api_update_order(order_id):
                 cid_int = int(raw_cid)
             except Exception:
                 return jsonify({"error": "Entregador inválido."}), 400
-            cr = conn.execute("SELECT id FROM couriers WHERE id = ?", (cid_int,)).fetchone()
+            cr = conn.execute("SELECT * FROM couriers WHERE id = ?", (cid_int,)).fetchone()
             if not cr:
                 return jsonify({"error": "Entregador não encontrado."}), 404
+            req_veh = _order_vehicle_required(order)
+            c_veh = _courier_vehicle_kind(cr)
+            if req_veh == "carro" and c_veh and c_veh != "carro":
+                return jsonify({"error": "Este pedido exige veículo Carro/Utilitário e o entregador selecionado está cadastrado como Moto."}), 400
             conn.execute(
                 "UPDATE orders SET courier_id = ?, status = 'Chamando', offer_expires_at = '' WHERE id = ?",
                 (cid_int, order_id),
@@ -1664,6 +1756,12 @@ def api_update_order(order_id):
 
         if data.get("courier_accepted"):
             accepted_cid = order["courier_id"] if order["courier_id"] else default_courier_id
+            req_veh = _order_vehicle_required(order)
+            if accepted_cid and req_veh == "carro":
+                cr_acc = conn.execute("SELECT * FROM couriers WHERE id = ?", (accepted_cid,)).fetchone()
+                c_veh_acc = _courier_vehicle_kind(cr_acc)
+                if c_veh_acc and c_veh_acc != "carro":
+                    return jsonify({"error": "Este pedido exige veículo Carro/Utilitário e não pode ser aceito por entregador de Moto."}), 400
             conn.execute(
                 """
                 UPDATE orders

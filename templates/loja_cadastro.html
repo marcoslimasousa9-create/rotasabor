@@ -282,6 +282,11 @@
         payout_info: document.getElementById("payout_info").value.trim(),
         email: document.getElementById("email").value.trim(),
         password: document.getElementById("password").value,
+        brand: localStorage.getItem("rs_brand") || "rotasabor",
+        city: localStorage.getItem("rs_city") || "Catanduva",
+        niche: ((localStorage.getItem("rs_brand") || "rotasabor") === "rotaexpress"
+          ? ((document.getElementById("category")?.value || "").toLowerCase().includes("constru") ? "construcao" : "lojas")
+          : "alimentacao"),
       };
 
       const latVal = document.getElementById("lat").value.trim().replace(",", ".");

@@ -404,7 +404,7 @@
               <div class="row-item">
                 <div>
                   <strong>${safeEsc(c.full_name || c.name || c.driver_name || 'Entregador sem nome')}</strong>
-                  <div class="meta">${c.vehicle_type || "Moto"} • Celular: ${c.phone || "-"} • Pix: ${c.pix_key || "Não informado"}</div>
+                  <div class="meta">${(c.vehicle_type || "moto").toUpperCase()} (${c.vehicle || "Moto"}) • ${c.city || "Catanduva"} • Celular: ${c.phone || "-"} • Pix: ${c.pix_key || "Não informado"}</div>
                 </div>
                 <span class="badge ${online ? "ok" : "warn"}">${online ? "Online" : "Offline"}</span>
               </div>
@@ -449,7 +449,7 @@
                 <div>
                   <strong>${o.order_code} • ${o.store_name}</strong>
                   <div class="meta">Cliente: ${o.client_name} (${o.client_phone}) • Endereço: ${o.client_address} • Total: ${fmtBRL(total)} • Pagamento: ${o.payment_method} (${o.payment_status})</div>
-                  <div class="meta" style="margin-top:4px;color:#93c5fd;">RotaSabor (${ratePct.toFixed(0)}% itens): <strong>${fmtBRL(appFee)}</strong> • Líquido loja: <strong>${fmtBRL(storeNet)}</strong> • Entregador (100% frete): <strong>${fmtBRL(courierNet)}</strong></div>
+                  <div class="meta" style="margin-top:4px;color:#93c5fd;">${(o.brand || "").toLowerCase() === "rotaexpress" ? "RotaExpress" : "RotaSabor"} (${ratePct.toFixed(0)}% itens): <strong>${fmtBRL(appFee)}</strong> • Líquido loja: <strong>${fmtBRL(storeNet)}</strong> • Entregador (100% frete): <strong>${fmtBRL(courierNet)}</strong></div>
                 </div>
                 <span class="badge">${o.status}</span>
               </div>
