@@ -544,6 +544,130 @@ def serialize_order(conn, row):
     }
 
 
+
+
+# === ROTAEXPRESS MULTI-BRAND & VEHICLE DISPATCH ===
+ROTAEXPRESS_NICHES = [
+    {"id": "alimentacao", "label": "Alimentação (Rota Sabor)", "mode": "delivery", "vehicle": "moto"},
+    {"id": "supermercado", "label": "Supermercados & Bebidas", "mode": "delivery", "vehicle": "moto"},
+    {"id": "farmacia", "label": "Farmácias & Saúde", "mode": "delivery", "vehicle": "moto"},
+    {"id": "construcao", "label": "Materiais de Construção", "mode": "delivery", "vehicle": "carro"},
+    {"id": "metalurgica", "label": "Metalúrgicas, Peças & Ferragens", "mode": "delivery", "vehicle": "moto"},
+    {"id": "tecnologia", "label": "Tecnologia & Eletrônicos", "mode": "delivery", "vehicle": "moto"},
+    {"id": "lojas", "label": "Lojas & Variedades", "mode": "delivery", "vehicle": "moto"},
+    {"id": "servicos", "label": "Mão de Obra & Serviços", "mode": "service", "vehicle": "none"},
+]
+
+REGION_CITIES = [
+    "Catanduva",
+    "Pindorama",
+    "Elisiário",
+    "Santa Adélia",
+    "Novais",
+    "Catiguá",
+    "Tabapuã",
+    "Urupês",
+    "Itajobi",
+]
+
+SERVICE_TRADES = [
+    "Pedreiro",
+    "Marceneiro",
+    "Eletricista",
+    "Pintor",
+    "Mecânico",
+    "Encanador / Hidráulica",
+    "Serralheiro / Soldador",
+    "Técnico de Refrigeração / Ar",
+    "Montador de Móveis",
+    "Serviços Gerais",
+]
+
+def _ensure_rotaexpress_schema(conn):
+    _ensure_column(conn, "establishments", "brand", "TEXT DEFAULT 'rotasabor'")
+    _ensure_column(conn, "establishments", "niche", "TEXT DEFAULT 'alimentacao'")
+    _ensure_column(conn, "establishments", "city", "TEXT DEFAULT 'Catanduva'")
+    _ensure_column(conn, "establishments", "requires_car", "INTEGER DEFAULT 0")
+
+    _ensure_column(conn, "couriers", "vehicle_type", "TEXT DEFAULT 'moto'")
+    _ensure_column(conn, "couriers", "vehicle_label", "TEXT DEFAULT 'Moto'")
+    _ensure_column(conn, "couriers", "city", "TEXT DEFAULT 'Catanduva'")
+
+    _ensure_column(conn, "orders", "brand", "TEXT DEFAULT 'rotasabor'")
+    _ensure_column(conn, "orders", "niche", "TEXT DEFAULT 'alimentacao'")
+    _ensure_column(conn, "orders", "city", "TEXT DEFAULT 'Catanduva'")
+    _ensure_column(conn, "orders", "vehicle_required", "TEXT DEFAULT 'moto'")
+
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS service_providers (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            trade TEXT NOT NULL,
+            city TEXT DEFAULT 'Catanduva',
+            phone TEXT DEFAULT '',
+            rate_info TEXT DEFAULT '',
+            description TEXT DEFAULT '',
+            available INTEGER DEFAULT 1,
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+
+@app.get("/api/rotaexpress/meta")
+def api_rotaexpress_meta():
+    return jsonify({
+        "brand_default": "rotasabor",
+        "brands": [
+            {"id": "rotasabor", "name": "Rota Sabor", "subtitle": "Comida & Delivery Gastronômico"},
+            {"id": "rotaexpress", "name": "RotaExpress — Catanduva e Região", "subtitle": "Comércio, Construção, Metalúrgicas & Mão de Obra"},
+        ],
+        "niches": ROTAEXPRESS_NICHES,
+        "cities": REGION_CITIES,
+        "trades": SERVICE_TRADES,
+        "vehicles": [
+            {"id": "moto", "label": "Moto (Entrega Expressa / Leve)"},
+            {"id": "carro", "label": "Automóvel / Utilitário (Carga / Construção / Volume)"},
+        ],
+    })
+
+@app.route("/api/service-providers", methods=["GET", "POST"])
+def api_service_providers():
+    conn = get_db()
+    _ensure_rotaexpress_schema(conn)
+    if request.method == "POST":
+        data = request.get_json(silent=True) or {}
+        name = (data.get("name") or "").strip()
+        trade = (data.get("trade") or "Serviços Gerais").strip()
+        city = (data.get("city") or "Catanduva").strip()
+        phone = (data.get("phone") or "").strip()
+        rate_info = (data.get("rate_info") or "").strip()
+        description = (data.get("description") or "").strip()
+        if not name:
+            return jsonify({"ok": False, "error": "Nome do profissional é obrigatório."}), 400
+        cur = conn.execute(
+            """
+            INSERT INTO service_providers (name, trade, city, phone, rate_info, description, available)
+            VALUES (?, ?, ?, ?, ?, ?, 1)
+            """,
+            (name, trade, city, phone, rate_info, description),
+        )
+        conn.commit()
+        return jsonify({"ok": True, "id": cur.lastrowid}), 201
+
+    city = (request.args.get("city") or "").strip()
+    trade = (request.args.get("trade") or "").strip()
+    sql = "SELECT id, name, trade, city, phone, rate_info, description, available, created_at FROM service_providers WHERE 1=1"
+    params = []
+    if city and city.lower() != "todas":
+        sql += " AND LOWER(city) = LOWER(?)"
+        params.append(city)
+    if trade and trade.lower() != "todos":
+        sql += " AND LOWER(trade) = LOWER(?)"
+        params.append(trade)
+    sql += " ORDER BY available DESC, id DESC"
+    rows = [dict(r) for r in conn.execute(sql, params).fetchall()]
+    return jsonify({"ok": True, "providers": rows})
+
+
 @app.get("/api/health")
 def api_health():
     return jsonify({"ok": True, "service": "rotasabor"}), 200
@@ -821,6 +945,7 @@ def api_logout():
 @app.get("/api/establishments")
 def api_establishments():
     conn = get_db()
+    _ensure_rotaexpress_schema(conn)
     rows = conn.execute("SELECT * FROM establishments").fetchall()
     return jsonify([dict(r) for r in rows])
 
@@ -1123,6 +1248,20 @@ def api_create_order():
         return jsonify({"error": "Preencha nome, celular e endereço de entrega."}), 400
     if not isinstance(items, list) or not items:
         return jsonify({"error": "Adicione pelo menos um item ao pedido."}), 400
+    # === ROTAEXPRESS ETAPA 2 HOOKS ===
+    _ensure_rotaexpress_schema(conn)
+    rx_brand = str(data.get("brand") or "rotasabor").strip().lower()
+    if rx_brand not in ("rotasabor", "rotaexpress"):
+        rx_brand = "rotasabor"
+    rx_niche = str(data.get("niche") or ("alimentacao" if rx_brand == "rotasabor" else "lojas")).strip().lower()
+    rx_city = str(data.get("city") or "Catanduva").strip() or "Catanduva"
+    rx_vehicle = str(data.get("vehicle_required") or ("carro" if rx_niche == "construcao" else "moto")).strip().lower()
+    if rx_vehicle not in ("moto", "carro"):
+        rx_vehicle = "moto"
+    data["brand"] = rx_brand
+    data["niche"] = rx_niche
+    data["city"] = rx_city
+    data["vehicle_required"] = rx_vehicle
 
     conn = get_db()
     subtotal = 0.0
@@ -1378,6 +1517,7 @@ def api_track_orders():
 @login_required(["motoboy", "loja", "admin"])
 def api_list_orders():
     conn = get_db()
+    _ensure_rotaexpress_schema(conn)
     status_filter = str(request.args.get("status") or "").strip()
     raw_limit = request.args.get("limit")
     limit_val = None

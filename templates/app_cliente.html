@@ -354,6 +354,72 @@
 </head>
 <body>
 
+<div id="rsRotaExpressBar" style="background:#0f172a;color:#f8fafc;padding:8px 12px;font-size:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;border-bottom:1px solid #1e293b;z-index:999;">
+  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+    <strong id="rsBrandTitle" style="color:#38bdf8;">Rota Sabor</strong>
+    <span style="color:#94a3b8;">|</span>
+    <label style="display:inline-flex;align-items:center;gap:4px;">
+      <span>Modo:</span>
+      <select id="rsBrandSelect" style="background:#1e293b;color:#f8fafc;border:1px solid #334155;border-radius:6px;padding:3px 6px;">
+        <option value="rotasabor">Rota Sabor (Comida)</option>
+        <option value="rotaexpress">RotaExpress Catanduva e Região</option>
+      </select>
+    </label>
+    <select id="rsCitySelect" style="background:#1e293b;color:#f8fafc;border:1px solid #334155;border-radius:6px;padding:3px 6px;">
+      <option value="Catanduva">Catanduva</option>
+      <option value="Pindorama">Pindorama</option>
+      <option value="Elisiário">Elisiário</option>
+      <option value="Santa Adélia">Santa Adélia</option>
+      <option value="Novais">Novais</option>
+      <option value="Catiguá">Catiguá</option>
+    </select>
+    <select id="rsVehicleSelect" style="background:#1e293b;color:#f8fafc;border:1px solid #334155;border-radius:6px;padding:3px 6px;">
+      <option value="moto">Veículo: Moto</option>
+      <option value="carro">Veículo: Automóvel / Utilitário</option>
+    </select>
+  </div>
+  <span id="rsModeHint" style="color:#cbd5e1;">Delivery gastronômico ativo</span>
+</div>
+<script id="rsRotaExpressBarScript">
+(function(){
+  if (window.__rsRotaExpressBarInit) return;
+  window.__rsRotaExpressBarInit = true;
+  const bSel = document.getElementById("rsBrandSelect");
+  const cSel = document.getElementById("rsCitySelect");
+  const vSel = document.getElementById("rsVehicleSelect");
+  const titleEl = document.getElementById("rsBrandTitle");
+  const hintEl = document.getElementById("rsModeHint");
+  if (!bSel || !cSel || !vSel) return;
+
+  bSel.value = localStorage.getItem("rs_brand") || "rotasabor";
+  cSel.value = localStorage.getItem("rs_city") || "Catanduva";
+  vSel.value = localStorage.getItem("rs_vehicle") || "moto";
+
+  function syncUi() {
+    localStorage.setItem("rs_brand", bSel.value);
+    localStorage.setItem("rs_city", cSel.value);
+    localStorage.setItem("rs_vehicle", vSel.value);
+    const isExp = bSel.value === "rotaexpress";
+    if (titleEl) titleEl.textContent = isExp ? ("RotaExpress — " + cSel.value + " e Região") : "Rota Sabor";
+    if (hintEl) {
+      const vehTxt = vSel.value === "carro" ? "Automóvel/Utilitário (carga/volume)" : "Moto (expressa/leve)";
+      hintEl.textContent = isExp
+        ? ("Comércio, Construção, Metalúrgicas & Serviços • " + vehTxt)
+        : ("Comida & Delivery • " + vehTxt);
+    }
+    window.dispatchEvent(new CustomEvent("rotaexpress:context", {
+      detail: { brand: bSel.value, city: cSel.value, vehicle: vSel.value }
+    }));
+  }
+
+  bSel.addEventListener("change", syncUi);
+  cSel.addEventListener("change", syncUi);
+  vSel.addEventListener("change", syncUi);
+  syncUi();
+})();
+</script>
+
+
 <div id="rs-splash-slogan" style="position:fixed;inset:0;z-index:99999;background:#0b0f17;color:#f3f4f6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;font-family:system-ui,-apple-system,sans-serif;">
   <div style="width:44px;height:44px;border-radius:999px;border:3px solid rgba(0,150,255,0.22);border-top-color:#0096ff;animation:rsSpin 0.85s linear infinite;"></div>
   <div style="font-size:18px;font-weight:700;letter-spacing:0.2px;color:#ffffff;text-transform:lowercase;">rotasabor</div>
@@ -2376,5 +2442,125 @@
   }, true);
 })();
 </script>
+
+<section id="rsServicosRegionalSection" style="display:none;margin:12px;padding:14px;border-radius:12px;background:#111827;color:#f9fafb;border:1px solid #1f2937;">
+  <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
+    <div>
+      <h3 style="margin:0;font-size:16px;color:#38bdf8;">Mão de Obra & Serviços — Catanduva e Região</h3>
+      <p style="margin:2px 0 0;font-size:12px;color:#9ca3af;">Pedreiros, marceneiros, eletricistas, pintores, mecânicos e mais — chame direto sem atravessador.</p>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px;">
+      <select id="rsTradeFilter" style="background:#1f2937;color:#f9fafb;border:1px solid #374151;border-radius:8px;padding:6px 8px;font-size:12px;">
+        <option value="Todos">Todos os ofícios</option>
+        <option value="Pedreiro">Pedreiro</option>
+        <option value="Marceneiro">Marceneiro</option>
+        <option value="Eletricista">Eletricista</option>
+        <option value="Pintor">Pintor</option>
+        <option value="Mecânico">Mecânico</option>
+        <option value="Encanador / Hidráulica">Encanador / Hidráulica</option>
+        <option value="Serralheiro / Soldador">Serralheiro / Soldador</option>
+        <option value="Técnico de Refrigeração / Ar">Técnico de Refrigeração / Ar</option>
+        <option value="Montador de Móveis">Montador de Móveis</option>
+        <option value="Serviços Gerais">Serviços Gerais</option>
+      </select>
+      <button type="button" id="rsToggleAddProBtn" style="background:#0284c7;color:#fff;border:none;border-radius:8px;padding:6px 10px;font-size:12px;cursor:pointer;">+ Cadastrar Profissional</button>
+    </div>
+  </div>
+
+  <form id="rsAddProForm" style="display:none;background:#0b1120;border:1px solid #1e293b;border-radius:10px;padding:10px;margin-bottom:12px;">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;">
+      <input id="rsProName" type="text" placeholder="Nome ou empresa" required style="background:#111827;color:#fff;border:1px solid #374151;border-radius:6px;padding:6px;font-size:12px;">
+      <select id="rsProTrade" style="background:#111827;color:#fff;border:1px solid #374151;border-radius:6px;padding:6px;font-size:12px;">
+        <option>Pedreiro</option><option>Marceneiro</option><option>Eletricista</option><option>Pintor</option>
+        <option>Mecânico</option><option>Encanador / Hidráulica</option><option>Serralheiro / Soldador</option>
+        <option>Técnico de Refrigeração / Ar</option><option>Montador de Móveis</option><option>Serviços Gerais</option>
+      </select>
+      <input id="rsProPhone" type="text" placeholder="WhatsApp (ex: 17999999999)" style="background:#111827;color:#fff;border:1px solid #374151;border-radius:6px;padding:6px;font-size:12px;">
+      <input id="rsProRate" type="text" placeholder="Diária / Orçamento (ex: A combinar)" style="background:#111827;color:#fff;border:1px solid #374151;border-radius:6px;padding:6px;font-size:12px;">
+    </div>
+    <input id="rsProDesc" type="text" placeholder="Resumo do serviço (ex: alvenaria, acabamento, elétrica residencial, motores)" style="width:100%;box-sizing:border-box;margin-top:8px;background:#111827;color:#fff;border:1px solid #374151;border-radius:6px;padding:6px;font-size:12px;">
+    <div style="margin-top:8px;display:flex;justify-content:flex-end;gap:8px;">
+      <button type="submit" style="background:#16a34a;color:#fff;border:none;border-radius:6px;padding:6px 12px;font-size:12px;cursor:pointer;">Salvar Profissional</button>
+    </div>
+  </form>
+
+  <div id="rsProsList" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;font-size:12px;">
+    <div style="color:#9ca3af;">Carregando profissionais da região...</div>
+  </div>
+</section>
+<script id="rsServicosRegionalScript">
+(function(){
+  if (window.__rsServicosRegionalInit) return;
+  window.__rsServicosRegionalInit = true;
+  const sec = document.getElementById("rsServicosRegionalSection");
+  const listEl = document.getElementById("rsProsList");
+  const tradeSel = document.getElementById("rsTradeFilter");
+  const addBtn = document.getElementById("rsToggleAddProBtn");
+  const formEl = document.getElementById("rsAddProForm");
+  if (!sec || !listEl) return;
+
+  async function loadPros() {
+    const brand = localStorage.getItem("rs_brand") || "rotasabor";
+    sec.style.display = brand === "rotaexpress" ? "block" : "none";
+    if (brand !== "rotaexpress") return;
+    const city = encodeURIComponent(localStorage.getItem("rs_city") || "Catanduva");
+    const trade = encodeURIComponent(tradeSel ? tradeSel.value : "Todos");
+    try {
+      const r = await fetch(`/api/service-providers?city=${city}&trade=${trade}`);
+      const d = await r.json();
+      const pros = (d && d.providers) || [];
+      if (!pros.length) {
+        listEl.innerHTML = `<div style="background:#0b1120;border:1px dashed #334155;border-radius:8px;padding:10px;color:#cbd5e1;">Nenhum profissional cadastrado ainda para este filtro. Clique em <strong>+ Cadastrar Profissional</strong> para adicionar o primeiro.</div>`;
+        return;
+      }
+      listEl.innerHTML = pros.map(p => {
+        const digits = String(p.phone || "").replace(/\\D/g, "");
+        const waHref = digits ? `https://wa.me/55${digits}?text=${encodeURIComponent("Olá " + p.name + ", vi seu perfil no RotaExpress e preciso de orçamento para " + p.trade + ".")}` : "";
+        return `<div style="background:#0b1120;border:1px solid #1e293b;border-radius:10px;padding:10px;">
+          <div style="font-weight:700;color:#f8fafc;font-size:13px;">${p.name}</div>
+          <div style="color:#38bdf8;margin-top:2px;">${p.trade} • ${p.city || "Catanduva"}</div>
+          ${p.rate_info ? `<div style="color:#a7f3d0;margin-top:4px;">${p.rate_info}</div>` : ""}
+          ${p.description ? `<p style="margin:6px 0;color:#cbd5e1;">${p.description}</p>` : ""}
+          ${waHref ? `<a href="${waHref}" target="_blank" rel="noopener" style="display:inline-block;margin-top:4px;background:#16a34a;color:#fff;text-decoration:none;padding:5px 9px;border-radius:6px;font-weight:600;">Chamar no WhatsApp</a>` : ""}
+        </div>`;
+      }).join("");
+    } catch (_) {
+      listEl.innerHTML = `<div style="color:#f87171;">Não foi possível carregar os serviços agora.</div>`;
+    }
+  }
+
+  if (addBtn && formEl) {
+    addBtn.addEventListener("click", () => {
+      formEl.style.display = formEl.style.display === "none" ? "block" : "none";
+    });
+    formEl.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const payload = {
+        name: document.getElementById("rsProName").value.trim(),
+        trade: document.getElementById("rsProTrade").value,
+        city: localStorage.getItem("rs_city") || "Catanduva",
+        phone: document.getElementById("rsProPhone").value.trim(),
+        rate_info: document.getElementById("rsProRate").value.trim(),
+        description: document.getElementById("rsProDesc").value.trim()
+      };
+      const r = await fetch("/api/service-providers", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      if (r.ok) {
+        formEl.reset();
+        formEl.style.display = "none";
+        loadPros();
+      }
+    });
+  }
+
+  if (tradeSel) tradeSel.addEventListener("change", loadPros);
+  window.addEventListener("rotaexpress:context", loadPros);
+  loadPros();
+})();
+</script>
+
 </body>
 </html>

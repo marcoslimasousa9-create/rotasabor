@@ -105,6 +105,72 @@
 </head>
 <body>
 
+<div id="rsRotaExpressBar" style="background:#0f172a;color:#f8fafc;padding:8px 12px;font-size:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;border-bottom:1px solid #1e293b;z-index:999;">
+  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+    <strong id="rsBrandTitle" style="color:#38bdf8;">Rota Sabor</strong>
+    <span style="color:#94a3b8;">|</span>
+    <label style="display:inline-flex;align-items:center;gap:4px;">
+      <span>Modo:</span>
+      <select id="rsBrandSelect" style="background:#1e293b;color:#f8fafc;border:1px solid #334155;border-radius:6px;padding:3px 6px;">
+        <option value="rotasabor">Rota Sabor (Comida)</option>
+        <option value="rotaexpress">RotaExpress Catanduva e Região</option>
+      </select>
+    </label>
+    <select id="rsCitySelect" style="background:#1e293b;color:#f8fafc;border:1px solid #334155;border-radius:6px;padding:3px 6px;">
+      <option value="Catanduva">Catanduva</option>
+      <option value="Pindorama">Pindorama</option>
+      <option value="Elisiário">Elisiário</option>
+      <option value="Santa Adélia">Santa Adélia</option>
+      <option value="Novais">Novais</option>
+      <option value="Catiguá">Catiguá</option>
+    </select>
+    <select id="rsVehicleSelect" style="background:#1e293b;color:#f8fafc;border:1px solid #334155;border-radius:6px;padding:3px 6px;">
+      <option value="moto">Veículo: Moto</option>
+      <option value="carro">Veículo: Automóvel / Utilitário</option>
+    </select>
+  </div>
+  <span id="rsModeHint" style="color:#cbd5e1;">Delivery gastronômico ativo</span>
+</div>
+<script id="rsRotaExpressBarScript">
+(function(){
+  if (window.__rsRotaExpressBarInit) return;
+  window.__rsRotaExpressBarInit = true;
+  const bSel = document.getElementById("rsBrandSelect");
+  const cSel = document.getElementById("rsCitySelect");
+  const vSel = document.getElementById("rsVehicleSelect");
+  const titleEl = document.getElementById("rsBrandTitle");
+  const hintEl = document.getElementById("rsModeHint");
+  if (!bSel || !cSel || !vSel) return;
+
+  bSel.value = localStorage.getItem("rs_brand") || "rotasabor";
+  cSel.value = localStorage.getItem("rs_city") || "Catanduva";
+  vSel.value = localStorage.getItem("rs_vehicle") || "moto";
+
+  function syncUi() {
+    localStorage.setItem("rs_brand", bSel.value);
+    localStorage.setItem("rs_city", cSel.value);
+    localStorage.setItem("rs_vehicle", vSel.value);
+    const isExp = bSel.value === "rotaexpress";
+    if (titleEl) titleEl.textContent = isExp ? ("RotaExpress — " + cSel.value + " e Região") : "Rota Sabor";
+    if (hintEl) {
+      const vehTxt = vSel.value === "carro" ? "Automóvel/Utilitário (carga/volume)" : "Moto (expressa/leve)";
+      hintEl.textContent = isExp
+        ? ("Comércio, Construção, Metalúrgicas & Serviços • " + vehTxt)
+        : ("Comida & Delivery • " + vehTxt);
+    }
+    window.dispatchEvent(new CustomEvent("rotaexpress:context", {
+      detail: { brand: bSel.value, city: cSel.value, vehicle: vSel.value }
+    }));
+  }
+
+  bSel.addEventListener("change", syncUi);
+  cSel.addEventListener("change", syncUi);
+  vSel.addEventListener("change", syncUi);
+  syncUi();
+})();
+</script>
+
+
 <div id="rs-splash-slogan" style="position:fixed;inset:0;z-index:99999;background:#0b0f17;color:#f3f4f6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;font-family:system-ui,-apple-system,sans-serif;">
   <div style="width:44px;height:44px;border-radius:999px;border:3px solid rgba(0,150,255,0.22);border-top-color:#0096ff;animation:rsSpin 0.85s linear infinite;"></div>
   <div style="font-size:18px;font-weight:700;letter-spacing:0.2px;color:#ffffff;text-transform:lowercase;">rotasabor</div>
