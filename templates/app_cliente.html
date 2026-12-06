@@ -351,46 +351,21 @@
     flex-shrink: 0 !important;
   }
 </style>
-<style id="rsRedWhiteGroupTheme">
-  body.rs-rw-active {
+<style id="rsGroupThemeStyle">
+  :root {
+    --grp-main: #ea580c;
+    --grp-dark: #9a3412;
+    --grp-soft: #fff7ed;
+    --grp-border: #fed7aa;
+    --grp-text: #ffffff;
+  }
+  body.rs-grp-themed {
     background: #ffffff !important;
     color: #111827 !important;
   }
-  body.rs-rw-active header {
-    background: #ffffff !important;
-    border-bottom: 1px solid #fecaca !important;
-  }
-  body.rs-rw-active .chip.on {
-    background: #dc2626 !important;
-    border-color: #dc2626 !important;
-    color: #ffffff !important;
-  }
-  body.rs-rw-active .banner {
-    background: linear-gradient(135deg, #991b1b 0%, #dc2626 100%) !important;
-    color: #ffffff !important;
-  }
-  body.rs-rw-active .banner-tag,
-  body.rs-rw-active .banner-badge {
-    background: #ffffff !important;
-    color: #991b1b !important;
-  }
-  body.rs-rw-active .cat-btn.on,
-  body.rs-rw-active .cat-btn.active {
-    background: #dc2626 !important;
-    border-color: #dc2626 !important;
-    color: #ffffff !important;
-  }
-  body.rs-rw-active .btn-yellow {
-    background: #dc2626 !important;
-    border-color: #dc2626 !important;
-    color: #ffffff !important;
-  }
-  body.rs-rw-active .nav-btn.on {
-    color: #dc2626 !important;
-  }
   #rsGroupWorkspace {
     background: #ffffff;
-    border-bottom: 1px solid #fecaca;
+    border-bottom: 1px solid var(--grp-border);
     padding: 12px 14px;
   }
   .rs-rw-bar {
@@ -399,10 +374,11 @@
     align-items: center;
     justify-content: space-between;
     gap: 10px;
-    background: #dc2626;
-    color: #ffffff;
+    background: var(--grp-main);
+    color: var(--grp-text);
     padding: 12px 14px;
     border-radius: 14px;
+    transition: background 0.2s ease;
   }
   .rs-rw-brand {
     font-size: 16px;
@@ -410,7 +386,7 @@
   }
   .rs-rw-meta {
     font-size: 12px;
-    color: #fee2e2;
+    opacity: 0.92;
     margin-top: 2px;
   }
   .rs-rw-selects {
@@ -423,7 +399,7 @@
     min-width: 125px;
     padding: 7px 10px;
     border-radius: 9px;
-    border: 1px solid #fca5a5;
+    border: 1px solid var(--grp-border);
     background: #ffffff;
     color: #111827;
     font-size: 12px;
@@ -438,23 +414,24 @@
   .rs-rw-tab {
     flex-shrink: 0;
     background: #ffffff;
-    color: #991b1b;
-    border: 1px solid #fca5a5;
+    color: var(--grp-dark);
+    border: 1px solid var(--grp-border);
     border-radius: 999px;
     padding: 7px 13px;
     font-size: 12px;
     font-weight: 800;
     cursor: pointer;
+    transition: all 0.15s ease;
   }
   .rs-rw-tab.active {
-    background: #dc2626;
+    background: var(--grp-main);
     color: #ffffff;
-    border-color: #dc2626;
+    border-color: var(--grp-main);
   }
   .rs-rw-panel {
     margin-top: 8px;
-    background: #fef2f2;
-    border: 1px solid #fecaca;
+    background: var(--grp-soft);
+    border: 1px solid var(--grp-border);
     border-radius: 14px;
     padding: 12px 14px;
   }
@@ -468,10 +445,10 @@
   .rs-rw-panel-title {
     font-size: 14px;
     font-weight: 800;
-    color: #991b1b;
+    color: var(--grp-dark);
   }
   .rs-rw-pill {
-    background: #dc2626;
+    background: var(--grp-main);
     color: #ffffff;
     font-size: 11px;
     font-weight: 800;
@@ -489,7 +466,7 @@
     gap: 8px;
   }
   .rs-rw-btn-main {
-    background: #dc2626;
+    background: var(--grp-main);
     color: #ffffff;
     border: none;
     border-radius: 9px;
@@ -500,13 +477,34 @@
   }
   .rs-rw-btn-sec {
     background: #ffffff;
-    color: #991b1b;
-    border: 1px solid #dc2626;
+    color: var(--grp-dark);
+    border: 1px solid var(--grp-main);
     border-radius: 9px;
     padding: 8px 12px;
     font-size: 12px;
     font-weight: 800;
     cursor: pointer;
+  }
+  body.rs-grp-themed .chip.on,
+  body.rs-grp-themed .cat-btn.on,
+  body.rs-grp-themed .cat-btn.active,
+  body.rs-grp-themed .btn-yellow,
+  body.rs-grp-themed .nav-btn.on {
+    background: var(--grp-main) !important;
+    border-color: var(--grp-main) !important;
+    color: #ffffff !important;
+  }
+  body.rs-grp-themed .banner {
+    background: linear-gradient(135deg, var(--grp-dark) 0%, var(--grp-main) 100%) !important;
+    color: #ffffff !important;
+  }
+  body.rs-grp-themed .banner-tag,
+  body.rs-grp-themed .banner-badge {
+    background: #ffffff !important;
+    color: var(--grp-dark) !important;
+  }
+  #rsGroupWindowModal .sheet {
+    border-top: 6px solid var(--grp-main);
   }
 </style>
 </head>
@@ -2292,6 +2290,26 @@
 </script>
 
 
+<div class="modal" id="rsGroupWindowModal" aria-hidden="true">
+  <div class="sheet">
+    <div class="row" style="margin-bottom:8px;">
+      <span class="rs-rw-pill" id="rsWinBadge">GRUPO</span>
+      <button class="btn btn-sm" type="button" id="rsCloseGroupWinBtn">Fechar</button>
+    </div>
+    <h2 id="rsWinTitle" style="margin:0 0 6px;font-size:20px;">Janela do Grupo</h2>
+    <div class="muted" id="rsWinDesc" style="margin-bottom:12px;"></div>
+    <div class="box-card" style="background:var(--grp-soft);border-color:var(--grp-border);">
+      <div style="font-weight:800;margin-bottom:6px;" id="rsWinFocusLabel">Como funciona neste ambiente</div>
+      <div class="muted" id="rsWinFocusText"></div>
+    </div>
+    <label for="rsWinQuickSearch">Filtro rápido dentro deste grupo</label>
+    <input id="rsWinQuickSearch" type="text" placeholder="Digite o que você procura..." />
+    <div class="row" style="margin-top:16px;gap:8px;">
+      <button class="rs-rw-btn-main" style="flex:1;padding:11px 14px;" type="button" id="rsWinEnterBtn">Entrar no Ambiente</button>
+      <button class="rs-rw-btn-sec" style="padding:11px 14px;" type="button" id="rsWinAllBtn">Ver Todos</button>
+    </div>
+  </div>
+</div>
 <script id="rsGroupControllerScript">
 (function () {
   if (window.__rsGroupControllerReady) return;
@@ -2301,74 +2319,104 @@
     rotasabor: {
       brand: "rotasabor",
       title: "Rota Sabor",
-      pageTitle: "Rota Sabor — Pedidos & Delivery",
-      badge: "ROTA SABOR",
+      pageTitle: "Rota Sabor — Comida & Delivery",
+      badge: "COMIDA • ROTA SABOR",
+      mainColor: "#ea580c",
+      darkColor: "#9a3412",
+      softColor: "#fff7ed",
+      borderColor: "#fed7aa",
       bannerTag: "ROTA SABOR • COMIDA",
-      bannerTitle: "Comida e delivery rápido na sua região",
-      bannerSub: "Marmitas, lanches, pizzas e bebidas com preparo ágil.",
+      bannerTitle: "Sabores, lanches e refeições na sua porta",
+      bannerSub: "Marmitas, lanches, pizzas e bebidas com preparo rápido.",
       bannerCode: "SABOR",
-      panelTitle: "Interface Rota Sabor — Restaurantes, Lanches & Pizzas",
-      panelDesc: "Ambiente focado em refeições prontas, lanches, pizzas e bebidas.",
+      panelTitle: "Janela Rota Sabor — Restaurantes, Lanches & Pizzas",
+      panelDesc: "Ambiente em tons quentes focado em refeições prontas, lanches, pizzas e bebidas.",
+      focusLabel: "Fluxo de Alimentação",
+      focusText: "Escolha pratos, lanches ou pizzas, personalize complementos e finalize seu pedido.",
       placeholder: "Buscar marmitas, lanches, pizzas, bebidas...",
       defaultCat: "",
       cats: ["Marmita", "Lanche", "Pizza", "Bebida"]
     },
     mercado_farmacia: {
       brand: "rotaexpress",
-      title: "RotaExpress • Mercado & Farmácia",
-      pageTitle: "RotaExpress — Mercado & Farmácia",
+      title: "Mercado & Farmácia",
+      pageTitle: "Mercado & Farmácia — Abastecimento",
       badge: "MERCADO & FARMÁCIA",
-      bannerTag: "ROTAEXPRESS • ABASTECIMENTO",
-      bannerTitle: "Supermercados e farmácias com entrega rápida",
-      bannerSub: "Itens de mercado, farmácia e bebidas conforme sua necessidade.",
-      bannerCode: "EXPRESS",
-      panelTitle: "Interface Mercado & Farmácia — Compras Essenciais",
-      panelDesc: "Encontre supermercados, farmácias e itens do dia a dia.",
-      placeholder: "Buscar supermercados, farmácias, higiene, bebidas...",
-      defaultCat: "Supermercado",
-      cats: ["Supermercado", "Farmácia", "Bebida"]
+      mainColor: "#dc2626",
+      darkColor: "#991b1b",
+      softColor: "#fef2f2",
+      borderColor: "#fecaca",
+      bannerTag: "MERCADO & FARMÁCIA",
+      bannerTitle: "Farmácias e supermercados com agilidade",
+      bannerSub: "Itens essenciais, farmácia e compras rápidas na sua região.",
+      bannerCode: "SAÚDE",
+      panelTitle: "Janela Mercado & Farmácia — Vermelho e Branco",
+      panelDesc: "Visual vermelho e branco voltado para farmácias, supermercados e itens essenciais.",
+      focusLabel: "Fluxo de Farmácia & Mercado",
+      focusText: "Localize farmácias e supermercados com rapidez e acompanhe a entrega.",
+      placeholder: "Buscar farmácia, remédios, supermercado, itens...",
+      defaultCat: "Farmácia",
+      cats: ["Farmácia", "Supermercado", "Bebida"]
     },
     construcao: {
       brand: "rotaexpress",
-      title: "RotaExpress • Construção & Carga",
-      pageTitle: "RotaExpress — Construção & Carga",
+      title: "Construção & Carga",
+      pageTitle: "Construção & Carga — Materiais",
       badge: "CONSTRUÇÃO & CARGA",
-      bannerTag: "ROTAEXPRESS • MATERIAIS E CARGA",
-      bannerTitle: "Materiais de construção, comércio e cargas",
-      bannerSub: "Para cargas maiores, selecione Veículo: Carro no topo.",
-      bannerCode: "CARGA",
-      panelTitle: "Interface Construção & Carga — Materiais & Transporte",
-      panelDesc: "Ambiente voltado a materiais de construção, ferragens e comércio de carga.",
-      placeholder: "Buscar construção, ferragens, cimento, comércio...",
+      mainColor: "#b45309",
+      darkColor: "#78350f",
+      softColor: "#fffbeb",
+      borderColor: "#fde68a",
+      bannerTag: "CONSTRUÇÃO & CARGA",
+      bannerTitle: "Materiais de construção, ferragens e carga",
+      bannerSub: "Para volumes maiores ou cargas, selecione Carro no seletor de veículo.",
+      bannerCode: "OBRA+",
+      panelTitle: "Janela Construção & Carga — Materiais e Transporte",
+      panelDesc: "Tons de terra e âmbar para materiais de construção, ferragens e cargas.",
+      focusLabel: "Fluxo de Materiais & Carga",
+      focusText: "Filtre itens de construção e comércio e ajuste o veículo para Carro se precisar.",
+      placeholder: "Buscar cimento, ferragens, construção, carga...",
       defaultCat: "Construção",
       cats: ["Construção", "Comércio", "Serviços"]
     },
     comercio_servicos: {
       brand: "rotaexpress",
-      title: "RotaExpress • Comércio & Serviços",
-      pageTitle: "RotaExpress — Comércio & Serviços",
+      title: "Comércio & Serviços",
+      pageTitle: "Comércio & Serviços — Lojas e Atendimentos",
       badge: "COMÉRCIO & SERVIÇOS",
-      bannerTag: "ROTAEXPRESS • LOJAS E SERVIÇOS",
-      bannerTitle: "Comércio local, manutenção e serviços",
-      bannerSub: "Lojas e prestadores de serviço disponíveis na região.",
+      mainColor: "#1d4ed8",
+      darkColor: "#1e3a8a",
+      softColor: "#eff6ff",
+      borderColor: "#bfdbfe",
+      bannerTag: "COMÉRCIO & SERVIÇOS",
+      bannerTitle: "Lojas locais, assistência e serviços",
+      bannerSub: "Comércio variado e prestadores de serviço da região.",
       bannerCode: "SERVIÇOS",
-      panelTitle: "Interface Comércio & Serviços — Lojas & Atendimentos",
-      panelDesc: "Acesse lojas variadas e serviços técnicos com rapidez.",
-      placeholder: "Buscar comércio, lojas, assistência, serviços...",
+      panelTitle: "Janela Comércio & Serviços — Azul Royal",
+      panelDesc: "Identidade em azul royal para lojas, comércio local e atendimentos técnicos.",
+      focusLabel: "Fluxo de Comércio & Serviços",
+      focusText: "Acesse estabelecimentos comerciais e serviços disponíveis na cidade.",
+      placeholder: "Buscar lojas, comércio, manutenção, serviços...",
       defaultCat: "Comércio",
       cats: ["Comércio", "Serviços", "Supermercado"]
     },
     mao_de_obra: {
       brand: "rotaexpress",
-      title: "RotaExpress • Mão de Obra",
-      pageTitle: "RotaExpress — Mão de Obra",
+      title: "Mão de Obra",
+      pageTitle: "Mão de Obra — Profissionais",
       badge: "MÃO DE OBRA",
-      bannerTag: "ROTAEXPRESS • PROFISSIONAIS",
-      bannerTitle: "Profissionais e serviços técnicos da região",
-      bannerSub: "Encontre profissionais e serviços para sua obra ou residência.",
-      bannerCode: "OBRA",
-      panelTitle: "Interface Mão de Obra — Profissionais & Serviços",
-      panelDesc: "Foco em mão de obra, serviços técnicos e profissionais locais.",
+      mainColor: "#047857",
+      darkColor: "#065f46",
+      softColor: "#ecfdf5",
+      borderColor: "#a7f3d0",
+      bannerTag: "MÃO DE OBRA • PROFISSIONAIS",
+      bannerTitle: "Profissionais e serviços especializados",
+      bannerSub: "Pedreiros, eletricistas, encanadores e técnicos da região.",
+      bannerCode: "EQUIPE",
+      panelTitle: "Janela Mão de Obra — Esmeralda & Profissionais",
+      panelDesc: "Identidade em verde esmeralda para mão de obra, técnicos e serviços.",
+      focusLabel: "Fluxo de Mão de Obra",
+      focusText: "Veja categorias de mão de obra e serviços regionais com acesso direto.",
       placeholder: "Buscar pedreiro, eletricista, encanador, serviços...",
       defaultCat: "Mão de Obra",
       cats: ["Mão de Obra", "Serviços", "Construção"]
@@ -2378,17 +2426,25 @@
   let activeGroup = localStorage.getItem("rs_active_group_v2") || "rotasabor";
   if (!GROUP_CONFIG[activeGroup]) activeGroup = "rotasabor";
 
+  function applyPalette(cfg) {
+    const root = document.documentElement;
+    root.style.setProperty("--grp-main", cfg.mainColor);
+    root.style.setProperty("--grp-dark", cfg.darkColor);
+    root.style.setProperty("--grp-soft", cfg.softColor);
+    root.style.setProperty("--grp-border", cfg.borderColor);
+    document.body.classList.add("rs-grp-themed");
+  }
+
   function applyCatFilter(catVal) {
     const cleanCat = String(catVal || "").trim();
-    if (typeof selectedCat !== "undefined") {
-      selectedCat = cleanCat;
-    }
+    if (typeof selectedCat !== "undefined") selectedCat = cleanCat;
     window.selectedCat = cleanCat;
 
     document.querySelectorAll("#catsBar .cat-btn").forEach((btn) => {
       const bCat = String(btn.dataset.cat || "").trim();
-      btn.classList.toggle("on", bCat.toLowerCase() === cleanCat.toLowerCase());
-      btn.classList.toggle("active", bCat.toLowerCase() === cleanCat.toLowerCase());
+      const match = bCat.toLowerCase() === cleanCat.toLowerCase();
+      btn.classList.toggle("on", match);
+      btn.classList.toggle("active", match);
     });
 
     if (typeof renderProducts === "function") {
@@ -2420,7 +2476,39 @@
     });
   }
 
-  function activateGroup(groupKey, applyDefaultCat) {
+  function openGroupWindow(groupKey) {
+    const cfg = GROUP_CONFIG[groupKey] || GROUP_CONFIG.rotasabor;
+    const modal = document.getElementById("rsGroupWindowModal");
+    if (!modal) return;
+    document.getElementById("rsWinBadge").textContent = cfg.badge;
+    document.getElementById("rsWinTitle").textContent = cfg.panelTitle;
+    document.getElementById("rsWinDesc").textContent = cfg.panelDesc;
+    document.getElementById("rsWinFocusLabel").textContent = cfg.focusLabel;
+    document.getElementById("rsWinFocusText").textContent = cfg.focusText;
+    const qInp = document.getElementById("rsWinQuickSearch");
+    if (qInp) {
+      qInp.placeholder = cfg.placeholder;
+      qInp.value = document.getElementById("searchInput")?.value || "";
+    }
+    modal.classList.add("open");
+  }
+
+  function closeGroupWindow() {
+    document.getElementById("rsGroupWindowModal")?.classList.remove("open");
+  }
+
+  function showGroupFeedback(msg) {
+    const desc = document.getElementById("rsPanelDesc");
+    if (!desc) return;
+    desc.dataset.origText = desc.dataset.origText || desc.textContent;
+    desc.textContent = msg;
+    clearTimeout(desc._fbTimer);
+    desc._fbTimer = setTimeout(() => {
+      if (desc.dataset.origText) desc.textContent = desc.dataset.origText;
+    }, 2400);
+  }
+
+  function activateGroup(groupKey, applyDefaultCat, openWindow) {
     if (!GROUP_CONFIG[groupKey]) groupKey = "rotasabor";
     activeGroup = groupKey;
     localStorage.setItem("rs_active_group_v2", groupKey);
@@ -2433,7 +2521,7 @@
     localStorage.setItem("rs_city", city);
     localStorage.setItem("rs_vehicle", veh);
 
-    document.body.classList.add("rs-rw-active");
+    applyPalette(cfg);
     document.title = cfg.pageTitle;
 
     const gTitle = document.getElementById("rsGroupTitle");
@@ -2447,7 +2535,10 @@
     if (gMeta) gMeta.textContent = `${city} • Veículo: ${veh}`;
     if (pTitle) pTitle.textContent = cfg.panelTitle;
     if (pBadge) pBadge.textContent = cfg.badge;
-    if (pDesc) pDesc.textContent = cfg.panelDesc;
+    if (pDesc) {
+      pDesc.dataset.origText = cfg.panelDesc;
+      pDesc.textContent = cfg.panelDesc;
+    }
     if (searchInp) searchInp.placeholder = cfg.placeholder;
 
     const bannerTag = document.querySelector(".banner-tag");
@@ -2473,17 +2564,9 @@
     rebuildCatsBar(cfg);
     applyCatFilter(applyDefaultCat ? cfg.defaultCat : "");
     window.dispatchEvent(new CustomEvent("rotaexpress:context", { detail: { brand: cfg.brand, group: groupKey, city, vehicle: veh } }));
-  }
 
-  function showGroupFeedback(msg) {
-    const desc = document.getElementById("rsPanelDesc");
-    if (desc) {
-      desc.dataset.origText = desc.dataset.origText || desc.textContent;
-      desc.textContent = msg;
-      clearTimeout(desc._fbTimer);
-      desc._fbTimer = setTimeout(() => {
-        if (desc.dataset.origText) desc.textContent = desc.dataset.origText;
-      }, 2400);
+    if (openWindow) {
+      openGroupWindow(groupKey);
     }
   }
 
@@ -2491,19 +2574,11 @@
     const cfg = GROUP_CONFIG[activeGroup] || GROUP_CONFIG.rotasabor;
     const targetCat = cfg.defaultCat || (cfg.cats && cfg.cats[0]) || "";
     applyCatFilter(targetCat);
-    if (typeof renderStores === "function") {
-      try { renderStores(); } catch (_) {}
-    }
-    if (typeof renderProducts === "function") {
-      try { renderProducts(); } catch (_) {}
-    }
-    const sec = document.getElementById("rsServicosRegionalSection");
-    if (sec && (activeGroup === "mao_de_obra" || activeGroup === "comercio_servicos")) {
-      sec.style.display = "block";
-    }
-    const anchor = document.getElementById("productsList") || document.getElementById("storesList") || document.getElementById("catsBar");
+    if (typeof renderStores === "function") { try { renderStores(); } catch (_) {} }
+    if (typeof renderProducts === "function") { try { renderProducts(); } catch (_) {} }
+    const anchor = document.getElementById("productsList") || document.getElementById("catsBar");
     anchor?.scrollIntoView({ behavior: "smooth", block: "start" });
-    showGroupFeedback(targetCat ? `Explorando ${cfg.title} em ${targetCat}.` : `Explorando catálogo de ${cfg.title}.`);
+    showGroupFeedback(`Explorando ${cfg.title}.`);
   }
 
   function resetAllFilters() {
@@ -2514,13 +2589,9 @@
     if (typeof selectedStoreId !== "undefined") selectedStoreId = null;
     window.selectedStoreId = null;
     applyCatFilter("");
-    if (typeof renderStores === "function") {
-      try { renderStores(); } catch (_) {}
-    }
-    if (typeof renderProducts === "function") {
-      try { renderProducts(); } catch (_) {}
-    }
-    showGroupFeedback("Filtros limpos: exibindo todos os itens e lojas.");
+    if (typeof renderStores === "function") { try { renderStores(); } catch (_) {} }
+    if (typeof renderProducts === "function") { try { renderProducts(); } catch (_) {} }
+    showGroupFeedback("Filtros limpos: exibindo todos os itens.");
   }
 
   function clearCartQuick() {
@@ -2542,10 +2613,7 @@
     if (cntEl) cntEl.textContent = "0";
     const totEl = document.getElementById("barTotal") || document.getElementById("cartTotal");
     if (totEl) totEl.textContent = "R$ 0,00";
-
-    if (typeof renderCartBar === "function") {
-      try { renderCartBar(); } catch (_) {}
-    }
+    if (typeof renderCartBar === "function") { try { renderCartBar(); } catch (_) {} }
     showGroupFeedback("Carrinho limpo.");
   }
 
@@ -2556,19 +2624,36 @@
     if (vehSel && localStorage.getItem("rs_vehicle")) vehSel.value = localStorage.getItem("rs_vehicle");
 
     document.querySelectorAll(".rs-rw-tab").forEach((tab) => {
-      tab.addEventListener("click", () => activateGroup(tab.dataset.group, true));
+      tab.addEventListener("click", () => activateGroup(tab.dataset.group, true, true));
     });
 
-    citySel?.addEventListener("change", () => activateGroup(activeGroup, false));
-    vehSel?.addEventListener("change", () => activateGroup(activeGroup, false));
+    citySel?.addEventListener("change", () => activateGroup(activeGroup, false, false));
+    vehSel?.addEventListener("change", () => activateGroup(activeGroup, false, false));
 
     document.getElementById("rsPanelActionBtn")?.addEventListener("click", exploreCurrentGroup);
-
     document.getElementById("rsPanelResetBtn")?.addEventListener("click", resetAllFilters);
-
     document.getElementById("rsClearCartBarBtn")?.addEventListener("click", clearCartQuick);
 
-    activateGroup(activeGroup, false);
+    document.getElementById("rsCloseGroupWinBtn")?.addEventListener("click", closeGroupWindow);
+    document.getElementById("rsGroupWindowModal")?.addEventListener("click", (ev) => {
+      if (ev.target && ev.target.id === "rsGroupWindowModal") closeGroupWindow();
+    });
+    document.getElementById("rsWinEnterBtn")?.addEventListener("click", () => {
+      const qVal = document.getElementById("rsWinQuickSearch")?.value || "";
+      const mainInp = document.getElementById("searchInput");
+      if (mainInp) {
+        mainInp.value = qVal;
+        if (typeof searchQuery !== "undefined") searchQuery = qVal;
+      }
+      closeGroupWindow();
+      exploreCurrentGroup();
+    });
+    document.getElementById("rsWinAllBtn")?.addEventListener("click", () => {
+      closeGroupWindow();
+      resetAllFilters();
+    });
+
+    activateGroup(activeGroup, false, false);
   }
 
   if (document.readyState === "loading") {
