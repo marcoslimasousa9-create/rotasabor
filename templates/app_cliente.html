@@ -480,7 +480,7 @@
 </script>
 <header>
     <button class="addr-btn" type="button" id="addrBtn">📍 <span id="addrText">Definir endereço de entrega</span></button>
-    <input class="search-input" id="searchInput" type="search" placeholder="Buscar lanches, marmitas, pizzas..." />
+    <input class="search-input" id="searchInput" type="search" placeholder="Buscar lanches, mercados, construção, serviços..." />
     <div class="filter-chips" id="quickChips">
       <button class="chip on" type="button" data-filter="all">Tudo</button>
       <button class="chip" type="button" data-filter="promo">Em oferta</button>
@@ -508,6 +508,12 @@
         <button class="cat-btn" type="button" data-cat="Lanche"><span class="cat-emoji">🍔</span>Lanche</button>
         <button class="cat-btn" type="button" data-cat="Pizza"><span class="cat-emoji">🍕</span>Pizza</button>
         <button class="cat-btn" type="button" data-cat="Bebida"><span class="cat-emoji">🥤</span>Bebida</button>
+        <button class="cat-btn" type="button" data-cat="Supermercado"><span class="cat-emoji">🛒</span>Supermercado</button>
+        <button class="cat-btn" type="button" data-cat="Farmácia"><span class="cat-emoji">💊</span>Farmácia</button>
+        <button class="cat-btn" type="button" data-cat="Construção"><span class="cat-emoji">🧱</span>Construção</button>
+        <button class="cat-btn" type="button" data-cat="Comércio"><span class="cat-emoji">🏬</span>Comércio</button>
+        <button class="cat-btn" type="button" data-cat="Serviços"><span class="cat-emoji">🛠️</span>Serviços</button>
+        <button class="cat-btn" type="button" data-cat="Mão de Obra"><span class="cat-emoji">👷</span>Mão de Obra</button>
       </div>
 
       <div class="section-title">Estabelecimentos</div>
@@ -2559,6 +2565,71 @@
   if (tradeSel) tradeSel.addEventListener("change", loadPros);
   window.addEventListener("rotaexpress:context", loadPros);
   loadPros();
+})();
+</script>
+
+
+<script id="rsAllCategoriesSyncScript">
+(function () {
+  if (window.__rsAllCategoriesSyncInit) return;
+  window.__rsAllCategoriesSyncInit = true;
+
+  const ALL_CATS = [
+    { cat: "Marmita", emoji: "🍱", brands: ["rotasabor", "rotaexpress"] },
+    { cat: "Lanche", emoji: "🍔", brands: ["rotasabor", "rotaexpress"] },
+    { cat: "Pizza", emoji: "🍕", brands: ["rotasabor", "rotaexpress"] },
+    { cat: "Bebida", emoji: "🥤", brands: ["rotasabor", "rotaexpress"] },
+    { cat: "Supermercado", emoji: "🛒", brands: ["rotaexpress", "rotasabor"] },
+    { cat: "Farmácia", emoji: "💊", brands: ["rotaexpress", "rotasabor"] },
+    { cat: "Construção", emoji: "🧱", brands: ["rotaexpress"] },
+    { cat: "Comércio", emoji: "🏬", brands: ["rotaexpress"] },
+    { cat: "Serviços", emoji: "🛠️", brands: ["rotaexpress"] },
+    { cat: "Mão de Obra", emoji: "👷", brands: ["rotaexpress"] }
+  ];
+
+  function applyCategoriesForBrand(brand) {
+    const b = String(brand || localStorage.getItem("rs_brand") || "rotasabor").toLowerCase();
+    const row = document.querySelector(".cats-row, .categories-row, #catsRow, [data-cats-row]") || document.querySelector('button[data-cat="Marmita"]')?.parentElement;
+    if (!row) return;
+
+    const todoBtn = row.querySelector('button[data-cat="Todos"], button[data-cat=""]');
+    const activeCat = String(window.activeCat || document.querySelector(".cat-btn.active")?.dataset?.cat || "Todos");
+
+    const list = b === "rotaexpress"
+      ? ALL_CATS.filter((item) => item.brands.includes("rotaexpress"))
+      : ALL_CATS;
+
+    row.querySelectorAll("button.cat-btn").forEach((btn) => {
+      const k = String(btn.dataset.cat || "").trim();
+      if (k === "Todos" || k === "") return;
+      btn.remove();
+    });
+
+    const anchor = todoBtn ? todoBtn.nextSibling : null;
+    list.forEach((item) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "cat-btn" + (activeCat.toLowerCase() === item.cat.toLowerCase() ? " active" : "");
+      btn.dataset.cat = item.cat;
+      btn.innerHTML = `<span class="cat-emoji">${item.emoji}</span>${item.cat}`;
+      row.insertBefore(btn, anchor);
+    });
+
+    const inp = document.getElementById("searchInput");
+    if (inp) {
+      inp.placeholder = b === "rotaexpress"
+        ? "Buscar construção, mercados, farmácias, serviços..."
+        : "Buscar lanches, marmitas, pizzas, mercados...";
+    }
+  }
+
+  window.addEventListener("rotaexpress:context", (ev) => {
+    applyCategoriesForBrand(ev?.detail?.brand);
+  });
+  document.addEventListener("DOMContentLoaded", () => {
+    applyCategoriesForBrand(localStorage.getItem("rs_brand") || "rotasabor");
+  });
+  setTimeout(() => applyCategoriesForBrand(localStorage.getItem("rs_brand") || "rotasabor"), 120);
 })();
 </script>
 
