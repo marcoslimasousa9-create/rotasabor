@@ -101,8 +101,97 @@
       touch-action: pan-x pan-y pinch-zoom;
     }
   </style>
+<style id="rsMultiGroupThemeStyle">
+  :root {
+    --rs-g-main: #ea580c;
+    --rs-g-dark: #9a3412;
+    --rs-g-soft: #fff7ed;
+    --rs-g-border: #fed7aa;
+  }
+  body[data-rs-group="rotasabor"] {
+    --rs-g-main: #ea580c;
+    --rs-g-dark: #9a3412;
+    --rs-g-soft: #fff7ed;
+    --rs-g-border: #fed7aa;
+  }
+  body[data-rs-group="mercado_farmacia"] {
+    --rs-g-main: #dc2626;
+    --rs-g-dark: #991b1b;
+    --rs-g-soft: #fef2f2;
+    --rs-g-border: #fecaca;
+  }
+  body[data-rs-group="construcao"] {
+    --rs-g-main: #b45309;
+    --rs-g-dark: #78350f;
+    --rs-g-soft: #fffbeb;
+    --rs-g-border: #fde68a;
+  }
+  body[data-rs-group="comercio_servicos"] {
+    --rs-g-main: #1d4ed8;
+    --rs-g-dark: #1e3a8a;
+    --rs-g-soft: #eff6ff;
+    --rs-g-border: #bfdbfe;
+  }
+  body[data-rs-group="mao_de_obra"] {
+    --rs-g-main: #047857;
+    --rs-g-dark: #065f46;
+    --rs-g-soft: #ecfdf5;
+    --rs-g-border: #a7f3d0;
+  }
+  #rsGroupSyncBar {
+    margin: 10px 14px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: var(--rs-g-soft);
+    border: 1px solid var(--rs-g-border);
+    color: #111827;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .rs-g-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .rs-g-pill {
+    border: 1px solid var(--rs-g-border);
+    background: #ffffff;
+    color: var(--rs-g-dark);
+    border-radius: 999px;
+    padding: 5px 11px;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .rs-g-pill.active {
+    background: var(--rs-g-main);
+    border-color: var(--rs-g-main);
+    color: #ffffff;
+  }
+  .rs-g-badge {
+    background: var(--rs-g-main);
+    color: #ffffff;
+    border-radius: 999px;
+    padding: 4px 10px;
+    font-size: 11px;
+    font-weight: 800;
+  }
+</style>
 </head>
 <body>
+<div id="rsGroupSyncBar">
+  <div class="rs-g-pills" id="rsGroupSyncPills">
+    <button type="button" class="rs-g-pill active" data-grp="rotasabor">Rota Sabor</button>
+    <button type="button" class="rs-g-pill" data-grp="mercado_farmacia">Mercado & Farmácia</button>
+    <button type="button" class="rs-g-pill" data-grp="construcao">Construção & Carga</button>
+    <button type="button" class="rs-g-pill" data-grp="comercio_servicos">Comércio & Serviços</button>
+    <button type="button" class="rs-g-pill" data-grp="mao_de_obra">Mão de Obra</button>
+  </div>
+  <span class="rs-g-badge" id="rsGroupSyncBadge">ROTA SABOR</span>
+</div>
 
 <div id="rsRotaExpressBar" style="background:#0f172a;color:#f8fafc;padding:8px 12px;font-size:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;border-bottom:1px solid #1e293b;z-index:999;">
   <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
@@ -2353,5 +2442,52 @@ document.addEventListener("DOMContentLoaded", function () {
 })();
 </script>
 <script id="rsCourierGpsNavigatorMode">(function(){if(window.__rsCourierGpsNavigatorMode)return;window.__rsCourierGpsNavigatorMode=true;const st={picked:false,nav:false,pos:null,line:null,m1:null,m2:null};function mapObj(){if(!window.L)return null;for(const k of Object.keys(window)){const v=window[k];if(v&&typeof v==="object"&&typeof v.setView==="function"&&typeof v.addLayer==="function")return v;}return null;}async function geo(a){if(!a)return null;try{const q=encodeURIComponent(a.includes("Catanduva")?a:a+", Catanduva, SP, Brasil");const r=await fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&q="+q);const d=await r.json();if(d&&d[0])return[parseFloat(d[0].lat),parseFloat(d[0].lon)];}catch(_){}return null;}async function draw(){const map=mapObj();if(!map||!st.pos)return;const txt=String(document.body.innerText||"");const loja=(txt.match(/Loja:\s*([^\n]+)/i)||[])[1]||"Catanduva";const addrs=txt.match(/(?:Rua|Av\.?|Avenida|Alameda|Estrada|Rodovia|Praça|Travessa)\s+[^\n]+/gi)||[];const destAddr=st.picked?(addrs[addrs.length-1]||"Catanduva"):loja.trim();const dest=await geo(destAddr);if(!dest)return;try{if(st.m1)map.removeLayer(st.m1);if(st.m2)map.removeLayer(st.m2);if(st.line)map.removeLayer(st.line);st.m1=L.circleMarker(st.pos,{radius:8,color:"#fff",weight:2,fillColor:"#0284c7",fillOpacity:1}).addTo(map);st.m2=L.circleMarker(dest,{radius:9,color:"#fff",weight:2,fillColor:st.picked?"#16a34a":"#f59e0b",fillOpacity:1}).addTo(map);st.line=L.polyline([st.pos,dest],{color:st.picked?"#22c55e":"#38bdf8",weight:5}).addTo(map);map.fitBounds([st.pos,dest],{padding:[36,36]});}catch(_){}}if("geolocation"in navigator){navigator.geolocation.watchPosition(p=>{st.pos=[p.coords.latitude,p.coords.longitude];draw();},()=>{},{enableHighAccuracy:true,maximumAge:3000,timeout:10000});}document.addEventListener("click",e=>{const b=e.target&&e.target.closest?e.target.closest("button,[role=button]"):null;if(!b)return;const t=String(b.textContent||"").toLowerCase();if(t.includes("aceitar")){st.picked=false;setTimeout(draw,300);}else if(t.includes("peguei")||t.includes("retirei")||t.includes("colet")||t.includes("entrega")){st.picked=true;setTimeout(draw,300);}},true);setInterval(draw,4000);})();</script>
+<script id="rsMultiGroupSyncScript">
+(function () {
+  if (window.__rsMultiGroupSyncLoaded) return;
+  window.__rsMultiGroupSyncLoaded = true;
+
+  const LABELS = {
+    rotasabor: "ROTA SABOR",
+    mercado_farmacia: "MERCADO & FARMÁCIA",
+    construcao: "CONSTRUÇÃO & CARGA",
+    comercio_servicos: "COMÉRCIO & SERVIÇOS",
+    mao_de_obra: "MÃO DE OBRA"
+  };
+
+  function applySyncGroup(grp) {
+    const key = LABELS[grp] ? grp : "rotasabor";
+    localStorage.setItem("rs_active_group_v2", key);
+    localStorage.setItem("rs_grp", key);
+    localStorage.setItem("rs_brand", key === "rotasabor" ? "rotasabor" : "rotaexpress");
+    document.body.setAttribute("data-rs-group", key);
+
+    document.querySelectorAll("#rsGroupSyncPills .rs-g-pill").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.grp === key);
+    });
+    const badge = document.getElementById("rsGroupSyncBadge");
+    if (badge) badge.textContent = LABELS[key];
+  }
+
+  function initGroupSync() {
+    document.querySelectorAll("#rsGroupSyncPills .rs-g-pill").forEach((btn) => {
+      btn.addEventListener("click", () => applySyncGroup(btn.dataset.grp));
+    });
+    document.querySelectorAll(".modal-backdrop, .modal").forEach((m) => {
+      m.addEventListener("click", (ev) => {
+        if (ev.target === m) m.classList.remove("open");
+      });
+    });
+    const saved = localStorage.getItem("rs_active_group_v2") || localStorage.getItem("rs_grp") || "rotasabor";
+    applySyncGroup(saved);
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initGroupSync);
+  } else {
+    initGroupSync();
+  }
+})();
+</script>
 </body>
 </html>
