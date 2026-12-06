@@ -352,70 +352,208 @@
   }
 </style>
 <style id="rsRedWhiteGroupTheme">
-  body.rs-rw-mode { background: #ffffff !important; color: #111827 !important; }
-  #rsGroupWorkspace { background: #ffffff; border-bottom: 1px solid #fecaca; padding: 12px 14px; }
-  .rs-rw-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; background: #dc2626; color: #ffffff; padding: 12px 14px; border-radius: 12px; }
-  .rs-rw-title { font-size: 16px; font-weight: 700; }
-  .rs-rw-sub { font-size: 12px; color: #fee2e2; margin-top: 2px; }
-  .rs-rw-controls { display: flex; flex-wrap: wrap; gap: 8px; }
-  .rs-rw-controls select { background: #ffffff; color: #111827; border: 1px solid #fca5a5; border-radius: 8px; padding: 6px 10px; font-size: 12px; font-weight: 600; }
-  .rs-rw-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-  .rs-rw-tab { background: #ffffff; color: #991b1b; border: 1px solid #fca5a5; border-radius: 999px; padding: 7px 12px; font-size: 12px; font-weight: 700; cursor: pointer; }
-  .rs-rw-tab.active { background: #dc2626; color: #ffffff; border-color: #dc2626; }
-  .rs-rw-stage { margin-top: 10px; background: #fef2f2; border: 1px solid #fecaca; border-radius: 12px; padding: 12px; }
-  .rs-rw-stage-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
-  .rs-rw-stage-title { font-size: 14px; font-weight: 700; color: #991b1b; }
-  .rs-rw-badge { background: #dc2626; color: #ffffff; font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 999px; }
-  .rs-rw-desc { font-size: 12px; color: #374151; margin-bottom: 10px; }
-  .rs-rw-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-  .rs-btn-r { background: #dc2626; color: #ffffff; border: none; border-radius: 8px; padding: 8px 12px; font-size: 12px; font-weight: 700; cursor: pointer; }
-  .rs-btn-w { background: #ffffff; color: #991b1b; border: 1px solid #dc2626; border-radius: 8px; padding: 8px 12px; font-size: 12px; font-weight: 700; cursor: pointer; }
-  body.rs-rw-mode .cat-btn.active { background: #dc2626 !important; color: #ffffff !important; border-color: #dc2626 !important; }
+  body.rs-rw-active {
+    background: #ffffff !important;
+    color: #111827 !important;
+  }
+  body.rs-rw-active header {
+    background: #ffffff !important;
+    border-bottom: 1px solid #fecaca !important;
+  }
+  body.rs-rw-active .chip.on {
+    background: #dc2626 !important;
+    border-color: #dc2626 !important;
+    color: #ffffff !important;
+  }
+  body.rs-rw-active .banner {
+    background: linear-gradient(135deg, #991b1b 0%, #dc2626 100%) !important;
+    color: #ffffff !important;
+  }
+  body.rs-rw-active .banner-tag,
+  body.rs-rw-active .banner-badge {
+    background: #ffffff !important;
+    color: #991b1b !important;
+  }
+  body.rs-rw-active .cat-btn.on,
+  body.rs-rw-active .cat-btn.active {
+    background: #dc2626 !important;
+    border-color: #dc2626 !important;
+    color: #ffffff !important;
+  }
+  body.rs-rw-active .btn-yellow {
+    background: #dc2626 !important;
+    border-color: #dc2626 !important;
+    color: #ffffff !important;
+  }
+  body.rs-rw-active .nav-btn.on {
+    color: #dc2626 !important;
+  }
+  #rsGroupWorkspace {
+    background: #ffffff;
+    border-bottom: 1px solid #fecaca;
+    padding: 12px 14px;
+  }
+  .rs-rw-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: #dc2626;
+    color: #ffffff;
+    padding: 12px 14px;
+    border-radius: 14px;
+  }
+  .rs-rw-brand {
+    font-size: 16px;
+    font-weight: 800;
+  }
+  .rs-rw-meta {
+    font-size: 12px;
+    color: #fee2e2;
+    margin-top: 2px;
+  }
+  .rs-rw-selects {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .rs-rw-selects select {
+    width: auto;
+    min-width: 125px;
+    padding: 7px 10px;
+    border-radius: 9px;
+    border: 1px solid #fca5a5;
+    background: #ffffff;
+    color: #111827;
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .rs-rw-tabs {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding: 10px 0 4px;
+  }
+  .rs-rw-tab {
+    flex-shrink: 0;
+    background: #ffffff;
+    color: #991b1b;
+    border: 1px solid #fca5a5;
+    border-radius: 999px;
+    padding: 7px 13px;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .rs-rw-tab.active {
+    background: #dc2626;
+    color: #ffffff;
+    border-color: #dc2626;
+  }
+  .rs-rw-panel {
+    margin-top: 8px;
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    border-radius: 14px;
+    padding: 12px 14px;
+  }
+  .rs-rw-panel-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .rs-rw-panel-title {
+    font-size: 14px;
+    font-weight: 800;
+    color: #991b1b;
+  }
+  .rs-rw-pill {
+    background: #dc2626;
+    color: #ffffff;
+    font-size: 11px;
+    font-weight: 800;
+    padding: 4px 10px;
+    border-radius: 999px;
+  }
+  .rs-rw-panel-desc {
+    font-size: 12px;
+    color: #374151;
+    margin: 6px 0 10px;
+  }
+  .rs-rw-panel-btns {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .rs-rw-btn-main {
+    background: #dc2626;
+    color: #ffffff;
+    border: none;
+    border-radius: 9px;
+    padding: 8px 12px;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .rs-rw-btn-sec {
+    background: #ffffff;
+    color: #991b1b;
+    border: 1px solid #dc2626;
+    border-radius: 9px;
+    padding: 8px 12px;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+  }
 </style>
 </head>
 <body>
 <section id="rsGroupWorkspace">
-  <div class="rs-rw-top">
+  <div class="rs-rw-bar">
     <div>
-      <div class="rs-rw-title" id="rsHdrTitle">Rota Sabor</div>
-      <div class="rs-rw-sub" id="rsHdrSub">Catanduva • Moto</div>
+      <div class="rs-rw-brand" id="rsGroupTitle">Rota Sabor</div>
+      <div class="rs-rw-meta" id="rsGroupMeta">Catanduva • Veículo: Moto</div>
     </div>
-    <div class="rs-rw-controls">
-      <select id="rsCitySel">
+    <div class="rs-rw-selects">
+      <select id="rsCitySelect" aria-label="Cidade">
         <option value="Catanduva">Catanduva</option>
-        <option value="Catanduva e Regiao">Catanduva e Regiao</option>
+        <option value="Catanduva e Região">Catanduva e Região</option>
         <option value="Novo Horizonte">Novo Horizonte</option>
-        <option value="Itapolis">Itapolis</option>
-        <option value="Tabapua">Tabapua</option>
+        <option value="Itápolis">Itápolis</option>
+        <option value="Tabapuã">Tabapuã</option>
       </select>
-      <select id="rsVehSel">
-        <option value="Moto">Moto</option>
-        <option value="Carro">Carro</option>
+      <select id="rsVehicleSelect" aria-label="Tipo de veículo">
+        <option value="Moto">Veículo: Moto</option>
+        <option value="Carro">Veículo: Carro</option>
       </select>
     </div>
   </div>
-  <div class="rs-rw-tabs">
-    <button type="button" class="rs-rw-tab active" data-grp="rotasabor">Rota Sabor</button>
-    <button type="button" class="rs-rw-tab" data-grp="mercado_farmacia">Mercado & Farmacia</button>
-    <button type="button" class="rs-rw-tab" data-grp="construcao">Construcao & Carga</button>
-    <button type="button" class="rs-rw-tab" data-grp="comercio_servicos">Comercio & Servicos</button>
-    <button type="button" class="rs-rw-tab" data-grp="mao_de_obra">Mao de Obra</button>
+
+  <div class="rs-rw-tabs" id="rsGroupTabs">
+    <button type="button" class="rs-rw-tab active" data-group="rotasabor">Rota Sabor</button>
+    <button type="button" class="rs-rw-tab" data-group="mercado_farmacia">Mercado & Farmácia</button>
+    <button type="button" class="rs-rw-tab" data-group="construcao">Construção & Carga</button>
+    <button type="button" class="rs-rw-tab" data-group="comercio_servicos">Comércio & Serviços</button>
+    <button type="button" class="rs-rw-tab" data-group="mao_de_obra">Mão de Obra</button>
   </div>
-  <div class="rs-rw-stage">
-    <div class="rs-rw-stage-head">
-      <div class="rs-rw-stage-title" id="rsStgTitle">Rota Sabor - Alimentacao e Delivery</div>
-      <span class="rs-rw-badge" id="rsStgBadge">ROTA SABOR</span>
+
+  <div class="rs-rw-panel" id="rsGroupPanel">
+    <div class="rs-rw-panel-top">
+      <div class="rs-rw-panel-title" id="rsPanelTitle">Interface Rota Sabor — Alimentação & Delivery</div>
+      <span class="rs-rw-pill" id="rsPanelBadge">ROTA SABOR</span>
     </div>
-    <div class="rs-rw-desc" id="rsStgDesc">Marmitas, lanches, pizzas e bebidas com entrega rapida.</div>
-    <div class="rs-rw-actions">
-      <button type="button" class="rs-btn-r" id="rsBtnPrimary">Filtrar Grupo</button>
-      <button type="button" class="rs-btn-w" id="rsBtnAll">Ver Todos</button>
+    <div class="rs-rw-panel-desc" id="rsPanelDesc">Marmitas, lanches, pizzas e bebidas com entrega rápida.</div>
+    <div class="rs-rw-panel-btns">
+      <button type="button" class="rs-rw-btn-main" id="rsPanelActionBtn">Explorar Grupo</button>
+      <button type="button" class="rs-rw-btn-sec" id="rsPanelResetBtn">Ver Todos</button>
+      <button type="button" class="rs-rw-btn-sec" id="rsClearCartBarBtn">Limpar Carrinho</button>
     </div>
   </div>
 </section>
-
-<span id="rsModeHint" style="color:#cbd5e1;">Delivery gastronômico ativo</span>
-</div>
+<span id="rsModeHint" style="display:none;"></span>
 <div id="rs-splash-slogan" style="position:fixed;inset:0;z-index:99999;background:#0b0f17;color:#f3f4f6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;font-family:system-ui,-apple-system,sans-serif;">
   <div style="width:44px;height:44px;border-radius:999px;border:3px solid rgba(0,150,255,0.22);border-top-color:#0096ff;animation:rsSpin 0.85s linear infinite;"></div>
   <div style="font-size:18px;font-weight:700;letter-spacing:0.2px;color:#ffffff;text-transform:lowercase;">rotasabor</div>
@@ -1795,12 +1933,7 @@
     
   }, true);
 
-  const obs = new MutationObserver(() => setTimeout(enhanceClientVitrine, 40));
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", () => {
-      const target = document.getElementById("productsList") || document.body;
-      obs.observe(target, { childList: true, subtree: true });
-      setTimeout(enhanceClientVitrine, 250);
+  setTimeout(enhanceClientVitrine, 250);
     });
   } else {
     const target = document.getElementById("productsList") || document.body;
@@ -2030,12 +2163,7 @@
     
   }, true);
 
-  const obs = new MutationObserver(() => setTimeout(renderCategoryItemsIfEmpty, 60));
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", () => {
-      const target = document.getElementById("productsList") || document.body;
-      obs.observe(target, { childList: true, subtree: true });
-    });
+  });
   } else {
     const target = document.getElementById("productsList") || document.body;
     obs.observe(target, { childList: true, subtree: true });
@@ -2044,407 +2172,6 @@
 </script>
 <script defer src="/static/js/rotasabor-seguranca.js"></script>
 <div data-rs-perfil="cliente" data-rs-tipo="botao" style="margin:12px 0;"></div>
-<script id="rsPlusBtnDelegationScript">
-(function () {
-  if (window.__rsPlusDelegationInstalled) return;
-  window.__rsPlusDelegationInstalled = true;
-
-  function findProductForElement(elNode) {
-    let cur = elNode;
-    while (cur && cur !== document.body) {
-      if (cur.__prodData) return cur.__prodData;
-      if (cur.dataset && (cur.dataset.prodId || cur.dataset.prodName)) {
-        const pid = cur.dataset.prodId;
-        const pname = cur.dataset.prodName;
-        if (Array.isArray(window.products)) {
-          const hitW = window.products.find((item) => item && (String(item.id) === String(pid) || (pname && item.name === pname)));
-          if (hitW) return hitW;
-        }
-        if (typeof products !== "undefined" && Array.isArray(products)) {
-          const hitL = products.find((item) => item && (String(item.id) === String(pid) || (pname && item.name === pname)));
-          if (hitL) return hitL;
-        }
-      }
-      cur = cur.parentElement;
-    }
-
-    const card = elNode.closest ? elNode.closest(".prod-card") : null;
-    if (card) {
-      const strongEl = card.querySelector("strong");
-      const nameText = strongEl ? String(strongEl.textContent || "").trim() : "";
-      const allProds = Array.isArray(window.products) ? window.products : ((typeof products !== "undefined" && Array.isArray(products)) ? products : []);
-      if (nameText && allProds.length) {
-        const match = allProds.find((item) => item && String(item.name || "").trim() === nameText);
-        if (match) return match;
-      }
-      const priceEl = Array.from(card.querySelectorAll("div, span")).find((n) => /R\$\s*\d/.test(String(n.textContent || "")));
-      const rawPrice = priceEl ? Number(String(priceEl.textContent).replace(/[^\d,.-]/g, "").replace(",", ".")) || 0 : 0;
-      return {
-        id: nameText || ("item_" + Date.now()),
-        name: nameText || "Item",
-        price: rawPrice,
-        effective_price: rawPrice
-      };
-    }
-    return null;
-  }
-
-  function addItemDirectToBag(p) {
-    if (!p) return;
-    if (!Array.isArray(window.cart)) {
-      window.cart = (typeof cart !== "undefined" && Array.isArray(cart)) ? cart : [];
-    }
-    if (typeof cart !== "undefined" && Array.isArray(cart) && cart !== window.cart) {
-      cart = window.cart;
-    }
-
-    const unit = Number((typeof effectivePrice === "function" ? effectivePrice(p) : null) ?? p.effective_price ?? p.promo_price ?? p.price ?? 0) || 0;
-    const orig = Number(p.original_price ?? p.price ?? unit) || unit;
-    const key = String(p.id ?? p.name) + "|";
-
-    const found = window.cart.find((i) => i.key === key);
-    if (found) {
-      found.qty = Math.min(20, (Number(found.qty) || 1) + 1);
-    } else {
-      window.cart.push({
-        key,
-        id: p.id,
-        name: p.name || "Item",
-        unit_price: unit,
-        original_unit_price: orig,
-        establishment_id: p.establishment_id ?? null,
-        addons: [],
-        details: "",
-        qty: 1
-      });
-    }
-
-    if (typeof renderCartBar === "function") {
-      renderCartBar();
-    } else if (typeof window.renderCartBar === "function") {
-      window.renderCartBar();
-    }
-
-    const bar = document.getElementById("cartBar");
-    const totalQty = window.cart.reduce((acc, it) => acc + (Number(it.qty) || 1), 0);
-    const totalVal = window.cart.reduce((acc, it) => acc + ((Number(it.unit_price) || 0) * (Number(it.qty) || 1)), 0);
-
-    if (bar) {
-      bar.style.display = "flex";
-      bar.classList.add("open", "visible", "show");
-    }
-    const cntEl = document.getElementById("cartCount") || document.getElementById("cartQty");
-    if (cntEl) cntEl.textContent = String(totalQty);
-
-    const totEl = document.getElementById("cartTotal");
-    if (totEl) {
-      if (typeof brl === "function") totEl.textContent = brl(totalVal);
-      else if (typeof formatBRL === "function") totEl.textContent = formatBRL(totalVal);
-      else totEl.textContent = "R$ " + totalVal.toFixed(2).replace(".", ",");
-    }
-
-    if (typeof refreshStoresFee === "function") refreshStoresFee();
-
-    if (typeof window.showToast === "function") {
-      window.showToast(`Adicionado: ${p.name || "Item"} (${totalQty})`);
-    } else {
-      let t = document.getElementById("rsPlusToast");
-      if (!t) {
-        t = document.createElement("div");
-        t.id = "rsPlusToast";
-        t.style.cssText = "position:fixed;bottom:84px;left:50%;transform:translateX(-50%);background:#0f172a;color:#facc15;font-weight:800;padding:10px 16px;border-radius:999px;z-index:99999;box-shadow:0 6px 20px rgba(0,0,0,0.35);font-size:13px;transition:opacity 0.2s;";
-        document.body.appendChild(t);
-      }
-      t.textContent = `Adicionado: ${p.name || "Item"} (${totalQty})`;
-      t.style.opacity = "1";
-      clearTimeout(t._timer);
-      t._timer = setTimeout(() => { t.style.opacity = "0"; }, 1800);
-    }
-  }
-
-  document.addEventListener("click", function (ev) {
-    const btn = ev.target && ev.target.closest ? ev.target.closest(".quick-add-plus-btn") : null;
-    if (!btn) return;
-    ev.preventDefault();
-    ev.stopPropagation();
-    if (typeof ev.stopImmediatePropagation === "function") ev.stopImmediatePropagation();
-    const prod = findProductForElement(btn);
-    addItemDirectToBag(prod);
-  }, true);
-})();
-</script>
-<script id="rsDirectBagForceScript">
-(function () {
-  if (window.__rsDirectBagForceInstalled) return;
-  window.__rsDirectBagForceInstalled = true;
-
-  const STORAGE_KEY = "rs_client_cart_fallback_v1";
-
-  function saveBag(items) {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(items || [])); } catch (_) {}
-  }
-
-  function loadBag() {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      const parsed = raw ? JSON.parse(raw) : [];
-      return Array.isArray(parsed) ? parsed : [];
-    } catch (_) {
-      return [];
-    }
-  }
-
-  function formatMoney(val) {
-    const num = Number(val) || 0;
-    if (typeof brl === "function") return brl(num);
-    if (typeof formatBRL === "function") return formatBRL(num);
-    return "R$ " + num.toFixed(2).replace(".", ",");
-  }
-
-  function syncCartUI(items) {
-    const arr = Array.isArray(items) ? items : [];
-    window.cart = arr;
-    try { if (typeof cart !== "undefined") cart = arr; } catch (_) {}
-    saveBag(arr);
-
-    const totalQty = arr.reduce((acc, it) => acc + (Number(it.qty) || 1), 0);
-    const totalVal = arr.reduce((acc, it) => acc + ((Number(it.unit_price) || 0) * (Number(it.qty) || 1)), 0);
-
-    const cntEl = document.getElementById("cartCount") || document.getElementById("cartQty");
-    if (cntEl) cntEl.textContent = String(totalQty);
-
-    const totEl = document.getElementById("cartTotal");
-    if (totEl) totEl.textContent = formatMoney(totalVal);
-
-    const bar = document.getElementById("cartBar");
-    if (bar && totalQty > 0) {
-      bar.style.display = "flex";
-      bar.style.visibility = "visible";
-      bar.style.opacity = "1";
-      bar.classList.add("open", "visible", "show");
-    }
-
-    if (typeof renderCartBar === "function") {
-      try { renderCartBar(); } catch (_) {}
-    } else if (typeof window.renderCartBar === "function") {
-      try { window.renderCartBar(); } catch (_) {}
-    }
-  }
-
-  function resolveProduct(btn) {
-    let cur = btn;
-    while (cur && cur !== document.body) {
-      if (cur.__prodData) return cur.__prodData;
-      cur = cur.parentElement;
-    }
-
-    const card = btn.closest ? btn.closest(".prod-card") : null;
-    const nameEl = card ? card.querySelector("strong") : null;
-    const name = nameEl ? String(nameEl.textContent || "").trim() : "Item";
-
-    const allProds = Array.isArray(window.products)
-      ? window.products
-      : ((typeof products !== "undefined" && Array.isArray(products)) ? products : []);
-
-    const foundProd = allProds.find((item) => item && String(item.name || "").trim() === name);
-    if (foundProd) return foundProd;
-
-    let price = 0;
-    if (card) {
-      const priceNode = Array.from(card.querySelectorAll("div, span")).find((elNode) => /R\$\s*\d/.test(String(elNode.textContent || "")));
-      if (priceNode) {
-        const cleaned = String(priceNode.textContent).replace(/[^\d,]/g, "").replace(",", ".");
-        price = Number(cleaned) || 0;
-      }
-    }
-
-    return {
-      id: name || ("item_" + Date.now()),
-      name: name || "Item",
-      price: price,
-      effective_price: price
-    };
-  }
-
-  function showAddedNotice(text) {
-    if (typeof window.showToast === "function") {
-      try { window.showToast(text); return; } catch (_) {}
-    }
-    let toast = document.getElementById("rsBagNotice");
-    if (!toast) {
-      toast = document.createElement("div");
-      toast.id = "rsBagNotice";
-      toast.style.cssText = "position:fixed;bottom:84px;left:50%;transform:translateX(-50%);background:#0f172a;color:#facc15;font-weight:800;padding:10px 18px;border-radius:999px;z-index:999999;box-shadow:0 6px 20px rgba(0,0,0,0.35);font-size:13px;transition:opacity 0.2s;";
-      document.body.appendChild(toast);
-    }
-    toast.textContent = text;
-    toast.style.opacity = "1";
-    clearTimeout(toast._t);
-    toast._t = setTimeout(() => { toast.style.opacity = "0"; }, 1800);
-  }
-
-  document.addEventListener("pointerdown", function (ev) {
-    const btn = ev.target && ev.target.closest ? ev.target.closest(".quick-add-plus-btn") : null;
-    if (!btn) return;
-    ev.preventDefault();
-    ev.stopPropagation();
-    if (typeof ev.stopImmediatePropagation === "function") ev.stopImmediatePropagation();
-
-    const p = resolveProduct(btn);
-    const current = Array.isArray(window.cart) && window.cart.length ? window.cart.slice() : loadBag();
-    const unit = Number((typeof effectivePrice === "function" ? effectivePrice(p) : null) ?? p.effective_price ?? p.promo_price ?? p.price ?? 0) || 0;
-    const orig = Number(p.original_price ?? p.price ?? unit) || unit;
-    const key = String(p.id ?? p.name) + "|";
-
-    const existing = current.find((it) => it.key === key);
-    if (existing) {
-      existing.qty = Math.min(20, (Number(existing.qty) || 1) + 1);
-    } else {
-      current.push({
-        key: key,
-        id: p.id,
-        name: p.name || "Item",
-        unit_price: unit,
-        original_unit_price: orig,
-        establishment_id: p.establishment_id ?? null,
-        addons: [],
-        details: "",
-        qty: 1
-      });
-    }
-
-    syncCartUI(current);
-    const totalQty = current.reduce((acc, it) => acc + (Number(it.qty) || 1), 0);
-    showAddedNotice(`Adicionado: ${p.name || "Item"} (${totalQty})`);
-  }, true);
-
-  document.addEventListener("click", function (ev) {
-    const btn = ev.target && ev.target.closest ? ev.target.closest(".quick-add-plus-btn") : null;
-    if (!btn) return;
-    ev.preventDefault();
-    ev.stopPropagation();
-    if (typeof ev.stopImmediatePropagation === "function") ev.stopImmediatePropagation();
-  }, true);
-
-  window.addEventListener("DOMContentLoaded", function () {
-    const saved = loadBag();
-    if (saved.length) syncCartUI(saved);
-  });
-})();
-</script>
-<script id="rsCloseSummaryModalFix">
-(function () {
-  if (window.__rsCloseSummaryModalInstalled) return;
-  window.__rsCloseSummaryModalInstalled = true;
-
-  function hideSummaryModal(targetEl) {
-    const modal = targetEl
-      ? (targetEl.closest("[role='dialog'], .modal, .drawer, .sheet, .overlay, .backdrop") || targetEl)
-      : null;
-
-    if (modal && modal !== document.body && modal !== document.documentElement) {
-      modal.classList.remove("open", "visible", "show", "active");
-      modal.style.setProperty("display", "none", "important");
-      modal.style.setProperty("visibility", "hidden", "important");
-      modal.style.setProperty("opacity", "0", "important");
-    }
-
-    document.querySelectorAll(".modal-backdrop, .drawer-backdrop, .backdrop, .overlay").forEach((el) => {
-      const txt = String(el.textContent || "");
-      if (txt.includes("Resumo do pedido") || el.classList.contains("open") || el.classList.contains("show") || getComputedStyle(el).display !== "none") {
-        el.classList.remove("open", "visible", "show", "active");
-        el.style.setProperty("display", "none", "important");
-      }
-    });
-  }
-
-  document.addEventListener("click", function (ev) {
-    const btn = ev.target && ev.target.closest ? ev.target.closest("button, [role='button'], a") : null;
-    if (!btn) return;
-    const label = String(btn.textContent || "").trim().toLowerCase();
-    if (label !== "fechar" && label !== "×" && label !== "x") return;
-
-    const container = btn.closest("[role='dialog'], .modal, .drawer, .sheet, .overlay, div");
-    if (container && String(container.textContent || "").includes("Resumo do pedido")) {
-      ev.preventDefault();
-      ev.stopPropagation();
-      if (typeof ev.stopImmediatePropagation === "function") ev.stopImmediatePropagation();
-      if (typeof closeModal === "function") {
-        try { closeModal(); } catch (_) {}
-      }
-      hideSummaryModal(btn);
-    }
-  }, true);
-})();
-</script>
-<script id="rsCleanCloseAndOverlayFix">
-(function () {
-  if (window.__rsCleanCloseAndOverlayFix) return;
-  window.__rsCleanCloseAndOverlayFix = true;
-
-  let forceHiddenBar = false;
-
-  function hideEl(el) {
-    if (!el || el === document.body || el === document.documentElement) return;
-    el.classList.remove("open", "show", "active", "visible");
-    el.style.setProperty("display", "none", "important");
-    el.style.setProperty("visibility", "hidden", "important");
-    el.style.setProperty("pointer-events", "none", "important");
-  }
-
-  function clearOverlaysAndBar() {
-    const checkout = document.getElementById("checkoutModal");
-    if (checkout) hideEl(checkout);
-
-    // Esconde fundos escuros / modais abertos que ficaram sem conteudo visivel
-    document.querySelectorAll(".modal, .modal-backdrop, .overlay, .backdrop").forEach((el) => {
-      if (el.id === "cartBar") return;
-      const st = getComputedStyle(el);
-      const isFixedFull = (st.position === "fixed" || st.position === "modal") &&
-        (parseFloat(st.width) >= window.innerWidth * 0.8 || st.inset === "0px");
-      if (el.classList.contains("open") || el.id === "checkoutModal" || isFixedFull) {
-        hideEl(el);
-      }
-    });
-
-    if (forceHiddenBar) {
-      const bar = document.getElementById("cartBar");
-      if (bar) hideEl(bar);
-      document.querySelectorAll("div, section, footer").forEach((el) => {
-        if (el === document.body || el === document.documentElement) return;
-        const txt = String(el.textContent || "");
-        if (txt.includes("item(ns)") && txt.includes("Continuar") && txt.length < 300) {
-          hideEl(el);
-        }
-      });
-    }
-  }
-
-  document.addEventListener("click", function (ev) {
-    const btn = ev.target && ev.target.closest ? ev.target.closest("button, [role='button'], a") : null;
-    if (!btn) return;
-    const txt = String(btn.textContent || "").trim().toLowerCase();
-    const id = String(btn.id || "").toLowerCase();
-
-    if (id.includes("close") || txt === "fechar" || txt === "×" || txt === "x") {
-      forceHiddenBar = true;
-      try { localStorage.removeItem("rs_client_cart_fallback_v1"); } catch (_) {}
-      clearOverlaysAndBar();
-      setTimeout(clearOverlaysAndBar, 50);
-      setTimeout(clearOverlaysAndBar, 250);
-    } else if (btn.closest(".quick-add-plus-btn, [data-add-product], .add-btn")) {
-      forceHiddenBar = false;
-      const bar = document.getElementById("cartBar");
-      if (bar) {
-        bar.style.removeProperty("display");
-        bar.style.removeProperty("visibility");
-        bar.style.removeProperty("pointer-events");
-      }
-    }
-  }, true);
-})();
-</script>
-
 <section id="rsServicosRegionalSection" style="display:none;margin:12px;padding:14px;border-radius:12px;background:#111827;color:#f9fafb;border:1px solid #1f2937;">
   <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
     <div>
@@ -2567,157 +2294,234 @@
 
 <script id="rsGroupControllerScript">
 (function () {
-  if (window.__rsGroupCtrlInit) return;
-  window.__rsGroupCtrlInit = true;
+  if (window.__rsGroupControllerReady) return;
+  window.__rsGroupControllerReady = true;
 
-  const GRPS = {
+  const GROUP_CONFIG = {
     rotasabor: {
-      brand: "rotasabor", badge: "ROTA SABOR", title: "Rota Sabor",
-      stgTitle: "Rota Sabor - Alimentacao e Delivery",
-      stgDesc: "Marmitas, lanches, pizzas e bebidas com entrega rapida.",
-      ph: "Buscar marmitas, lanches, pizzas, bebidas...",
-      defCat: "Todos",
+      brand: "rotasabor",
+      title: "Rota Sabor",
+      pageTitle: "Rota Sabor — Pedidos & Delivery",
+      badge: "ROTA SABOR",
+      bannerTag: "ROTA SABOR • COMIDA",
+      bannerTitle: "Comida e delivery rápido na sua região",
+      bannerSub: "Marmitas, lanches, pizzas e bebidas com preparo ágil.",
+      bannerCode: "SABOR",
+      panelTitle: "Interface Rota Sabor — Restaurantes, Lanches & Pizzas",
+      panelDesc: "Ambiente focado em refeições prontas, lanches, pizzas e bebidas.",
+      placeholder: "Buscar marmitas, lanches, pizzas, bebidas...",
+      defaultCat: "",
       cats: ["Marmita", "Lanche", "Pizza", "Bebida"]
     },
     mercado_farmacia: {
-      brand: "rotaexpress", badge: "MERCADO & FARMACIA", title: "RotaExpress - Mercado & Farmacia",
-      stgTitle: "Mercado & Farmacia - Compras Essenciais",
-      stgDesc: "Supermercados e farmacias com despacho por moto ou carro.",
-      ph: "Buscar supermercados, farmacias, itens...",
-      defCat: "Supermercado",
+      brand: "rotaexpress",
+      title: "RotaExpress • Mercado & Farmácia",
+      pageTitle: "RotaExpress — Mercado & Farmácia",
+      badge: "MERCADO & FARMÁCIA",
+      bannerTag: "ROTAEXPRESS • ABASTECIMENTO",
+      bannerTitle: "Supermercados e farmácias com entrega rápida",
+      bannerSub: "Itens de mercado, farmácia e bebidas conforme sua necessidade.",
+      bannerCode: "EXPRESS",
+      panelTitle: "Interface Mercado & Farmácia — Compras Essenciais",
+      panelDesc: "Encontre supermercados, farmácias e itens do dia a dia.",
+      placeholder: "Buscar supermercados, farmácias, higiene, bebidas...",
+      defaultCat: "Supermercado",
       cats: ["Supermercado", "Farmácia", "Bebida"]
     },
     construcao: {
-      brand: "rotaexpress", badge: "CONSTRUCAO & CARGA", title: "RotaExpress - Construcao & Carga",
-      stgTitle: "Construcao & Carga - Materiais e Transporte",
-      stgDesc: "Materiais de construcao, ferragens e cargas pesadas.",
-      ph: "Buscar construcao, ferragens, carga...",
-      defCat: "Construção",
+      brand: "rotaexpress",
+      title: "RotaExpress • Construção & Carga",
+      pageTitle: "RotaExpress — Construção & Carga",
+      badge: "CONSTRUÇÃO & CARGA",
+      bannerTag: "ROTAEXPRESS • MATERIAIS E CARGA",
+      bannerTitle: "Materiais de construção, comércio e cargas",
+      bannerSub: "Para cargas maiores, selecione Veículo: Carro no topo.",
+      bannerCode: "CARGA",
+      panelTitle: "Interface Construção & Carga — Materiais & Transporte",
+      panelDesc: "Ambiente voltado a materiais de construção, ferragens e comércio de carga.",
+      placeholder: "Buscar construção, ferragens, cimento, comércio...",
+      defaultCat: "Construção",
       cats: ["Construção", "Comércio", "Serviços"]
     },
     comercio_servicos: {
-      brand: "rotaexpress", badge: "COMERCIO & SERVICOS", title: "RotaExpress - Comercio & Servicos",
-      stgTitle: "Comercio & Servicos - Lojas e Atendimentos",
-      stgDesc: "Comercio local, manutencao e servicos especializados.",
-      ph: "Buscar comercio, lojas, servicos...",
-      defCat: "Comércio",
+      brand: "rotaexpress",
+      title: "RotaExpress • Comércio & Serviços",
+      pageTitle: "RotaExpress — Comércio & Serviços",
+      badge: "COMÉRCIO & SERVIÇOS",
+      bannerTag: "ROTAEXPRESS • LOJAS E SERVIÇOS",
+      bannerTitle: "Comércio local, manutenção e serviços",
+      bannerSub: "Lojas e prestadores de serviço disponíveis na região.",
+      bannerCode: "SERVIÇOS",
+      panelTitle: "Interface Comércio & Serviços — Lojas & Atendimentos",
+      panelDesc: "Acesse lojas variadas e serviços técnicos com rapidez.",
+      placeholder: "Buscar comércio, lojas, assistência, serviços...",
+      defaultCat: "Comércio",
       cats: ["Comércio", "Serviços", "Supermercado"]
     },
     mao_de_obra: {
-      brand: "rotaexpress", badge: "MAO DE OBRA", title: "RotaExpress - Mao de Obra",
-      stgTitle: "Mao de Obra - Profissionais e Orcamentos",
-      stgDesc: "Profissionais e servicos tecnicos na sua regiao.",
-      ph: "Buscar pedreiro, eletricista, encanador, mao de obra...",
-      defCat: "Mão de Obra",
+      brand: "rotaexpress",
+      title: "RotaExpress • Mão de Obra",
+      pageTitle: "RotaExpress — Mão de Obra",
+      badge: "MÃO DE OBRA",
+      bannerTag: "ROTAEXPRESS • PROFISSIONAIS",
+      bannerTitle: "Profissionais e serviços técnicos da região",
+      bannerSub: "Encontre profissionais e serviços para sua obra ou residência.",
+      bannerCode: "OBRA",
+      panelTitle: "Interface Mão de Obra — Profissionais & Serviços",
+      panelDesc: "Foco em mão de obra, serviços técnicos e profissionais locais.",
+      placeholder: "Buscar pedreiro, eletricista, encanador, serviços...",
+      defaultCat: "Mão de Obra",
       cats: ["Mão de Obra", "Serviços", "Construção"]
     }
   };
 
-  let curGrp = localStorage.getItem("rs_grp") || "rotasabor";
-  if (!GRPS[curGrp]) curGrp = "rotasabor";
+  let activeGroup = localStorage.getItem("rs_active_group_v2") || "rotasabor";
+  if (!GROUP_CONFIG[activeGroup]) activeGroup = "rotasabor";
 
-  function filterItems(cat) {
-    const target = String(cat || "Todos").trim();
-    window.activeCat = target;
-    document.querySelectorAll(".cat-btn").forEach((b) => {
-      const bc = String(b.dataset.cat || "Todos").trim();
-      const on = target === "Todos" ? (bc === "Todos" || bc === "") : (bc.toLowerCase() === target.toLowerCase());
-      b.classList.toggle("active", on);
+  function applyCatFilter(catVal) {
+    const cleanCat = String(catVal || "").trim();
+    if (typeof selectedCat !== "undefined") {
+      selectedCat = cleanCat;
+    }
+    window.selectedCat = cleanCat;
+
+    document.querySelectorAll("#catsBar .cat-btn").forEach((btn) => {
+      const bCat = String(btn.dataset.cat || "").trim();
+      btn.classList.toggle("on", bCat.toLowerCase() === cleanCat.toLowerCase());
+      btn.classList.toggle("active", bCat.toLowerCase() === cleanCat.toLowerCase());
     });
-    const q = String(document.getElementById("searchInput")?.value || "").trim().toLowerCase();
-    document.querySelectorAll(".store-card, .establishment-card, .product-card, .item-card, [data-category]").forEach((el) => {
-      if (el.closest("#rsGroupWorkspace")) return;
-      const txt = (el.textContent || "").toLowerCase();
-      const dc = String(el.dataset.category || "").toLowerCase();
-      const okCat = target === "Todos" || dc.includes(target.toLowerCase()) || txt.includes(target.toLowerCase());
-      const okQ = !q || txt.includes(q);
-      el.style.display = (okCat && okQ) ? "" : "none";
-    });
+
+    if (typeof renderProducts === "function") {
+      try { renderProducts(); } catch (_) {}
+    }
   }
 
-  function buildCats(cfg) {
-    const firstBtn = document.querySelector(".cat-btn");
-    const row = firstBtn ? firstBtn.parentElement : null;
-    if (!row) return;
-    row.innerHTML = "";
+  function rebuildCatsBar(cfg) {
+    const bar = document.getElementById("catsBar");
+    if (!bar) return;
+    bar.innerHTML = "";
+
     const allBtn = document.createElement("button");
     allBtn.type = "button";
-    allBtn.className = "cat-btn active";
-    allBtn.dataset.cat = "Todos";
-    allBtn.textContent = "Todos";
-    allBtn.addEventListener("click", () => filterItems("Todos"));
-    row.appendChild(allBtn);
+    allBtn.className = "cat-btn on active";
+    allBtn.dataset.cat = "";
+    allBtn.innerHTML = '<span class="cat-emoji">📋</span>Todos';
+    allBtn.addEventListener("click", () => applyCatFilter(""));
+    bar.appendChild(allBtn);
 
-    cfg.cats.forEach((c) => {
+    cfg.cats.forEach((catName) => {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "cat-btn";
-      btn.dataset.cat = c;
-      btn.textContent = c;
-      btn.addEventListener("click", () => filterItems(c));
-      row.appendChild(btn);
+      btn.dataset.cat = catName;
+      btn.innerHTML = `<span class="cat-emoji">•</span>${catName}`;
+      btn.addEventListener("click", () => applyCatFilter(catName));
+      bar.appendChild(btn);
     });
   }
 
-  function setGroup(grp, applyDef) {
-    if (!GRPS[grp]) grp = "rotasabor";
-    curGrp = grp;
-    localStorage.setItem("rs_grp", grp);
-    const cfg = GRPS[grp];
-    const city = document.getElementById("rsCitySel")?.value || localStorage.getItem("rs_city") || "Catanduva";
-    const veh = document.getElementById("rsVehSel")?.value || localStorage.getItem("rs_vehicle") || "Moto";
+  function activateGroup(groupKey, applyDefaultCat) {
+    if (!GROUP_CONFIG[groupKey]) groupKey = "rotasabor";
+    activeGroup = groupKey;
+    localStorage.setItem("rs_active_group_v2", groupKey);
+
+    const cfg = GROUP_CONFIG[groupKey];
+    const city = document.getElementById("rsCitySelect")?.value || localStorage.getItem("rs_city") || "Catanduva";
+    const veh = document.getElementById("rsVehicleSelect")?.value || localStorage.getItem("rs_vehicle") || "Moto";
+
     localStorage.setItem("rs_brand", cfg.brand);
     localStorage.setItem("rs_city", city);
     localStorage.setItem("rs_vehicle", veh);
 
-    document.body.classList.add("rs-rw-mode");
-    document.body.dataset.group = grp;
+    document.body.classList.add("rs-rw-active");
+    document.title = cfg.pageTitle;
 
-    const hT = document.getElementById("rsHdrTitle");
-    const hS = document.getElementById("rsHdrSub");
-    const sT = document.getElementById("rsStgTitle");
-    const sB = document.getElementById("rsStgBadge");
-    const sD = document.getElementById("rsStgDesc");
-    const inp = document.getElementById("searchInput");
+    const gTitle = document.getElementById("rsGroupTitle");
+    const gMeta = document.getElementById("rsGroupMeta");
+    const pTitle = document.getElementById("rsPanelTitle");
+    const pBadge = document.getElementById("rsPanelBadge");
+    const pDesc = document.getElementById("rsPanelDesc");
+    const searchInp = document.getElementById("searchInput");
 
-    if (hT) hT.textContent = cfg.title;
-    if (hS) hS.textContent = city + " • " + veh;
-    if (sT) sT.textContent = cfg.stgTitle;
-    if (sB) sB.textContent = cfg.badge;
-    if (sD) sD.textContent = cfg.stgDesc;
-    if (inp) inp.placeholder = cfg.ph;
+    if (gTitle) gTitle.textContent = cfg.title;
+    if (gMeta) gMeta.textContent = `${city} • Veículo: ${veh}`;
+    if (pTitle) pTitle.textContent = cfg.panelTitle;
+    if (pBadge) pBadge.textContent = cfg.badge;
+    if (pDesc) pDesc.textContent = cfg.panelDesc;
+    if (searchInp) searchInp.placeholder = cfg.placeholder;
 
-    document.querySelectorAll(".rs-rw-tab").forEach((t) => t.classList.toggle("active", t.dataset.grp === grp));
-    buildCats(cfg);
-    filterItems(applyDef ? cfg.defCat : "Todos");
+    const bannerTag = document.querySelector(".banner-tag");
+    const bannerH1 = document.querySelector(".banner h1");
+    const bannerP = document.querySelector(".banner p");
+    const bannerSmall = document.querySelector(".banner-badge small");
+    const bannerStrong = document.querySelector(".banner-badge strong");
+    if (bannerTag) bannerTag.textContent = cfg.bannerTag;
+    if (bannerH1) bannerH1.textContent = cfg.bannerTitle;
+    if (bannerP) bannerP.textContent = cfg.bannerSub;
+    if (bannerSmall) bannerSmall.textContent = "GRUPO";
+    if (bannerStrong) bannerStrong.textContent = cfg.bannerCode;
+
+    document.querySelectorAll(".rs-rw-tab").forEach((tab) => {
+      tab.classList.toggle("active", tab.dataset.group === groupKey);
+    });
+
+    const regionalSec = document.getElementById("rsServicosRegionalSection");
+    if (regionalSec) {
+      regionalSec.style.display = (groupKey === "mao_de_obra" || groupKey === "comercio_servicos") ? "block" : "none";
+    }
+
+    rebuildCatsBar(cfg);
+    applyCatFilter(applyDefaultCat ? cfg.defaultCat : "");
+    window.dispatchEvent(new CustomEvent("rotaexpress:context", { detail: { brand: cfg.brand, group: groupKey, city, vehicle: veh } }));
   }
 
-  function start() {
-    const cSel = document.getElementById("rsCitySel");
-    const vSel = document.getElementById("rsVehSel");
-    if (cSel && localStorage.getItem("rs_city")) cSel.value = localStorage.getItem("rs_city");
-    if (vSel && localStorage.getItem("rs_vehicle")) vSel.value = localStorage.getItem("rs_vehicle");
+  function clearCartQuick() {
+    try { localStorage.removeItem("rs_client_cart_fallback_v1"); } catch (_) {}
+    window.cart = [];
+    try { if (typeof cart !== "undefined") cart = []; } catch (_) {}
+    const bar = document.getElementById("cartBar");
+    if (bar) bar.classList.add("hidden");
+    if (typeof renderCartBar === "function") {
+      try { renderCartBar(); } catch (_) {}
+    }
+  }
 
-    document.querySelectorAll(".rs-rw-tab").forEach((t) => t.addEventListener("click", () => setGroup(t.dataset.grp, true)));
-    cSel?.addEventListener("change", () => setGroup(curGrp, false));
-    vSel?.addEventListener("change", () => setGroup(curGrp, false));
+  function boot() {
+    const citySel = document.getElementById("rsCitySelect");
+    const vehSel = document.getElementById("rsVehicleSelect");
+    if (citySel && localStorage.getItem("rs_city")) citySel.value = localStorage.getItem("rs_city");
+    if (vehSel && localStorage.getItem("rs_vehicle")) vehSel.value = localStorage.getItem("rs_vehicle");
 
-    document.getElementById("rsBtnPrimary")?.addEventListener("click", () => {
-      filterItems(GRPS[curGrp].defCat);
-      (document.querySelector(".section-title") || document.getElementById("searchInput"))?.scrollIntoView({ behavior: "smooth" });
+    document.querySelectorAll(".rs-rw-tab").forEach((tab) => {
+      tab.addEventListener("click", () => activateGroup(tab.dataset.group, true));
     });
-    document.getElementById("rsBtnAll")?.addEventListener("click", () => {
+
+    citySel?.addEventListener("change", () => activateGroup(activeGroup, false));
+    vehSel?.addEventListener("change", () => activateGroup(activeGroup, false));
+
+    document.getElementById("rsPanelActionBtn")?.addEventListener("click", () => {
+      const cfg = GROUP_CONFIG[activeGroup];
+      applyCatFilter(cfg.defaultCat);
+      document.getElementById("catsBar")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    });
+
+    document.getElementById("rsPanelResetBtn")?.addEventListener("click", () => {
       const inp = document.getElementById("searchInput");
       if (inp) inp.value = "";
-      filterItems("Todos");
+      if (typeof searchQuery !== "undefined") searchQuery = "";
+      applyCatFilter("");
     });
-    document.getElementById("searchInput")?.addEventListener("input", () => filterItems(window.activeCat || "Todos"));
 
-    setGroup(curGrp, false);
+    document.getElementById("rsClearCartBarBtn")?.addEventListener("click", clearCartQuick);
+
+    activateGroup(activeGroup, false);
   }
 
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
-  else start();
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", boot);
+  } else {
+    boot();
+  }
 })();
 </script>
 </body>
