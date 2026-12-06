@@ -84,8 +84,31 @@
     }
     .hidden { display: none; }
   </style>
+<style id="rsMultiGroupThemeStyle">
+  :root { --rs-g-main: #ea580c; --rs-g-dark: #9a3412; --rs-g-soft: #fff7ed; --rs-g-border: #fed7aa; }
+  body[data-rs-group="rotasabor"] { --rs-g-main: #ea580c; --rs-g-dark: #9a3412; --rs-g-soft: #fff7ed; --rs-g-border: #fed7aa; }
+  body[data-rs-group="mercado_farmacia"] { --rs-g-main: #dc2626; --rs-g-dark: #991b1b; --rs-g-soft: #fef2f2; --rs-g-border: #fecaca; }
+  body[data-rs-group="construcao"] { --rs-g-main: #b45309; --rs-g-dark: #78350f; --rs-g-soft: #fffbeb; --rs-g-border: #fde68a; }
+  body[data-rs-group="comercio_servicos"] { --rs-g-main: #1d4ed8; --rs-g-dark: #1e3a8a; --rs-g-soft: #eff6ff; --rs-g-border: #bfdbfe; }
+  body[data-rs-group="mao_de_obra"] { --rs-g-main: #047857; --rs-g-dark: #065f46; --rs-g-soft: #ecfdf5; --rs-g-border: #a7f3d0; }
+  #rsGroupSyncBar { margin: 10px 14px; padding: 10px 12px; border-radius: 12px; background: var(--rs-g-soft); border: 1px solid var(--rs-g-border); color: #111827; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+  .rs-g-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+  .rs-g-pill { border: 1px solid var(--rs-g-border); background: #ffffff; color: var(--rs-g-dark); border-radius: 999px; padding: 5px 11px; font-size: 12px; font-weight: 800; cursor: pointer; }
+  .rs-g-pill.active { background: var(--rs-g-main); border-color: var(--rs-g-main); color: #ffffff; }
+  .rs-g-badge { background: var(--rs-g-main); color: #ffffff; border-radius: 999px; padding: 4px 10px; font-size: 11px; font-weight: 800; }
+</style>
 </head>
 <body>
+<div id="rsGroupSyncBar">
+  <div class="rs-g-pills" id="rsGroupSyncPills">
+    <button type="button" class="rs-g-pill active" data-grp="rotasabor">Rota Sabor</button>
+    <button type="button" class="rs-g-pill" data-grp="mercado_farmacia">Mercado & Farmácia</button>
+    <button type="button" class="rs-g-pill" data-grp="construcao">Construção & Carga</button>
+    <button type="button" class="rs-g-pill" data-grp="comercio_servicos">Comércio & Serviços</button>
+    <button type="button" class="rs-g-pill" data-grp="mao_de_obra">Mão de Obra</button>
+  </div>
+  <span class="rs-g-badge" id="rsGroupSyncBadge">ROTA SABOR</span>
+</div>
 
 <div id="rs-splash-slogan" style="position:fixed;inset:0;z-index:99999;background:#0b0f17;color:#f3f4f6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;font-family:system-ui,-apple-system,sans-serif;">
   <div style="width:44px;height:44px;border-radius:999px;border:3px solid rgba(0,150,255,0.22);border-top-color:#0096ff;animation:rsSpin 0.85s linear infinite;"></div>
@@ -478,5 +501,29 @@
 </script>
 
 <script defer src="/static/js/rotasabor-seguranca.js"></script>
+<script id="rsMultiGroupSyncScript">
+(function () {
+  if (window.__rsMultiGroupSyncLoaded) return;
+  window.__rsMultiGroupSyncLoaded = true;
+  const LABELS = { rotasabor: "ROTA SABOR", mercado_farmacia: "MERCADO & FARMÁCIA", construcao: "CONSTRUÇÃO & CARGA", comercio_servicos: "COMÉRCIO & SERVIÇOS", mao_de_obra: "MÃO DE OBRA" };
+  function applySyncGroup(grp) {
+    const key = LABELS[grp] ? grp : "rotasabor";
+    localStorage.setItem("rs_active_group_v2", key);
+    localStorage.setItem("rs_grp", key);
+    localStorage.setItem("rs_brand", key === "rotasabor" ? "rotasabor" : "rotaexpress");
+    document.body.setAttribute("data-rs-group", key);
+    document.querySelectorAll("#rsGroupSyncPills .rs-g-pill").forEach((b) => b.classList.toggle("active", b.dataset.grp === key));
+    const badge = document.getElementById("rsGroupSyncBadge");
+    if (badge) badge.textContent = LABELS[key];
+  }
+  function initGroupSync() {
+    document.querySelectorAll("#rsGroupSyncPills .rs-g-pill").forEach((b) => b.addEventListener("click", () => applySyncGroup(b.dataset.grp)));
+    const saved = localStorage.getItem("rs_active_group_v2") || localStorage.getItem("rs_grp") || "rotasabor";
+    applySyncGroup(saved);
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initGroupSync);
+  else initGroupSync();
+})();
+</script>
 </body>
 </html>
