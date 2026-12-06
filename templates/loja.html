@@ -102,8 +102,84 @@
     }
     .chat-msg small { display: block; color: var(--muted); font-size: 11px; margin-bottom: 3px; }
   </style>
+<style id="rsLojaRedWhiteTheme">
+  body.rs-loja-rw {
+    background: #ffffff !important;
+    color: #111827 !important;
+  }
+  body.rs-loja-rw .topbar,
+  body.rs-loja-rw header {
+    background: #dc2626 !important;
+    color: #ffffff !important;
+    border-bottom: 1px solid #991b1b !important;
+  }
+  body.rs-loja-rw .btn-primary,
+  body.rs-loja-rw button.primary {
+    background: #dc2626 !important;
+    border-color: #dc2626 !important;
+    color: #ffffff !important;
+  }
+  body.rs-loja-rw .btn-primary:hover {
+    background: #991b1b !important;
+  }
+  body.rs-loja-rw .card,
+  body.rs-loja-rw .panel,
+  body.rs-loja-rw .box-card {
+    background: #ffffff !important;
+    border-color: #fecaca !important;
+    color: #111827 !important;
+  }
+  #rsLojaGroupBar {
+    max-width: 1120px;
+    margin: 12px auto 0;
+    padding: 12px 14px;
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    border-radius: 14px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .rs-loja-grp-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .rs-loja-grp-btn {
+    background: #ffffff;
+    color: #991b1b;
+    border: 1px solid #fca5a5;
+    border-radius: 999px;
+    padding: 6px 12px;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .rs-loja-grp-btn.active {
+    background: #dc2626;
+    color: #ffffff;
+    border-color: #dc2626;
+  }
+  .rs-loja-grp-info {
+    font-size: 12px;
+    font-weight: 700;
+    color: #991b1b;
+  }
+</style>
 </head>
 <body>
+<div id="rsLojaGroupBar">
+  <div class="rs-loja-grp-pills" id="rsLojaGroupPills">
+    <button type="button" class="rs-loja-grp-btn active" data-group="rotasabor" data-cat="Lanche">Rota Sabor (Comida)</button>
+    <button type="button" class="rs-loja-grp-btn" data-group="mercado_farmacia" data-cat="Supermercado">Mercado & Farmácia</button>
+    <button type="button" class="rs-loja-grp-btn" data-group="construcao" data-cat="Construção">Construção & Carga</button>
+    <button type="button" class="rs-loja-grp-btn" data-group="comercio_servicos" data-cat="Comércio">Comércio & Serviços</button>
+    <button type="button" class="rs-loja-grp-btn" data-group="mao_de_obra" data-cat="Mão de Obra">Mão de Obra</button>
+  </div>
+  <div class="rs-loja-grp-info" id="rsLojaGroupStatus">Sincronizado com o app do cliente</div>
+</div>
 
 <div id="rsRotaExpressBar" style="background:#0f172a;color:#f8fafc;padding:8px 12px;font-size:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;border-bottom:1px solid #1e293b;z-index:999;">
   <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
@@ -1537,6 +1613,94 @@ Porção extra | 4.00"></textarea>
 
 <script defer src="/static/js/rotasabor-seguranca.js"></script>
 <div data-rs-perfil="loja" data-rs-tipo="botao" style="margin:12px 0;"></div>
+<script id="rsLojaSyncController">
+(function () {
+  if (window.__rsLojaSyncControllerInit) return;
+  window.__rsLojaSyncControllerInit = true;
+
+  const CLIENT_CATEGORIES = [
+    "Marmita",
+    "Lanche",
+    "Pizza",
+    "Bebida",
+    "Supermercado",
+    "Farmácia",
+    "Construção",
+    "Comércio",
+    "Serviços",
+    "Mão de Obra"
+  ];
+
+  function ensureCategoriesInSelect() {
+    const sel = document.getElementById("prodCategory");
+    if (!sel || sel.tagName !== "SELECT") return;
+    const existing = new Set(Array.from(sel.options).map((o) => String(o.value || "").trim()));
+    CLIENT_CATEGORIES.forEach((cat) => {
+      if (!existing.has(cat)) {
+        const opt = document.createElement("option");
+        opt.value = cat;
+        opt.textContent = cat;
+        sel.appendChild(opt);
+      }
+    });
+  }
+
+  function setLojaGroup(btn) {
+    if (!btn) return;
+    const grp = btn.dataset.group || "rotasabor";
+    const cat = btn.dataset.cat || "Lanche";
+    localStorage.setItem("rs_grp", grp);
+    localStorage.setItem("rs_active_group_v2", grp);
+    localStorage.setItem("rs_brand", grp === "rotasabor" ? "rotasabor" : "rotaexpress");
+
+    document.querySelectorAll(".rs-loja-grp-btn").forEach((b) => b.classList.toggle("active", b === btn));
+
+    const sel = document.getElementById("prodCategory");
+    if (sel) {
+      const hasOpt = Array.from(sel.options).some((o) => o.value === cat);
+      if (hasOpt) sel.value = cat;
+    }
+
+    const stCat = document.getElementById("storeCategory");
+    if (stCat && !String(stCat.value || "").trim()) {
+      stCat.value = cat;
+    }
+
+    const info = document.getElementById("rsLojaGroupStatus");
+    if (info) {
+      info.textContent = `Grupo ativo: ${btn.textContent.trim()} • Categoria padrão: ${cat}`;
+    }
+  }
+
+  function initLojaSync() {
+    document.body.classList.add("rs-loja-rw");
+    ensureCategoriesInSelect();
+
+    document.querySelectorAll(".rs-loja-grp-btn").forEach((btn) => {
+      btn.addEventListener("click", () => setLojaGroup(btn));
+    });
+
+    // Garante que cliques fora do card interno fechem modais abertos sem travar
+    document.querySelectorAll(".modal-backdrop").forEach((backdrop) => {
+      backdrop.addEventListener("click", (ev) => {
+        if (ev.target === backdrop) {
+          backdrop.classList.remove("open");
+        }
+      });
+    });
+
+    const savedGrp = localStorage.getItem("rs_active_group_v2") || localStorage.getItem("rs_grp") || "rotasabor";
+    const activeBtn = document.querySelector(`.rs-loja-grp-btn[data-group="${savedGrp}"]`) || document.querySelector(".rs-loja-grp-btn");
+    if (activeBtn) setLojaGroup(activeBtn);
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initLojaSync);
+  } else {
+    initLojaSync();
+  }
+})();
+</script>
 </body>
 </html>
 
